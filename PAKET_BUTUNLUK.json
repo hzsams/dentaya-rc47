@@ -1,43 +1,28 @@
 {
-  "release": "1.0.0-rc.62",
-  "status": "development-handoff-not-final-release",
-  "date": "2026-10-28",
-  "baseRelease": "1.0.0-rc.61",
-  "baseCommit": "4b6a36047410eeae1ba5057b6a7a69604f662909",
-  "nativeModelInferenceVerified": false,
-  "experimentalNativeContractPassed": true,
-  "experimentalNativeSemanticAccepted": false,
-  "windowsInstallerProduced": false,
-  "windowsDiagnosticPreflightProduced": true,
+  "release": "1.0.0-rc.64",
+  "status": "development-candidate",
+  "date": "2026-12-04",
+  "baseRelease": "1.0.0-rc.62",
+  "baseCommit": "5dc533b3713faa87c541ef9eccd5b130c4f1cbfc",
+  "branch": "codex/rc64-phase1",
+  "handoff": "HANDOFF_RC64.md",
+  "windowsBuildEvidence": "verified Windows desktop release workflow for this exact commit",
   "liveOrganizationBackendVerified": false,
+  "nativeModelSemanticAccepted": false,
+  "modelWeightsIncluded": false,
   "dentalFactsActual": 500,
-  "dentalFactSourcesActual": 60,
   "brandLogosActual": 120,
   "ayaQuestionCatalogueActual": 1008,
-  "dentalFactsTarget": 30000,
-  "miniGamesActual": 5,
-  "appearanceOptionsActual": 77,
-  "typedCadToolsActual": 28,
-  "modelWeightsIncluded": false,
-  "verification": "RC62_KONTROL_RAPORU.md",
-  "sourceVerification": "verification/RC62/source-verification.json",
-  "handoff": "YENI_CHATGPT_ICIN_TAM_DEVIR.md",
-  "handoffState": "DEVIR_DURUMU.json",
-  "handoffTag": "devir-2026-10-28-rc62-wip",
-  "experimentalNativeContractSourceCommit": "08899dcee1310e3a6a00adca38c315557edda151",
-  "latestGroundingActualRequests": 9,
-  "latestGroundingAcceptedReplies": 8,
-  "latestGroundingStatus": "failed",
   "files": [
     {
       "path": ".env.example",
       "size": 1010,
-      "sha256": "3486d38b7ad4297a05b2bea7348b1a4abb95a4e9397dfd78c0d19cef99ae28bd"
+      "sha256": "eed76a432ff09f4dba66c0c7a9839fd18646c5955cb9e2c580dd4ed355b2be01"
     },
     {
       "path": ".env.release.example",
       "size": 407,
-      "sha256": "105c050f45d6ee45a467a0ee35513a621b2c1b392b2870b02b13bee93fb5d06a"
+      "sha256": "716c162ec38513ca19025f5dd7030fbff98a62d7523a95913903b622283710fb"
     },
     {
       "path": ".gitattributes",
@@ -46,8 +31,8 @@
     },
     {
       "path": ".github/workflows/windows-release.yml",
-      "size": 12333,
-      "sha256": "9abd6c8b5d5366cc8b3d4ca0f322d8a822c8b298e190d7c932fd444db092f4e7"
+      "size": 12405,
+      "sha256": "149e4a3ea6a9397812d1b86c851bccfa9423b5b9202e3ef4c30d05d8230160e6"
     },
     {
       "path": ".gitignore",
@@ -186,8 +171,8 @@
     },
     {
       "path": "DENTAYA_GUNCELLE_DERLE.cmd",
-      "size": 3129,
-      "sha256": "5fd0ddff899af7118e46b1e0332643ac98d1670d6d1f09a81e9ebc92e5f5fd71"
+      "size": 3130,
+      "sha256": "a924799b3c745027bae78831bd7c6256cef8427c5d6643c4377c9c4aa7b4ffd1"
     },
     {
       "path": "DEVIR_DURUMU.json",
@@ -228,6 +213,11 @@
       "path": "FULL_QA_SECURITY_PERFORMANCE_RC19.md",
       "size": 2016,
       "sha256": "ee7fc70a8c93e458921961856f43e6cb75cb56f72a595ab6ab163f7173274707"
+    },
+    {
+      "path": "HANDOFF_RC64.md",
+      "size": 9724,
+      "sha256": "b005dc4be3a63610cbd34b515bba11f551a2a13fb2736c90502b378a14d8599e"
     },
     {
       "path": "KURULUM.txt",
@@ -805,6 +795,11 @@
       "sha256": "b1ed968ecf374ef03e4b4f61bf66f7b1b72cc7468de826ffb83ec48be84dd1e7"
     },
     {
+      "path": "RC64_AYA_1008_SORU_CEVAP.json",
+      "size": 365775,
+      "sha256": "3e3fc3b051d9e8a889508ede5043bfd6740396059a0df1984fc54a791b5afb8f"
+    },
+    {
       "path": "RC6_CHANGELOG.md",
       "size": 805,
       "sha256": "3da664df997388f7c74588f417e0676b263ac4aa225fced31091f5f197b6a03f"
@@ -1126,18 +1121,18 @@
     },
     {
       "path": "electron/aya-local.cjs",
-      "size": 15683,
-      "sha256": "891e50e2ca389bae8d0129cd8d7c8b09b20afe10458579253424adda2e5ecf36"
+      "size": 15847,
+      "sha256": "bdfae8ef41b895076559a40c95a4294e01f993fd66c48262421ebde1f8c60990"
     },
     {
       "path": "electron/aya/acceptance.cjs",
-      "size": 10659,
-      "sha256": "ed57701df4179816eaeffba6c4391aeea61d6803ad4dead3e70d73de1133d67c"
+      "size": 10897,
+      "sha256": "bd2fbc5745037d417698136cbb6ca4a12436342a868952ce8c85d0a732e0a88b"
     },
     {
       "path": "electron/aya/acceptance.d.cts",
-      "size": 1888,
-      "sha256": "7c47bded59fddaa79eb8a83cb242f432bdacda480739aeab034012200fba1382"
+      "size": 1983,
+      "sha256": "3f947f807c6b6b6a24cf65edc7d31cbb687bf98696fb6778148f25559b6ffae4"
     },
     {
       "path": "electron/aya/agent.cjs",
@@ -1201,8 +1196,8 @@
     },
     {
       "path": "electron/aya/core.cjs",
-      "size": 9956,
-      "sha256": "9f0d4c766c3255afac7a67b28c18c2dc24a4f0ea61f6102c470ef466b6c654a8"
+      "size": 10439,
+      "sha256": "a9b549efbb2d674bef5c62d4674449dfc48ff1e5e5b6bf18be64c8e6280fd624"
     },
     {
       "path": "electron/aya/dialogue.cjs",
@@ -1236,8 +1231,8 @@
     },
     {
       "path": "electron/aya/licenses/THIRD_PARTY.md",
-      "size": 1361,
-      "sha256": "bbea990cd339d74488e7f2ada74403295ed52a447766d24f155d589a86282ea9"
+      "size": 2227,
+      "sha256": "4e61de2983215e63b150806e184951f8b1cb8370c4667e118636333b259780d8"
     },
     {
       "path": "electron/aya/licenses/llama.cpp-MIT.txt",
@@ -1246,8 +1241,8 @@
     },
     {
       "path": "electron/aya/managed-runtime.cjs",
-      "size": 19461,
-      "sha256": "efbe1628cdfc28c94b1cbad3c3c40308549c4ba8b191dfbae9f289b51e239acf"
+      "size": 19415,
+      "sha256": "edaef13af61dae22c8e2e81cc976943aed9e83fef8de84da9857bb513f56e4b7"
     },
     {
       "path": "electron/aya/memory-dialogue.cjs",
@@ -1263,6 +1258,11 @@
       "path": "electron/aya/memory-task.cjs",
       "size": 2960,
       "sha256": "5b2ca2ab619263c10c833084445ff871408a413c3052085f951ba7a6e2602b72"
+    },
+    {
+      "path": "electron/aya/model-catalog.json",
+      "size": 1115,
+      "sha256": "d8f5cffc9635f0764da2ef0f05dc1d05277d3b5dd153b1c2b6875ddc605e1d6d"
     },
     {
       "path": "electron/aya/module-actions.cjs",
@@ -2171,13 +2171,38 @@
     },
     {
       "path": "electron/main.cjs",
-      "size": 18106,
-      "sha256": "9602d048342317121be6cb16d87fd5caf52703fa07fc5ba8129e6d5674d8d869"
+      "size": 22443,
+      "sha256": "7b9b5acda5f3c8cc1afcb621a567bf1d47d5d5273e0f8d91c2da351bdd36aa57"
     },
     {
       "path": "electron/preload.cjs",
-      "size": 2084,
-      "sha256": "9536b8eaa338a6ec91ee54579f77d62de8748e99ecd16fea81ca6df36b00ebe0"
+      "size": 2163,
+      "sha256": "9a456ba7f8b5d9cda0c180ff22e82015aa532ade5e5a653e991536ac49fcfad1"
+    },
+    {
+      "path": "electron/window-layout.cjs",
+      "size": 2015,
+      "sha256": "3fbeb6dc96eaa60eb86d583c50584ee0f92d0bb372bf95c6a48ec7fc91c196de"
+    },
+    {
+      "path": "electron/workspace-authority.cjs",
+      "size": 3700,
+      "sha256": "b6acf94f6d73efa5fea24006ca58c0d184ced96f44412693801b5a1aff9784e1"
+    },
+    {
+      "path": "electron/workspace-policy.cjs",
+      "size": 1281,
+      "sha256": "91be78e0adc514360873bd037f6e2b06c66b8fa53fe1e17706ce879dec57d73d"
+    },
+    {
+      "path": "electron/workspace-policy.d.cts",
+      "size": 431,
+      "sha256": "a6c6d004bfad902ccd23d4fe748b56bcc35521a5a9e8d66aa0df50b1934fb651"
+    },
+    {
+      "path": "electron/workspace-policy.json",
+      "size": 1103,
+      "sha256": "475d5c1eab0f2bf39ea4070815ee9ff9eb5b3b40702c16f2834c79c5afcd80bb"
     },
     {
       "path": "eslint.config.mjs",
@@ -2197,12 +2222,12 @@
     {
       "path": "package-lock.json",
       "size": 354831,
-      "sha256": "c61d4c4e8ae3f091de1f74cbf3e37ecfcd386b3b90ec55897ef08f960ba6c3ad"
+      "sha256": "5034beebbd056434218339b227b05f739f5bf595d3e8a97c3b5f2d5c87d18211"
     },
     {
       "path": "package.json",
       "size": 11146,
-      "sha256": "88f5755507ad3843be7e0a2b2654e550ec535930f2009b7a3cdc96a4eeb58cfd"
+      "sha256": "2cbb18d407afc8b231cf5f43d2cef853fd9ba70cf60568e203e9a164327b19ae"
     },
     {
       "path": "public/brand/DentAYA_Premium_Atelier.svg",
@@ -2236,13 +2261,618 @@
     },
     {
       "path": "public/brand/README.md",
-      "size": 1882,
-      "sha256": "1055b949f3b75aa9977f2f0bdc54cbb15e6a4b0c0e3ef74661c1a50fc095f852"
+      "size": 2508,
+      "sha256": "73e91b1c82b7390b2eae951c345b2ff52f4516aba964097b1a98a1939ee06289"
+    },
+    {
+      "path": "public/brand/aya-intelligence-mark.svg",
+      "size": 272,
+      "sha256": "1ef0afd388295e7ff7fc8fb5f3bcccdf877b15ce6494e1b19c2975b3e534d045"
     },
     {
       "path": "public/brand/identity.json",
       "size": 14905,
       "sha256": "404ba016a1caaa0b9e18398303d88ec8adcb7f97b4a1c9e0fa481b8ab418b030"
+    },
+    {
+      "path": "public/brand/lockups/01_dental_form.png",
+      "size": 96224,
+      "sha256": "de0e730c83f73ce1be5831f6a11d826ef23715dd04cd2e8ad788391013691000"
+    },
+    {
+      "path": "public/brand/lockups/02_dental_arch.png",
+      "size": 73236,
+      "sha256": "184614cbe79be8b2fd7b69d80191e2babedd3fa6fb783224b9b1bc287ec08e8c"
+    },
+    {
+      "path": "public/brand/lockups/03_cad_geometry.png",
+      "size": 76342,
+      "sha256": "58d91d2c85870fd170322affe550fd596e79c30afbb4f7b62796bc1b646d1507"
+    },
+    {
+      "path": "public/brand/lockups/04_scan.png",
+      "size": 77735,
+      "sha256": "73dd63c63d51eef9979a490fcc1ca53267fffd7acd3e60faaa123a16eb3697ce"
+    },
+    {
+      "path": "public/brand/lockups/05_orbit.png",
+      "size": 110194,
+      "sha256": "147b4b448197aa6ecdb093867cbbd40a23d1feb8723803f8469d23bcbd9fe807"
+    },
+    {
+      "path": "public/brand/lockups/06_crown.png",
+      "size": 87520,
+      "sha256": "736a06f61215276a0a64e9044a3ea2a698cfdc8820ae5fdbcfadca70a5e13b8c"
+    },
+    {
+      "path": "public/brand/lockups/07_prism.png",
+      "size": 100950,
+      "sha256": "00db97d35c1f519dd8dfb32d610aac323a71b99e6fd93c5767196300bd917e23"
+    },
+    {
+      "path": "public/brand/lockups/08_wave.png",
+      "size": 84524,
+      "sha256": "3a6ac3abe4d9cba0bd494c517866f7fda88cc85c75ded00f3cd79dd94e786e72"
+    },
+    {
+      "path": "public/brand/lockups/09_link.png",
+      "size": 112334,
+      "sha256": "6b9395808e5c8ff6a1fe9ff3dd71c340fcce3c83a6fdb5fe711e742fba9f7cb8"
+    },
+    {
+      "path": "public/brand/lockups/100_studio_jewel.png",
+      "size": 84282,
+      "sha256": "00cec309804ad61d869a484d8391b92aabaa06586fa2e76f60816b329c1f3383"
+    },
+    {
+      "path": "public/brand/lockups/101_cervical_vault.png",
+      "size": 109657,
+      "sha256": "c4e45bd9ef4d8cd62c54de7fcbae5106856991f261fc9a1fe91c9948e6c17431"
+    },
+    {
+      "path": "public/brand/lockups/102_occlusal_dial.png",
+      "size": 73527,
+      "sha256": "817d13305ac5f00461dc66715c26e7e693c6e3450237217849adfa9667bf8872"
+    },
+    {
+      "path": "public/brand/lockups/103_milling_spire.png",
+      "size": 86690,
+      "sha256": "675014aaee3ec7c950279622c82405693c98a77ad1a81785b3a822b907aab947"
+    },
+    {
+      "path": "public/brand/lockups/104_margin_cameo.png",
+      "size": 107631,
+      "sha256": "4116323af98f0f8364e6e8e882c8e1dbb3a6d6643245709546eb5b3ee578d5f5"
+    },
+    {
+      "path": "public/brand/lockups/105_zircon_sail.png",
+      "size": 82128,
+      "sha256": "e09dd5306e7a5ce467f731c00cd88f079bf9dc9db5901b4c18f65cd7b10d32e0"
+    },
+    {
+      "path": "public/brand/lockups/106_bridge_pavilion.png",
+      "size": 97644,
+      "sha256": "0584b8ac5ea8510594cb076143d2c7a92657787573b70ae0b60c1057c3d158fd"
+    },
+    {
+      "path": "public/brand/lockups/107_section_ribbon.png",
+      "size": 117848,
+      "sha256": "93959fb99d18ab4abe6fc560802cd0e8f51dc47fd87c3ce96660d8181c873e7b"
+    },
+    {
+      "path": "public/brand/lockups/108_implant_lantern.png",
+      "size": 93283,
+      "sha256": "b353de6ac68d8f383f46771d090ebe8aaef3a4f4e4c14a32842798d0f6a464d5"
+    },
+    {
+      "path": "public/brand/lockups/109_sculpt_crest.png",
+      "size": 92673,
+      "sha256": "04ef93844a95763d70eb493cac3f17e1fd064faf1dc36f52546327f714982df4"
+    },
+    {
+      "path": "public/brand/lockups/10_spark.png",
+      "size": 84564,
+      "sha256": "5984cb1587f008c8e18ba447d1d4b36d428d0f591ab6930e36c9e918c2ecd0b2"
+    },
+    {
+      "path": "public/brand/lockups/110_articulator_gate.png",
+      "size": 89341,
+      "sha256": "5fb5dd9e819dce0ed35f379223110dab6d804e7285619499faed986ece81b437"
+    },
+    {
+      "path": "public/brand/lockups/111_scan_iris.png",
+      "size": 79222,
+      "sha256": "e86837a60754128863ea06c34ecadbf478490f159d86330daf7f07b0b971a14d"
+    },
+    {
+      "path": "public/brand/lockups/112_occlusal_tide.png",
+      "size": 109450,
+      "sha256": "cf95dd8f5b490cbf6a69e9a11c8164cb7ac55579cbbf8fb7bea85d8f4dde422a"
+    },
+    {
+      "path": "public/brand/lockups/113_contact_scale.png",
+      "size": 90041,
+      "sha256": "22e9457ec07606508c88126109fe4bd8346d543ee30dabe4ef5f553bf5d7c2ee"
+    },
+    {
+      "path": "public/brand/lockups/114_crown_folio.png",
+      "size": 105380,
+      "sha256": "0b502394f1755e7b230580aa721ac0b53f0ff40e41cba88a635ceffd24c20df8"
+    },
+    {
+      "path": "public/brand/lockups/115_arch_portal.png",
+      "size": 115064,
+      "sha256": "a33430bf04dae16d20264c5139d50ca014cd3c604d0580ef79b26a715158fb74"
+    },
+    {
+      "path": "public/brand/lockups/116_surface_weave.png",
+      "size": 111526,
+      "sha256": "5b59f8b0e919fa21f94840db2b30b7c0777ec0689f98fe047a82f8bb5e49b31b"
+    },
+    {
+      "path": "public/brand/lockups/117_cervical_pearl.png",
+      "size": 101979,
+      "sha256": "ec48e3d319c9cec30167141083108158ee8dd9ddb9cfeb7509d4aa0af05dfb42"
+    },
+    {
+      "path": "public/brand/lockups/118_inlay_fold.png",
+      "size": 89645,
+      "sha256": "a66499faca6679e18bd4e4a5a2cb2072d47fbc5fa6ee3eb889e04e6b427e0391"
+    },
+    {
+      "path": "public/brand/lockups/119_cusp_satellite.png",
+      "size": 107951,
+      "sha256": "912d0f2bf2a5158194e55a283a2ad4a3aef9c1df64b87c08cf7b3d38952a854d"
+    },
+    {
+      "path": "public/brand/lockups/11_layer.png",
+      "size": 104871,
+      "sha256": "009e80845271dc67cb990235d2fef2b07dbe40fedc430d1d047c346c6b291577"
+    },
+    {
+      "path": "public/brand/lockups/120_atelier_keystone.png",
+      "size": 84939,
+      "sha256": "9b4f5da943eda9e2f22eea6ab4daa7dde34d5d0d30fafcc1ad6a3760038291b4"
+    },
+    {
+      "path": "public/brand/lockups/12_shield.png",
+      "size": 113348,
+      "sha256": "833d407ea2e095a584f718ddc547cbf7677979407d46f38e34e4b7211146ebef"
+    },
+    {
+      "path": "public/brand/lockups/13_apex.png",
+      "size": 77243,
+      "sha256": "c5c867375365dbf477fdf991d1d20dd77d1614c421d08021ad21adf8c853a8d8"
+    },
+    {
+      "path": "public/brand/lockups/14_diamond.png",
+      "size": 99500,
+      "sha256": "75e8613fbbd267eb5840e74fa9ff912537d206c93b91345331a1c0038d0f4527"
+    },
+    {
+      "path": "public/brand/lockups/15_focus.png",
+      "size": 92936,
+      "sha256": "8f3c069477e4e2dd47f3412d79d66582ba005364660ef948d9c1623622d6a3cc"
+    },
+    {
+      "path": "public/brand/lockups/16_flow.png",
+      "size": 97039,
+      "sha256": "319078e1e311a1f5e3ea08623536c2ad1d0f56d23069a12edab706e4fe8a8721"
+    },
+    {
+      "path": "public/brand/lockups/17_petal.png",
+      "size": 101044,
+      "sha256": "896660d81d8cb6ee616687de46998d0dc648b1096852a674ff5dc00807d5d204"
+    },
+    {
+      "path": "public/brand/lockups/18_bridge.png",
+      "size": 83255,
+      "sha256": "cb3e42d3e39d6a5be5c44fb1c0c5cf4566b563a93e5540f2534d4cdceccc1a45"
+    },
+    {
+      "path": "public/brand/lockups/19_molar.png",
+      "size": 103959,
+      "sha256": "9f0f395f5d21c990acf4397b9d712b429aa983865e62f8934d35ce6a2f4ccb50"
+    },
+    {
+      "path": "public/brand/lockups/20_incisor.png",
+      "size": 69058,
+      "sha256": "e0ed73447673a71dee2b7767e407be60f5bb5fba83ee16a8c121555a3cbcdded"
+    },
+    {
+      "path": "public/brand/lockups/21_canine.png",
+      "size": 85066,
+      "sha256": "19351603e46ff1d5eddc7bca04bf39a192a90af444a69e77bed9f2004795bbde"
+    },
+    {
+      "path": "public/brand/lockups/22_premolar.png",
+      "size": 92825,
+      "sha256": "cf507349d7b231e23c275b992353519cb8a9a93afe4ab4de25815f42ca12bd30"
+    },
+    {
+      "path": "public/brand/lockups/23_root_pair.png",
+      "size": 79308,
+      "sha256": "d79de91542398ecce28eaa64b5f713760f8eea99e4b09b31497d520ff33d58b6"
+    },
+    {
+      "path": "public/brand/lockups/24_cusp_triad.png",
+      "size": 91275,
+      "sha256": "aa061dde7c64a43ee746b2eb5ae58c7a296c4ef369c7231d5d53bae2a2a4b5b6"
+    },
+    {
+      "path": "public/brand/lockups/25_occlusal.png",
+      "size": 80343,
+      "sha256": "684c4cdbdf01338254acce8c03f4c536e0c6d13d6ff91f22ec3eb47fa8d48709"
+    },
+    {
+      "path": "public/brand/lockups/26_enamel_drop.png",
+      "size": 79647,
+      "sha256": "ef47bd6b729f3d80c1e8c3255cd463877386ee76bc2a8d3108b98c450c3fa3ad"
+    },
+    {
+      "path": "public/brand/lockups/27_gingival_arc.png",
+      "size": 87749,
+      "sha256": "2347a3b3039bde5d15d017a8f7484c7d052a735d922ff5b85505f7fe09cbb6f0"
+    },
+    {
+      "path": "public/brand/lockups/28_arch_nodes.png",
+      "size": 85082,
+      "sha256": "9d324d79f3db4d68b0fef185b41f9a064ec1ba4c6192a3d041dd5c732f4d0baa"
+    },
+    {
+      "path": "public/brand/lockups/29_bite_pair.png",
+      "size": 74501,
+      "sha256": "e2f4858cc2b6e4fc171c7d84f1012fa86790600eb07df6eb5f8b6b850a72f653"
+    },
+    {
+      "path": "public/brand/lockups/30_implant_thread.png",
+      "size": 90218,
+      "sha256": "7b52cb857358ee6edb3c9895d29a626bc57ea0c73dc539c32d98b3b41a3879a0"
+    },
+    {
+      "path": "public/brand/lockups/31_implant_crown.png",
+      "size": 73260,
+      "sha256": "5182851cc2a8e14257d23da169e2220f242f06253d467bc00eabe1a8d450ecad"
+    },
+    {
+      "path": "public/brand/lockups/32_abutment.png",
+      "size": 75778,
+      "sha256": "847b072e11866b45d18b6ab6a2ff61ff864cf76a822c397c7adda2399132e5e1"
+    },
+    {
+      "path": "public/brand/lockups/33_crown_section.png",
+      "size": 102231,
+      "sha256": "a19533f029a01a62a0b54864b4d3cacbf6c1043293ec10982807a6978700a9df"
+    },
+    {
+      "path": "public/brand/lockups/34_veneer.png",
+      "size": 88013,
+      "sha256": "860d880f9763d552aed60320c18182d82646dad8872fc7724b34642d14a54440"
+    },
+    {
+      "path": "public/brand/lockups/35_arch_span.png",
+      "size": 83743,
+      "sha256": "76f1203b2991ae9b8041800f37458d06a7e723881951ab8c6f57be8c2429bb9b"
+    },
+    {
+      "path": "public/brand/lockups/36_pontic.png",
+      "size": 101402,
+      "sha256": "219349e2c20a28ccc4f12bbbbde297900efee98e5f5d0e6890469adf332e3ab1"
+    },
+    {
+      "path": "public/brand/lockups/37_margin_loop.png",
+      "size": 89555,
+      "sha256": "62fdfa1473dee8b717d010b1a19c3c924b709b5638f5f6cfc8ca67f346a2f734"
+    },
+    {
+      "path": "public/brand/lockups/38_finish_line.png",
+      "size": 89155,
+      "sha256": "3bc0e0075fdd1ccbe9f0eed00392197a4f7f6c34e2b931a72d37b95915aa2e06"
+    },
+    {
+      "path": "public/brand/lockups/39_scan_halo.png",
+      "size": 86613,
+      "sha256": "f9b5edadceeb106d0fdbe6ce67f0260cf9c15940ff0681512ddac13516603ee5"
+    },
+    {
+      "path": "public/brand/lockups/40_light_stripes.png",
+      "size": 97815,
+      "sha256": "70102d4bd40aee10625ed81f6ab2841cf6f6f500592cceb308a33553a524fd64"
+    },
+    {
+      "path": "public/brand/lockups/41_point_lattice.png",
+      "size": 82453,
+      "sha256": "12ece056f700b648d2ab82ff0334eab02b46da320a01eabfa31818be78f2e9f1"
+    },
+    {
+      "path": "public/brand/lockups/42_triangulated.png",
+      "size": 112554,
+      "sha256": "0176dced8322351d3d2f7a6b5ad8ef21b062301c5070076429b1ca152ea21896"
+    },
+    {
+      "path": "public/brand/lockups/43_voxel_tooth.png",
+      "size": 69135,
+      "sha256": "6bf25633019bee4c37cf69be4c8b01ecacfd791bd3c7f36c5dd30a6a53ca7758"
+    },
+    {
+      "path": "public/brand/lockups/44_mesh_hex.png",
+      "size": 95912,
+      "sha256": "b6b8b8f36a2f9cf2deda6e12f0d17b5535c97623ee7e971c27e3dd106265db28"
+    },
+    {
+      "path": "public/brand/lockups/45_coordinate.png",
+      "size": 86591,
+      "sha256": "7dcc6b4e8d51d445e5f6f4bf8f66c48ef883b28fbe28086be8406524edef6db1"
+    },
+    {
+      "path": "public/brand/lockups/46_caliper.png",
+      "size": 76719,
+      "sha256": "4cd34dd4a7783a2fe1dd988b8f4904c1da536dcf74f76b4249b72520352832ee"
+    },
+    {
+      "path": "public/brand/lockups/47_tool_nib.png",
+      "size": 72053,
+      "sha256": "bba9d3a4fbc6bc697e0cc03c4b7ded9383a72dde1fab000dd16a9553eb1bc487"
+    },
+    {
+      "path": "public/brand/lockups/48_milling.png",
+      "size": 83786,
+      "sha256": "20d8d44f2ced9d99cb2826eb69bd13e6b8a5f99a4c3a745eaaa96a878a17539d"
+    },
+    {
+      "path": "public/brand/lockups/49_section_wedge.png",
+      "size": 90229,
+      "sha256": "83fd932b5e40900f9324db477747ef6e79d3dae6fe3c1c0b56cdd58eb1ff7584"
+    },
+    {
+      "path": "public/brand/lockups/50_contour_bands.png",
+      "size": 99313,
+      "sha256": "489c53ae906a691d98e2e207089f98699679b6bcba92cd156803c457fa0cda88"
+    },
+    {
+      "path": "public/brand/lockups/51_offset_shell.png",
+      "size": 96394,
+      "sha256": "0851f9a0d95c012d60a66d1ff53e73e840889e98d59f2b8bb4664a96172abc61"
+    },
+    {
+      "path": "public/brand/lockups/52_contact_pair.png",
+      "size": 80825,
+      "sha256": "eb8f167427475ccb593c740ba76fd921d55efdfef238c2fd9902f28e42bbc932"
+    },
+    {
+      "path": "public/brand/lockups/53_clearance.png",
+      "size": 66486,
+      "sha256": "1ecbe03e6cda89887ec6c30278a11bbccfade25be7954291c1fd87cb0b908d34"
+    },
+    {
+      "path": "public/brand/lockups/54_insertion.png",
+      "size": 72102,
+      "sha256": "79da2c622e0ac772fcaa03f1a1dcedcf935cc6d5ff5714a4f011f029b5e1a5a0"
+    },
+    {
+      "path": "public/brand/lockups/55_relief.png",
+      "size": 95857,
+      "sha256": "197503df78079f2a7751ee91f77e28b41db9fb45cb699260f0fa16bd63cec2a8"
+    },
+    {
+      "path": "public/brand/lockups/56_thickness.png",
+      "size": 93528,
+      "sha256": "ed176c0ded68e0e6d61dd9234cb84f9d01774e2d47058bbe24b7d969daaa98f1"
+    },
+    {
+      "path": "public/brand/lockups/57_spline.png",
+      "size": 84761,
+      "sha256": "46210f3d8b3d6cda92ed13787ef8f4892158e68b305c0f0f3c9696f9f7400443"
+    },
+    {
+      "path": "public/brand/lockups/58_normals.png",
+      "size": 88666,
+      "sha256": "8d72405e640aa1ad1cb4e376a3e9591fe05bd8b98b8adf1145509bdcb3fd09d1"
+    },
+    {
+      "path": "public/brand/lockups/59_control_knots.png",
+      "size": 71626,
+      "sha256": "8326f3f039b68185836375530ceb00ad5c6327068f28473cc93436d563a0f35f"
+    },
+    {
+      "path": "public/brand/lockups/60_construction_cube.png",
+      "size": 102331,
+      "sha256": "cbd6c488dedc79ff17e89b028138f6fbb7d8235f61694fab034d9ff8063fa19d"
+    },
+    {
+      "path": "public/brand/lockups/61_tetra.png",
+      "size": 82490,
+      "sha256": "2e0c0010704f979699fc9c240e4a5e4b070c9d41a3852062227cfb77c7b2c33a"
+    },
+    {
+      "path": "public/brand/lockups/62_octa.png",
+      "size": 102109,
+      "sha256": "bf0a8efcf81048df52191e8d34cc8358dd62199a98cbe0b62fa709ae5db706d7"
+    },
+    {
+      "path": "public/brand/lockups/63_folded_plane.png",
+      "size": 91520,
+      "sha256": "aa9396d93dc2f85ebc7a5e250aa7e15a1b866ca1f8a8fcbc8d2388d9e2522826"
+    },
+    {
+      "path": "public/brand/lockups/64_torque.png",
+      "size": 77684,
+      "sha256": "712a8e6d12d1adf213a4527af499f0411dd69519d12ced6ff0f5dfeb8b7292cf"
+    },
+    {
+      "path": "public/brand/lockups/65_iso_arch.png",
+      "size": 95380,
+      "sha256": "5d38a4ad03fe64909cdc9c04c595efef26ab598efcebc6bb92854828fb931aa6"
+    },
+    {
+      "path": "public/brand/lockups/66_hex_core.png",
+      "size": 97836,
+      "sha256": "87cc9adc4d798ca7da51a64ec0d2805c2093fb80bca34d00b41c28089c363ec0"
+    },
+    {
+      "path": "public/brand/lockups/67_prism_window.png",
+      "size": 101562,
+      "sha256": "3e8bba7b1ef5f69ae08941846430de2bd22e0c5f1010fbf049fab38789e89554"
+    },
+    {
+      "path": "public/brand/lockups/68_helix.png",
+      "size": 92643,
+      "sha256": "372898ec0f1fe9768805b632edb338e8f6c510d9081dbf32328a96fccc75b0d3"
+    },
+    {
+      "path": "public/brand/lockups/69_ribbon_loop.png",
+      "size": 88550,
+      "sha256": "ff39b98bce5bd67ec36e3121b36ad28adde180dccd073f1784f33d564ab3e71f"
+    },
+    {
+      "path": "public/brand/lockups/70_crown_lattice.png",
+      "size": 85023,
+      "sha256": "3514d2cd5d83349fc028c747c4387c2a9669824dc1530ea4e535641e4075c837"
+    },
+    {
+      "path": "public/brand/lockups/71_d_split.png",
+      "size": 84012,
+      "sha256": "9206d6345b1f9689812a3565daedd18648716dd2362f7ec8506a0f8e8239d4aa"
+    },
+    {
+      "path": "public/brand/lockups/72_d_chamfer.png",
+      "size": 62794,
+      "sha256": "a187ee2f55cd63382ceb74335a759826fc831926ed1cbd84bccb4872b87b8097"
+    },
+    {
+      "path": "public/brand/lockups/73_d_vault.png",
+      "size": 93637,
+      "sha256": "830bdd41c71df4352c30eca40ed5d6f25179aa3b66bb9561e1c422b86dfa7b01"
+    },
+    {
+      "path": "public/brand/lockups/74_d_ribbon.png",
+      "size": 73679,
+      "sha256": "c643c7c004853511e323b947307d0339002733c4caa00890cf15de2db19c09ea"
+    },
+    {
+      "path": "public/brand/lockups/75_a_crown.png",
+      "size": 91529,
+      "sha256": "7a0d4a75c18e73aa79509cd8534a97cf6ba7a5496089c3a70f433fe47a1df3b8"
+    },
+    {
+      "path": "public/brand/lockups/76_a_vault.png",
+      "size": 88824,
+      "sha256": "fcc241d3b9b2261dc5233ca6acc38e71eded5856fd5b12192ee900bc178ee4d2"
+    },
+    {
+      "path": "public/brand/lockups/77_a_beam.png",
+      "size": 83897,
+      "sha256": "759d5cbd2b49e0dec2194dd0cb15d951d4ebf85e0f17955df384a8769264bd67"
+    },
+    {
+      "path": "public/brand/lockups/78_y_branch.png",
+      "size": 75717,
+      "sha256": "0296971e5d7772cecd065d77e9356095611bcd2503e215d1844f8bb086755114"
+    },
+    {
+      "path": "public/brand/lockups/79_ya_merge.png",
+      "size": 94425,
+      "sha256": "0d3b27cdbbd9803ce67776f947d21117f7045d49dd1e897a8b22db40860df10e"
+    },
+    {
+      "path": "public/brand/lockups/80_da_mirror.png",
+      "size": 115459,
+      "sha256": "a40fa110faa6701c1270e38dd514442e16a55f4ab1cfdd7e5baeccd1125a5f34"
+    },
+    {
+      "path": "public/brand/lockups/81_da_keystone.png",
+      "size": 99514,
+      "sha256": "da8699ce64dfb4dfc63234a2bca140248e8eef275e338ec9ee2581587f1ffd21"
+    },
+    {
+      "path": "public/brand/lockups/82_dy_link.png",
+      "size": 109762,
+      "sha256": "ca1540bf27207158723e8d9d9d4bdaf6bfafb05c2b2c68f68700eed474216009"
+    },
+    {
+      "path": "public/brand/lockups/83_aya_nodes.png",
+      "size": 105014,
+      "sha256": "7208eb11af5e8330bfa216871b4e8f362b09961f3e24ab395b029493a439d574"
+    },
+    {
+      "path": "public/brand/lockups/84_dental_d.png",
+      "size": 86033,
+      "sha256": "4b3f3e1a8e1abc3fb9e30b673d5cba592a85e815802d8ff17519787ba688609f"
+    },
+    {
+      "path": "public/brand/lockups/85_d_aperture.png",
+      "size": 90631,
+      "sha256": "d3f291d55e6122b3954f696ace1dc2b66f215a22b0e284fcc87ed57437257b5d"
+    },
+    {
+      "path": "public/brand/lockups/86_a_orbit.png",
+      "size": 104711,
+      "sha256": "5a6cbe5bae38639d99cef29d2bde57e1fe1b572e48ef441713d6505c499efdfc"
+    },
+    {
+      "path": "public/brand/lockups/87_y_arc.png",
+      "size": 96333,
+      "sha256": "f6e461b67adba1b1b0201a534fe2dc1a3d3d53283d7f716496df2ffb942ef974"
+    },
+    {
+      "path": "public/brand/lockups/88_da_ligature.png",
+      "size": 108691,
+      "sha256": "fc540474442ab942926da5ffcb2bfe9072908fa398621c4ad664ff31bd8ffb4b"
+    },
+    {
+      "path": "public/brand/lockups/89_dental_ring.png",
+      "size": 99741,
+      "sha256": "e1a033e52f6331a8ac2110a49facd773bd20754eabcff41d3021cbff7cfa82bd"
+    },
+    {
+      "path": "public/brand/lockups/90_laurel_molar.png",
+      "size": 89199,
+      "sha256": "7d7962e5aa5f085d86ea384af75e357723b11c4c1ffd922a39699522577df330"
+    },
+    {
+      "path": "public/brand/lockups/91_cusp_compass.png",
+      "size": 74282,
+      "sha256": "58208fe358d90fa028570bdb66f740df0a4ab16c209eed8f639bba5f4282e1ff"
+    },
+    {
+      "path": "public/brand/lockups/92_dental_beacon.png",
+      "size": 92037,
+      "sha256": "43e8cb6d30afd7d3400f17955a90ea30157f183ce2a6de1484f186487828a489"
+    },
+    {
+      "path": "public/brand/lockups/93_dental_pulse.png",
+      "size": 88840,
+      "sha256": "0ffb18859a15f7c5481ff5bc1cd6820e1ef617824e6e06b2018024f3f262bf5f"
+    },
+    {
+      "path": "public/brand/lockups/94_infinity_arch.png",
+      "size": 97901,
+      "sha256": "44084c44570002f7bec74e7847d9614001fdab87603cba8f6d67beb3fad01cb4"
+    },
+    {
+      "path": "public/brand/lockups/95_origami_crown.png",
+      "size": 81531,
+      "sha256": "422aa7adbb3570ab77b64f458dd765de05893133d31974a6b3f5416b8a753f53"
+    },
+    {
+      "path": "public/brand/lockups/96_prism_arch.png",
+      "size": 104172,
+      "sha256": "8449ae3685a632d56c2ae0905cfe470cf0e81cc25793191988eab6519b6a8bc7"
+    },
+    {
+      "path": "public/brand/lockups/97_faceted_molar.png",
+      "size": 92889,
+      "sha256": "a447c558b30722aefda618168f77247571b6c7fd67e378e8abb51196970529fd"
+    },
+    {
+      "path": "public/brand/lockups/98_union_crest.png",
+      "size": 81019,
+      "sha256": "b05e8d86631dc1d02a55c3e473b029dd3a21db3cadb78c4ae12e6e49a3027f2e"
+    },
+    {
+      "path": "public/brand/lockups/99_horizon_d.png",
+      "size": 95890,
+      "sha256": "15aad88a4da9543d6926a5fc9d1d405299f6d4b31983646158b6237982f643a7"
     },
     {
       "path": "public/community-setup.sql",
@@ -7316,8 +7946,8 @@
     },
     {
       "path": "scripts/aya-native-candidate.cjs",
-      "size": 774,
-      "sha256": "32860e2bb67ef9dc534763059ebf411a1b1285492d50da05bfb752f3ec81cffb"
+      "size": 501,
+      "sha256": "3a69d024ae03677b9acc00908373e6e9ae5c7d6889a94f442343bafcce3ab122"
     },
     {
       "path": "scripts/brand-source/THIRD_PARTY_LICENSES.txt",
@@ -7376,8 +8006,8 @@
     },
     {
       "path": "scripts/fixtures/professional-shell.tsx",
-      "size": 1385,
-      "sha256": "e33643a4df88acda7c867f8804043c3c51d6946a7d7ee6afe7644ff1f7ad08af"
+      "size": 1391,
+      "sha256": "f7eafd45c4114540eb1661bf786c07d7ba9c61b0d27ca0c5d89939d72dda782e"
     },
     {
       "path": "scripts/fixtures/rc29-localization.tsx",
@@ -7445,6 +8075,11 @@
       "sha256": "8251ed73f8d9d4e90b6659f4e8de48ec1319cb92b89b744a4032671c9154ebf5"
     },
     {
+      "path": "scripts/render-brand-lockups.mjs",
+      "size": 755,
+      "sha256": "7ad1bb9a5775b9a9f370fa5a766c0ccdd8be11aa4478eff83fecce6773c84174"
+    },
+    {
       "path": "scripts/render-morphology-catalog.py",
       "size": 3883,
       "sha256": "b6b2dfbf829b963a6180b91b6e378611ffd8bb95d70109b7feded23e141fac2d"
@@ -7461,8 +8096,8 @@
     },
     {
       "path": "scripts/smoke-windows-desktop.mjs",
-      "size": 11023,
-      "sha256": "6ebe8e2b6c895bb33b24f04d17fa5576fb7eccf16d97dbf6868324af2a599aa3"
+      "size": 11192,
+      "sha256": "b3a335baafd70bba4130873b1726bf0202a8c4c75bd395bf2dba612873f8f706"
     },
     {
       "path": "scripts/ui-visible-keys.mjs",
@@ -7480,14 +8115,19 @@
       "sha256": "1c4a4e69e4da48e0e60408b6398bdad04f03fdd57185859db3f9e9daaa5f22a1"
     },
     {
+      "path": "scripts/verify-auth-browser.mjs",
+      "size": 14501,
+      "sha256": "0ca47f1761fab97a55e34c2d81e2642c9d0d22b03a5d4dbe00d329c5741a0735"
+    },
+    {
       "path": "scripts/verify-aya-acceptance-browser.mjs",
-      "size": 9241,
-      "sha256": "3856b1f68a3432c0247d10b94ac192dae1cf9a5ce6025cfbc8b3617d11494523"
+      "size": 9337,
+      "sha256": "a91be4c9d60bb3f4f78e5e357618e625779575f3edf8fa61a90adf0f147b9e91"
     },
     {
       "path": "scripts/verify-aya-acceptance.cjs",
-      "size": 6665,
-      "sha256": "278b156fe82fbcaf4ec42cb00c2fd7e0605f40e0bab4158c1e2d114d9b67bc43"
+      "size": 7211,
+      "sha256": "333f3251548b7c919c919357f7ba6f80a7a4142fb9f2145f13b38d592a3feff9"
     },
     {
       "path": "scripts/verify-aya-agent.cjs",
@@ -7516,8 +8156,8 @@
     },
     {
       "path": "scripts/verify-aya-chat-workspace.ts",
-      "size": 5395,
-      "sha256": "3d55b24e05acae8c7894dd0e15e2b5dd6ad1e29011ccb3228101f01dd1554882"
+      "size": 7146,
+      "sha256": "20a9443c671e2a0927d27e5be62690d6222335d9415d6d0989a7bb58c6af4713"
     },
     {
       "path": "scripts/verify-aya-config.cjs",
@@ -7556,8 +8196,8 @@
     },
     {
       "path": "scripts/verify-aya-managed.cjs",
-      "size": 20948,
-      "sha256": "0d17107f25a4373bc66d2479985e0e3a6005989cb52eea5054fb20b59e3739bc"
+      "size": 22281,
+      "sha256": "8a6064fd3020cb2e2c0ef83a4aa9447382e8971fef078aabec6d4ef9dde1a347"
     },
     {
       "path": "scripts/verify-aya-memory-task.cjs",
@@ -7616,13 +8256,13 @@
     },
     {
       "path": "scripts/verify-aya-setup-browser.mjs",
-      "size": 14555,
-      "sha256": "cea325409a355f479c360e8e467da7afa71f0e934eb3f5ec1a0a72f70ef0a93b"
+      "size": 19617,
+      "sha256": "1a5c449983b41e4727ad81403220e342ee9b45ed4def1632bcaf1aa38bf5ba73"
     },
     {
       "path": "scripts/verify-aya-setup.ts",
-      "size": 2016,
-      "sha256": "b6113544d28584b8924c1baab04bdf7b1edd859aa05b5f8dbfab4dd6f16781cb"
+      "size": 2672,
+      "sha256": "903b0ab9da14b8b315b4b4e06d1d478ef602681486ada0868b0c46066f4fab02"
     },
     {
       "path": "scripts/verify-aya-state-browser.mjs",
@@ -7636,8 +8276,8 @@
     },
     {
       "path": "scripts/verify-aya-ui-state.ts",
-      "size": 10716,
-      "sha256": "cade13f03af556e71c7d6b0a08da560d42c6301bf868ccca2069c3ab1a7eff48"
+      "size": 13136,
+      "sha256": "02b1cd993c1a1ad31467c54ecfdee945611a6d509901715f3028e05f9ff43fa6"
     },
     {
       "path": "scripts/verify-aya-work-browser.mjs",
@@ -7651,13 +8291,13 @@
     },
     {
       "path": "scripts/verify-brand-assets.mjs",
-      "size": 6728,
-      "sha256": "03383a4b58e5eb24e1a2bcdca50eed3ff07abec7a5c39f534c414aaa6a008bec"
+      "size": 7520,
+      "sha256": "ebb53a3f346a8daa3401fef9369933b2091fda9f6786a6c12b855de78d3af24d"
     },
     {
       "path": "scripts/verify-brand-browser.mjs",
-      "size": 14646,
-      "sha256": "28f7eb3fea2bb01682bbd17126155e108de9ae4261bdff2a6514fa2e3246b6b5"
+      "size": 16112,
+      "sha256": "720bff14e2435111480312e624dc7025b6319039287a6a1d7b2f361598a27ec9"
     },
     {
       "path": "scripts/verify-bundled-languages.mjs",
@@ -7691,8 +8331,8 @@
     },
     {
       "path": "scripts/verify-cad-guided-browser.mjs",
-      "size": 33635,
-      "sha256": "520eb6a84051c62f2e15a553c7cc86131f0cd934bfd65ffe7de22ace467da2e9"
+      "size": 34725,
+      "sha256": "452f448017016267b5a67d13d7cd7df41981156c4424abf003912983b5eb11ac"
     },
     {
       "path": "scripts/verify-cad-guided.ts",
@@ -7736,8 +8376,8 @@
     },
     {
       "path": "scripts/verify-cad-panel.mjs",
-      "size": 2797,
-      "sha256": "ed8f418451deab24406cc5b6836b62f7394a3d0b9d121fe44abf20bf3472a596"
+      "size": 2981,
+      "sha256": "481df176304cd6b8bbca1c1f8bb36fbe50a6c6d75a1f0f0bd2e0c0550afa6160"
     },
     {
       "path": "scripts/verify-cad-preparation-envelope.ts",
@@ -7796,8 +8436,8 @@
     },
     {
       "path": "scripts/verify-desktop-language.cjs",
-      "size": 8021,
-      "sha256": "0c7e1904f91a6e2c6eb7c4202b8e18966fed82601890b2a970b16aae3ee3f9f5"
+      "size": 8820,
+      "sha256": "9316a1204cf45b773537bd8be7a4b79fc30e2c1270a59c3db3d7b31a5ab990e4"
     },
     {
       "path": "scripts/verify-desktop-shell-browser.mjs",
@@ -7806,8 +8446,8 @@
     },
     {
       "path": "scripts/verify-e2e-workflow.ts",
-      "size": 29008,
-      "sha256": "7ddd57ab6fa43b57bbb67825af0323225800529b6213654297fe929a4903d638"
+      "size": 46293,
+      "sha256": "1a0088dd0dc6003a6974e7c23b3453dbdd12f3827271b01affcc3ca69ff3d624"
     },
     {
       "path": "scripts/verify-env.mjs",
@@ -7865,6 +8505,11 @@
       "sha256": "84d9d4259af2eb48951c697cc4ec85579cafc52396d913989b460a383efda481"
     },
     {
+      "path": "scripts/verify-logistics-browser.mjs",
+      "size": 10164,
+      "sha256": "560fdc51c22cb632bcc6470af5064a068fab2c3b3b945073852634e8ea8241ec"
+    },
+    {
       "path": "scripts/verify-migrations.ts",
       "size": 9729,
       "sha256": "71ece115fc9710282f2dca4a99a9939f46a6e71a03317fe401fba399dade7671"
@@ -7911,18 +8556,18 @@
     },
     {
       "path": "scripts/verify-professional-modules-browser.mjs",
-      "size": 35986,
-      "sha256": "150ae85b026e339aa90d8dd61459a6648cf9fe890c1e5d63e9d923112d708e90"
+      "size": 40278,
+      "sha256": "2f1616eb08f70ec0d146deec5bc29e5324e4320ef89e7ef171912127aa72e54f"
     },
     {
       "path": "scripts/verify-professional-shell-browser.mjs",
-      "size": 13753,
-      "sha256": "f44a2d5834432a640da5f7c26e079c41546316a85f6f4b9959f67e83f72427ad"
+      "size": 14817,
+      "sha256": "b6603077a73eff92109b2329a7b408ba9a1146d2a4f84565c7b6701669654866"
     },
     {
       "path": "scripts/verify-professional-shell.ts",
-      "size": 5774,
-      "sha256": "af23ca4d42f1607b17e9c20d6819d5648cbea10feab0182bd03c19c762d97999"
+      "size": 7637,
+      "sha256": "ccff9ed03071b8c6b31665ba19d6f95560328c2f35a58f9911e5c050a78dadb1"
     },
     {
       "path": "scripts/verify-rc26.ts",
@@ -7941,8 +8586,8 @@
     },
     {
       "path": "scripts/verify-release.mjs",
-      "size": 979,
-      "sha256": "09fe665c17d76ca92f3625b220a3c48123e3ed3170b8aa97bdecb4f5c91ff3ac"
+      "size": 991,
+      "sha256": "8f69c8413958feaa7af6d69aa1a3ac22be1539ac89a1bd91947a0c9dcdbf92a1"
     },
     {
       "path": "scripts/verify-runtime.mjs",
@@ -7995,6 +8640,11 @@
       "sha256": "fb9ee0316cd44856792ec911389ece7001910f7229ea706eb22f2b76df225735"
     },
     {
+      "path": "scripts/verify-tooth-setup-preview.mjs",
+      "size": 6805,
+      "sha256": "5bc447b5caf5d928829bf9e529d59f71f9b37bed2df1463256be18eabc7cba4d"
+    },
+    {
       "path": "scripts/verify-ui-browser.mjs",
       "size": 33465,
       "sha256": "cabe26d82c05b66ce78981f9ce09bb1133ffbed3db13a766457773b2cc1343cb"
@@ -8021,8 +8671,8 @@
     },
     {
       "path": "scripts/verify-windows-artifact.test.mjs",
-      "size": 9858,
-      "sha256": "72d324bb9fca45eb11b40e51404e705f4f57629d20a75479ed7cd8fec80c246d"
+      "size": 9895,
+      "sha256": "2ad217130df08d3fbfa7fc86ac1622ca6bc039d764140e9fdc6bba42daa19855"
     },
     {
       "path": "scripts/verify-windows-ci-source.mjs",
@@ -8050,9 +8700,14 @@
       "sha256": "f4008e3cc57940f4c26d05d064b8090a7f081fd320f9ad5341fdef71efebccda"
     },
     {
+      "path": "scripts/verify-workspace-authority.cjs",
+      "size": 4065,
+      "sha256": "36cdf9c97554ab9754b6c1407e3c1d6fa29d7cde4b4b294349213f0eddce0edf"
+    },
+    {
       "path": "src/app/AppRuntime.tsx",
-      "size": 6614,
-      "sha256": "1ef2cb34003b212ebcee8e216c26050c601f4c3115d074d79ee051545cd1e502"
+      "size": 6850,
+      "sha256": "ef2f3172bf62ae0deddc2497ab2beeb77273b1bfe6d7c41dc30f7aac8bbc234b"
     },
     {
       "path": "src/app/AppearancePalette.tsx",
@@ -8061,8 +8716,8 @@
     },
     {
       "path": "src/app/BrandLogo.tsx",
-      "size": 4596,
-      "sha256": "ca630376332bb66a25a6448a585a6efda56a44fceb18ff4e036ba611e328adee"
+      "size": 5001,
+      "sha256": "0b9363029356e30dce87b1f5b6504bec332e8900e275980dcfded84200b6a344"
     },
     {
       "path": "src/app/ConnectionStatus.tsx",
@@ -8076,8 +8731,8 @@
     },
     {
       "path": "src/app/DentayaIcon.tsx",
-      "size": 2662,
-      "sha256": "f6ee0ad726c5f9c7c32eeb0529d5b5a10c2fd9f1da4f660d2693a64fd6a31a63"
+      "size": 3198,
+      "sha256": "8ed8306fac6f7a81cf740730be1f184e38cd9db0b29ebe6950e396e22e6d566d"
     },
     {
       "path": "src/app/EmptyStateCard.tsx",
@@ -8096,13 +8751,13 @@
     },
     {
       "path": "src/app/HomeClient.tsx",
-      "size": 28121,
-      "sha256": "20623d8b2ecc5b6e7a34ffa1be5797eca07e1f3f423e153042a74ba1a1ab0d15"
+      "size": 11658,
+      "sha256": "d9b050d38fcada4a976800b7d5377e430d2cc7fb30ec45165cec2815ac3cc2a4"
     },
     {
       "path": "src/app/HomeDashboard.tsx",
-      "size": 19831,
-      "sha256": "12ce47a095bdd9cd4df7cb53b49aaa893944fc1a732d7154f285853f44969681"
+      "size": 17236,
+      "sha256": "0883f812f8317d7256f3c19c9c8223c89626e15bc81dab8af0d374430f33ed7d"
     },
     {
       "path": "src/app/HomeNotifications.tsx",
@@ -8136,18 +8791,18 @@
     },
     {
       "path": "src/app/LaunchPage.tsx",
-      "size": 6230,
-      "sha256": "26af252b4236a19d6dd84df48fa64a91ad0e66df75a190b5a2a96aeeb5fe7a50"
+      "size": 10341,
+      "sha256": "1f3098dcbfea3367657a7c286c9425bd0dc2970eae2793e40368305d5601c548"
     },
     {
       "path": "src/app/LogoPicker.tsx",
-      "size": 4348,
-      "sha256": "537ca328d18e145b745927e0c4178203a5a6a0610ac7c5dee64b8616e0449158"
+      "size": 7741,
+      "sha256": "4c0c78f5e3f6f1b434b951d36184cb223ad296d3708b59ae9c5da430ac2bd30b"
     },
     {
       "path": "src/app/ModuleNavigation.tsx",
-      "size": 6076,
-      "sha256": "5e3d2c687df9aaa704d1a678742cdacdd965cb8b2a06a91457ab95a7b777671b"
+      "size": 6144,
+      "sha256": "43d3423bd2d2ca1ced3d38dfb7182a104cfd1057b2cab3da1b2589f761993078"
     },
     {
       "path": "src/app/ModuleQuickLink.tsx",
@@ -8161,13 +8816,13 @@
     },
     {
       "path": "src/app/NotificationCenter.tsx",
-      "size": 15696,
-      "sha256": "7dab9803ef801fbaeee88dc822391fe3e425f7ca2c1f63c1ed37ed54b5284f63"
+      "size": 15565,
+      "sha256": "457ca9a9fbda2e48cde58d859abda36d4455f3338d0aa7dd18eba42336fe3660"
     },
     {
       "path": "src/app/OnboardingGuide.tsx",
-      "size": 25651,
-      "sha256": "4e634f63d6ec9894816c2457ff4f731633931c34c20757a20a51bbb20413a2bb"
+      "size": 25515,
+      "sha256": "e5289a5e4f7f9d5c98a12ba07497090641e1b2da1fa482449c864d8298e0c48c"
     },
     {
       "path": "src/app/SystemNotificationBody.tsx",
@@ -8191,18 +8846,28 @@
     },
     {
       "path": "src/app/WorkspaceChrome.tsx",
-      "size": 17592,
-      "sha256": "fc875747e95a9c6d04385293fbbf4a5b4b439d8c5336698b150a6a16224428e5"
+      "size": 16926,
+      "sha256": "350313e6ca9448a4b206356f69fdf22f08dc79c0fd9ff5c7ee02b607a36890ba"
     },
     {
       "path": "src/app/WorkspaceLauncher.tsx",
-      "size": 18627,
-      "sha256": "36f7bd6163645ea3b93260287c97d25c4dbc80ce10df006a3a44e795f5c22006"
+      "size": 10913,
+      "sha256": "459b2583771224d41625ef53421a3c4c036ce372026471ed1614f010fea469e7"
+    },
+    {
+      "path": "src/app/WorkspaceSession.tsx",
+      "size": 7878,
+      "sha256": "20d82f1b078a26dcfabbc1d776a92a99a89d0229788f9de9dd9b2b5215589d49"
+    },
+    {
+      "path": "src/app/academic/page.tsx",
+      "size": 2191,
+      "sha256": "6036291cf6dfab05d39e4ca76a722f239ff556e14e4e49e2079d910174eadc8b"
     },
     {
       "path": "src/app/ai/AyaAcceptancePanel.tsx",
-      "size": 5219,
-      "sha256": "3a99c1c7367929ee561cf37affaaac98eeee68d7a98b145af94c7a27979b24a7"
+      "size": 5261,
+      "sha256": "f5c453f8e0e8e82ec4729b4682581d88341926b054c57e624ae1f479bc1c2157"
     },
     {
       "path": "src/app/ai/AyaCatalogReference.tsx",
@@ -8211,8 +8876,8 @@
     },
     {
       "path": "src/app/ai/AyaChat.tsx",
-      "size": 37354,
-      "sha256": "e91ad5b0fa238fbd08a374fd2c5cf3bfa06027f96e8961b6d73d1271962bb7ea"
+      "size": 38657,
+      "sha256": "31b7c2689d9b9bac36c83d43b743960db78d0f2467ee615b408d1e6ce5bc61b3"
     },
     {
       "path": "src/app/ai/AyaConnection.tsx",
@@ -8221,8 +8886,8 @@
     },
     {
       "path": "src/app/ai/AyaEngineSetup.tsx",
-      "size": 6982,
-      "sha256": "a91cd68d86a2970c2f6682c6b40fbcf70ee205d72c745a6af63516bf3f265e0e"
+      "size": 10294,
+      "sha256": "3891b5dee86f8d091cb1f1e1a857a2e21122ccdc98f75e61ec4ecd3400acbfa9"
     },
     {
       "path": "src/app/ai/AyaHealth.tsx",
@@ -8238,6 +8903,11 @@
       "path": "src/app/ai/AyaMessageTools.tsx",
       "size": 1808,
       "sha256": "ad1640a3a7f10b1425df6aab8da4ba83b38e4158731fcd469a660fbd8a7c7bad"
+    },
+    {
+      "path": "src/app/ai/AyaModelCenterSettings.tsx",
+      "size": 3648,
+      "sha256": "5140cbc7015635a1f85931c9c19473038b4970ebe5d7461b91d0d26ab97ef14b"
     },
     {
       "path": "src/app/ai/AyaPreferencesPanel.tsx",
@@ -8276,8 +8946,8 @@
     },
     {
       "path": "src/app/ai/aya-engine-setup.css",
-      "size": 2233,
-      "sha256": "df47afc57821cdb2de8f1605d338efb4c70890b2ccee7228605fcbda22a5a269"
+      "size": 2833,
+      "sha256": "09edfd56671f03bd62e47b4ade57eddf07f204dbbca4785810ed6061f52228f7"
     },
     {
       "path": "src/app/ai/aya-sources.css",
@@ -8306,8 +8976,8 @@
     },
     {
       "path": "src/app/api/maps/route/route.ts",
-      "size": 10463,
-      "sha256": "ab86d8500c979a3b33ff442abcbed3548705995eb35b5c9038db826f83446185"
+      "size": 10541,
+      "sha256": "4857628ec035a394becbfe216400b96fb1886fb38f064890b9dfcb605b9da718"
     },
     {
       "path": "src/app/api/pre-register/route.ts",
@@ -8315,14 +8985,39 @@
       "sha256": "d5e16042a51ab8ef9888434148d5f148612c7e78624ce75f5289b1e51de21350"
     },
     {
+      "path": "src/app/api/workspace/authority/route.ts",
+      "size": 3025,
+      "sha256": "57df669fb5d5ea91ea07795713711e1878bcaff7e39dd28d1889572be836a6de"
+    },
+    {
       "path": "src/app/appearance-palette.ts",
       "size": 3658,
       "sha256": "3ce21e946cc46d3fd6b56c8233e6537531ca82de909ccf3f7298ec5e467b951c"
     },
     {
+      "path": "src/app/appointments/appointment-planner.css",
+      "size": 8350,
+      "sha256": "f05d2b3cb3785d5ee0576e7bf73015b590f5f1afc617875f5ffe3f71d43c6508"
+    },
+    {
       "path": "src/app/appointments/page.tsx",
-      "size": 34531,
-      "sha256": "53fb34a22c95c05c646aac4ac6dd608d7941c7ffed1be100c97acffa94d42bb6"
+      "size": 33087,
+      "sha256": "3677ee31d61dbfd135a3d7470297079593e471818649022a7f5352553ba1dc0a"
+    },
+    {
+      "path": "src/app/auth-workspace.css",
+      "size": 4832,
+      "sha256": "fe0889833455e2162e88b6fa177f3ae5d8520eb2b93346ab84623b4cf88e1ed1"
+    },
+    {
+      "path": "src/app/auth/recovery/page.tsx",
+      "size": 133,
+      "sha256": "a83c1e58118d19f9ab528cbe8fdb743d773653c15d96395fbdd1e040997db10f"
+    },
+    {
+      "path": "src/app/brand-picker-preferences.ts",
+      "size": 2461,
+      "sha256": "409998ecd4366378651ac2af0758c21c746c2c699ca9da5705476ad3a8165943"
     },
     {
       "path": "src/app/cad-library/CadFormLibrary.tsx",
@@ -8351,18 +9046,18 @@
     },
     {
       "path": "src/app/cases/[id]/page.tsx",
-      "size": 83904,
-      "sha256": "6c735af8b57f4b05395872c993eee91add7ff3215f03b403638a843bb2f15f75"
+      "size": 84104,
+      "sha256": "53513b8dce499cafb18ba019f99777f44a3792fa3e9cbf28246b3ff94403b3c3"
     },
     {
       "path": "src/app/cases/page.tsx",
-      "size": 45421,
-      "sha256": "88ba2ea498df5f45c14bec1c28089ee07ccad762c62849c755ad301ae87d74a6"
+      "size": 45395,
+      "sha256": "16c41269bb3c18e9a2acf97f16e59fee650edd98d56ef4a47d4b69f7fbff7b48"
     },
     {
       "path": "src/app/clinic/page.tsx",
-      "size": 18255,
-      "sha256": "405315ad3d35b06d6492fe104dde65c99d9009d89929ec3b1716ad6354b06ea6"
+      "size": 11762,
+      "sha256": "67fea056be488dacbe572c819c3042ee09e9cdca58ca5658a6e93ca4c6366b6f"
     },
     {
       "path": "src/app/community/CommunityClient.tsx",
@@ -8395,6 +9090,11 @@
       "sha256": "139f9d93418fc131704038ad4ca063edb873fa97f2dd321fd238317ddffaa585"
     },
     {
+      "path": "src/app/demo/page.tsx",
+      "size": 990,
+      "sha256": "382ee5709590878b4da94793e86941d12ae5e960090763b5eee779211c47506f"
+    },
+    {
       "path": "src/app/dentaya-theme.tsx",
       "size": 23043,
       "sha256": "0db6a9d8cb368e08d809d696082c38815bb16e619f5466cdfa8e6d76aeeca501"
@@ -8410,6 +9110,11 @@
       "sha256": "7fa09390184e0f7522946f824be91689047db88ce4cfd07e0c4d66e924b89716"
     },
     {
+      "path": "src/app/design/CadCommandPalette.tsx",
+      "size": 11484,
+      "sha256": "6f5f0957fb95fe8aa973c61defd9aa41711b9350d6d62ba8381c7d37f6e5fb0d"
+    },
+    {
       "path": "src/app/design/CadContextMenu.tsx",
       "size": 4820,
       "sha256": "d39dc59cefa97670f2e8429f6599450a86cd238d6bc6d738812b3579932dc34c"
@@ -8421,8 +9126,8 @@
     },
     {
       "path": "src/app/design/CadIcon.tsx",
-      "size": 8426,
-      "sha256": "a5f484e98e21626f902e87671e140707cf2b2f1a54b901f250f39992b1ed896c"
+      "size": 8489,
+      "sha256": "7a264a5124c506d75c6e3666e594a8c8df2e1495b4d16388e2d06fdc8892bfc5"
     },
     {
       "path": "src/app/design/CadInspectionPanel.tsx",
@@ -8456,8 +9161,8 @@
     },
     {
       "path": "src/app/design/DesignStudioClient.tsx",
-      "size": 184094,
-      "sha256": "dfcb61c85ec61b7565efec6e0bc5b025974bd765833221eb7b5030495461b907"
+      "size": 174311,
+      "sha256": "be72419f81eac4828f2b4dd82bc07b9d04fd1e4a3408a1122db96a077bf67da9"
     },
     {
       "path": "src/app/design/DesignViewport.tsx",
@@ -8466,8 +9171,8 @@
     },
     {
       "path": "src/app/design/cad-workspace.css",
-      "size": 58651,
-      "sha256": "60e84e5cb5a285d43d0a9415b8846d1e1f3e7011aba7e379509babf61276ef5a"
+      "size": 59702,
+      "sha256": "714b1db698765cf999e2feb7e4eb2a9fbad9fa7863df07c9de8ed82f52f0db93"
     },
     {
       "path": "src/app/design/page.tsx",
@@ -8476,8 +9181,8 @@
     },
     {
       "path": "src/app/desktop-shell.css",
-      "size": 20439,
-      "sha256": "44cbee1bf9ff56977018a41f39d4a67df63c46eb318694b31617e475739226da"
+      "size": 19549,
+      "sha256": "0cc70822f78421aff97a0b706a391df463a4844a686018cb746227c4f220b117"
     },
     {
       "path": "src/app/error.tsx",
@@ -8486,8 +9191,8 @@
     },
     {
       "path": "src/app/finance/page.tsx",
-      "size": 42455,
-      "sha256": "fbc909963b8c9e8006dcbc9a325b6e55d810dcb5dc6873b6f1a66398780f7dc3"
+      "size": 42319,
+      "sha256": "969d070f41ebad31a65598c5d34e4cd2234a509624c57c9f29981617e18bc0bd"
     },
     {
       "path": "src/app/globals.css",
@@ -8496,18 +9201,23 @@
     },
     {
       "path": "src/app/invite/page.tsx",
-      "size": 8606,
-      "sha256": "ba4ac5e83232be1343cd77954d3c7d5dc4c84b5a75c64e1a2e9a75add177f457"
+      "size": 10157,
+      "sha256": "8fe2cadab94e7e5d2ef9b9a8ff10d840be457477408017a6e99f17d3b23d151e"
+    },
+    {
+      "path": "src/app/lab-home/page.tsx",
+      "size": 8927,
+      "sha256": "1d075a8c120969abbb650133c3d151a2b8168ec584df2f851313c9489b0a483d"
     },
     {
       "path": "src/app/lab/page.tsx",
-      "size": 14636,
-      "sha256": "bbed01ec10e5e29788debe5541075e272f1270f296fe3bc594f9d1d1d6de32cb"
+      "size": 14573,
+      "sha256": "b93b29cf8f81350d8372a7c7a0e8eb332299a114373859471c7db66b46577935"
     },
     {
       "path": "src/app/labs/page.tsx",
-      "size": 20193,
-      "sha256": "4f80f6ef36518c6683f364c6e56e00ff729bdbf66b1d6a5543516180e8b17e7b"
+      "size": 20062,
+      "sha256": "b2266a2e67c749f0cbf600ac4af7953f537d4ec5748f2b3f49a2d9c8df563c71"
     },
     {
       "path": "src/app/layout.tsx",
@@ -8580,9 +9290,34 @@
       "sha256": "d28f95377d057ddb094a284f94b9e989be8dd723f9446f70e227581bee0f3be8"
     },
     {
+      "path": "src/app/local-aya/page.tsx",
+      "size": 237,
+      "sha256": "7f915ea1705744abbeb19b64926ea7953eaed8402ea56785b57b2ccf242f2484"
+    },
+    {
+      "path": "src/app/login/page.tsx",
+      "size": 106,
+      "sha256": "90b1f8fc2ba0cb1b334b1e8c5c9080b6a410999ea16a590020b7b975bdae2923"
+    },
+    {
       "path": "src/app/logistics/page.tsx",
-      "size": 67999,
-      "sha256": "a31abfcc2ed72c02ac7a02d7d0eea703dd53e7e3b7540669b57db7970b4f4834"
+      "size": 66273,
+      "sha256": "b00385d7a4d02b8e61c818be686ec06ad72ea75f6251ca490c49d705b9653c5c"
+    },
+    {
+      "path": "src/app/logistics/workspace.css",
+      "size": 5630,
+      "sha256": "70d585c95532f8bd6e773147e8ca1e6fc4f8c1e39ab520a09f2e378fca7cefbd"
+    },
+    {
+      "path": "src/app/logistics/workspace.ts",
+      "size": 2701,
+      "sha256": "90fb91e1f6d1453b92ffd330c06dc68544442d655fc8ac13c26aea384bad60d8"
+    },
+    {
+      "path": "src/app/logo-picker.css",
+      "size": 3989,
+      "sha256": "bd71f86858aa019f7987d62d9ed65102a82fd83516ea8cdb53cb3171081b86dc"
     },
     {
       "path": "src/app/manifest.ts",
@@ -8591,8 +9326,8 @@
     },
     {
       "path": "src/app/messages/page.tsx",
-      "size": 37140,
-      "sha256": "c2bacf243580515c57af88bb2e7b07601163d80299649ca12839c69829cc0ce6"
+      "size": 37106,
+      "sha256": "154020f0ae96a503dca999c9ed750b71cbc42d8a2335f91d9294579de944635b"
     },
     {
       "path": "src/app/mini-game/page.tsx",
@@ -8606,33 +9341,33 @@
     },
     {
       "path": "src/app/notifications/page.tsx",
-      "size": 17631,
-      "sha256": "01468bcc397e444a6b9efbb70469aa05433a83d0bbd835314ee2d353cfe8a8ed"
+      "size": 17500,
+      "sha256": "5d4fc53b4ad493af1d30f75d0b2c60d84bfec417838a139cc6234b848b14e140"
     },
     {
       "path": "src/app/operations/page.tsx",
-      "size": 26765,
-      "sha256": "90c93ceec773f59471aab44230356b1afb07b737104de056616e5faf580bb851"
+      "size": 27158,
+      "sha256": "7223ae222ad2cebf7e530b869456c624a9f418129a57fc3d7fb9c8823851ab43"
     },
     {
       "path": "src/app/ops-health/page.tsx",
-      "size": 10434,
-      "sha256": "dd583d13fc9a9e31ed23a5457bc5772a697254540ac922e4a3b200f26d18300d"
+      "size": 10274,
+      "sha256": "ab82188adbfe3494fb4e488d3cac1c09ab31b4f44e9ee61cd7d2fb5ae7bad049"
     },
     {
       "path": "src/app/page.tsx",
-      "size": 106,
-      "sha256": "b8ddbf8717a87d82ca19c60ee196d3b1adaaae398d1d0ae559a835dc16353917"
+      "size": 112,
+      "sha256": "7ffe8601a9ea020d1cf61da2fcc60712337fe21f4596f16aea9fa13106935cee"
     },
     {
       "path": "src/app/patients/page.tsx",
-      "size": 36485,
-      "sha256": "591026a318aeac202e5d8f81b84feff3e4e9ea7c91ff0e5849a8887b4ded1d7a"
+      "size": 36454,
+      "sha256": "32b4bab6bded69b65efd190a3a58571142d9aecc68127c76f7fad515f86de3f2"
     },
     {
       "path": "src/app/pilot-check/page.tsx",
-      "size": 9051,
-      "sha256": "f4c357c394ee148023b29f9bfbbf906e8453afde72a2a67e29af9fc93200bc77"
+      "size": 9017,
+      "sha256": "f004ff4035445a4415146ade66d88988319848b350b280ab32307a7361d22ef3"
     },
     {
       "path": "src/app/pilot-flow/ValidationCenter.tsx",
@@ -8641,8 +9376,8 @@
     },
     {
       "path": "src/app/pilot-flow/page.tsx",
-      "size": 40777,
-      "sha256": "a390e25c23f3f1a4be33910c97839b0af732c69d50c5ecc706b0daa802f658b1"
+      "size": 40641,
+      "sha256": "dcd11ca436a28e8ac7e23af2bf07ea9b42263d14ac4299389472b6aee880933d"
     },
     {
       "path": "src/app/pilot-flow/validation-center.css",
@@ -8650,9 +9385,14 @@
       "sha256": "490cbd04ba47a5051ac98ccaaa786bbd2473b5aef47338cbd61c3904456ad157"
     },
     {
+      "path": "src/app/register/page.tsx",
+      "size": 125,
+      "sha256": "a048b3ec7d3b525ed74674377edc1723166956f1a7c48e7c4694abcf5b2da557"
+    },
+    {
       "path": "src/app/release-check/page.tsx",
-      "size": 20674,
-      "sha256": "26ac0608a11bf03e3c13b76a81bd6031a7adc2132c834576f37ff91930964651"
+      "size": 20514,
+      "sha256": "5c71c678406eb2fb494dc8c15855bb10bcc382e69c2b622344a14a224af12b75"
     },
     {
       "path": "src/app/robots.ts",
@@ -8666,8 +9406,8 @@
     },
     {
       "path": "src/app/scan-studio/ScanStudioClient.tsx",
-      "size": 34352,
-      "sha256": "60c8434127e854ce081e53e41a38f6f58c1300178c96d353ca9ca0da519d54a1"
+      "size": 34755,
+      "sha256": "4763aacf0cb684157c4811c9dd80660777708d09b1652c29d59ae05e7ff919b7"
     },
     {
       "path": "src/app/scan-studio/page.tsx",
@@ -8676,8 +9416,8 @@
     },
     {
       "path": "src/app/scan-studio/scan-workspace.css",
-      "size": 9063,
-      "sha256": "fe02d162e391ea7f92ae12248e22cf14fb29d62af3dc088da6f37fdd06cfa383"
+      "size": 9806,
+      "sha256": "a21404e7f21b48531b5c7e49a95b91c71bb41da33c1b7c66113367ce015e26d7"
     },
     {
       "path": "src/app/scans/ScanCompareViewer.tsx",
@@ -8691,18 +9431,18 @@
     },
     {
       "path": "src/app/scans/page.tsx",
-      "size": 26030,
-      "sha256": "fdb6be653a89ec3f82060f21c2327529fbd297b3932818179967f52b952588c5"
+      "size": 26697,
+      "sha256": "9a7a8fde6149094a4040a1da498e9b4e77ebda639d56511384a04da53698739b"
     },
     {
       "path": "src/app/settings/GuestLocalSettings.tsx",
-      "size": 4545,
-      "sha256": "0ae5c6ede4e9586dfa371987a0594399d0dbf486c3dc235c195661822239c83b"
+      "size": 4642,
+      "sha256": "071ff72fedea7a0fcdb06783cb904a3b100a052b8cde3b8adb058f526bfad420"
     },
     {
       "path": "src/app/settings/page.tsx",
-      "size": 81240,
-      "sha256": "8bf6c11ca23fc1c43a349063607a357c5787ba380e6869842c8fd05b669a6af6"
+      "size": 78284,
+      "sha256": "0c71cc224efa43c3b82718dbe423520f0fe997431780c62b623948b356d4af54"
     },
     {
       "path": "src/app/settings/settings.css",
@@ -8711,13 +9451,23 @@
     },
     {
       "path": "src/app/start/page.tsx",
-      "size": 17655,
-      "sha256": "c4ec86b291012d06499209720e0355fb64a3626b2134848a614431e80da66799"
+      "size": 17651,
+      "sha256": "58479dbfa5f5f6298b891de6f72debba32ab6fc388b8b6ba7738d768a631ffae"
     },
     {
       "path": "src/app/team/page.tsx",
-      "size": 26186,
-      "sha256": "a28ff284746493fe0b95113344115af747de924ff9e7491c346d9e4111b228fb"
+      "size": 24929,
+      "sha256": "c8edb3296838ed16eb0912a82897623331da71d350ef510d2980865e00dbcff1"
+    },
+    {
+      "path": "src/app/tooth-setup-preview/page.tsx",
+      "size": 10387,
+      "sha256": "8c556546fdd986bf0272558b0d4b3d7c0b3f085ce2c0f3e6d507b1911c0a6c50"
+    },
+    {
+      "path": "src/app/tooth-setup-preview/tooth-setup-preview.css",
+      "size": 5668,
+      "sha256": "495095e63387cf28aa4bf35a8653925fa4d3e450fc8a8bc5f94970a861f30dff"
     },
     {
       "path": "src/app/training/ScanViewer.tsx",
@@ -8726,18 +9476,33 @@
     },
     {
       "path": "src/app/training/page.tsx",
-      "size": 7557,
-      "sha256": "ede7d644111993e25383fdc1d038cfa40090d654cb452299795b885cc238ac22"
+      "size": 4643,
+      "sha256": "b61819035b6c7b602f5609ddddb77b44eb6fa89182386b7b07358c9692cabf0e"
     },
     {
       "path": "src/app/twin/page.tsx",
-      "size": 25330,
-      "sha256": "b582fb398a0e5310fbafa4f114befd2e7b61aa4917e7929cf39f2a81ab6b30f8"
+      "size": 25199,
+      "sha256": "40502078cf2a035ad63b42f9bb61043fffd2a529b13513283ff6838194339816"
     },
     {
       "path": "src/app/workspace-desktop.css",
       "size": 30002,
       "sha256": "c17cb4e6bbba6bb39a0b198f2b499a36a26699b844cafb703a92e8b9ffa17ada"
+    },
+    {
+      "path": "src/app/workspace-entry/page.tsx",
+      "size": 5958,
+      "sha256": "94bb030a8f552ecbd37f4e10570378f1c9c88c8cef7ee6c2c2673298d6e44468"
+    },
+    {
+      "path": "src/app/workspace-home-rc64.css",
+      "size": 1357,
+      "sha256": "217188f23ddb62a22631ae0c151647f7df99f03bfac3017ecea65ac9a599602c"
+    },
+    {
+      "path": "src/app/workspace-rc64.css",
+      "size": 2440,
+      "sha256": "defad7f09e9487f0fe687919cbf01847f6db238c1f5237504a926845fb37fbdb"
     },
     {
       "path": "src/app/workspace/page.tsx",
@@ -8746,8 +9511,8 @@
     },
     {
       "path": "src/lib/appointment-planner.ts",
-      "size": 2380,
-      "sha256": "4b625ca35cb6e71a83090c2103b70d090d89db12e8adcd59444537043c3a52af"
+      "size": 3742,
+      "sha256": "1f0dff3aa714f7cf2c5f47af2068512901be8da6c7efd1503c329cc935224f42"
     },
     {
       "path": "src/lib/aya-appointment-draft.ts",
@@ -8766,8 +9531,8 @@
     },
     {
       "path": "src/lib/aya-chat-workspace.ts",
-      "size": 5796,
-      "sha256": "034be3da3dadcaa4086bb83737fb9b771154b18a2466c154bbc4e86683b52845"
+      "size": 6756,
+      "sha256": "0305988580f3690053484e23b2bcb3110d3d4f55c1350a6f2d1709c8cc6d2191"
     },
     {
       "path": "src/lib/aya-command-engine.ts",
@@ -8801,13 +9566,18 @@
     },
     {
       "path": "src/lib/aya-knowledge.ts",
-      "size": 3179,
-      "sha256": "90531a014d018dfef0a86a607eea0effdb7cb4c156af5fe551d8561b704ebe6c"
+      "size": 3628,
+      "sha256": "be87d15398c613c425d2395de8260ff8b835f8fc5ff4505e08ed4c4038d8525f"
     },
     {
       "path": "src/lib/aya-local-state.ts",
-      "size": 5159,
-      "sha256": "2d751bdc30d930ab3ed892d8a6f39cccc9ba5775f0029a522543ff05eb1d8d93"
+      "size": 5352,
+      "sha256": "2a3527c04730ea98d47a2bdfa3df7f3df8f4bec47da41c329ca1ea2140f34c0d"
+    },
+    {
+      "path": "src/lib/aya-model-profile.ts",
+      "size": 651,
+      "sha256": "576125e62dd794eda4461c7afe1202001c663175baaab8c9f0f74c346e2388e0"
     },
     {
       "path": "src/lib/aya-module-navigation.ts",
@@ -8830,14 +9600,24 @@
       "sha256": "8efdde62a95e3d5b4cc269fe3188b7ed1c589acbdb4d94c2dda1250ed46787cd"
     },
     {
+      "path": "src/lib/aya-storage-scope.ts",
+      "size": 669,
+      "sha256": "d0372ffb154f73948e9bc605c78ea6c45e5b04caf5eea3f13e723b1c1e8afff6"
+    },
+    {
       "path": "src/lib/aya-ui-state.ts",
       "size": 2069,
       "sha256": "0cc2330b2e2b001243228ba3d1b10475093807cd0c7490ec1565470d92dfff0e"
     },
     {
       "path": "src/lib/brand-catalog.ts",
-      "size": 727,
-      "sha256": "6fc1d4031c565d110a3e9d6067c68bba8f74c19700f4de576c32a507f4c73c59"
+      "size": 1356,
+      "sha256": "571f92127d56d6f0fa9cfa3dbc98e3bcfca83440f47d772a0ecfb8ae294b1b05"
+    },
+    {
+      "path": "src/lib/brand-families.json",
+      "size": 1585,
+      "sha256": "79aa621f17041bf02cc69fd945414b9d0291ed2366df1a5cade7b250a6522c08"
     },
     {
       "path": "src/lib/cad-camera-motion.ts",
@@ -9100,9 +9880,19 @@
       "sha256": "958b02963713a868b7f217a29c876a1ed4e71113a0bc01afbbf3ea52aae9104a"
     },
     {
+      "path": "src/lib/i18n/appointment-workspace.ts",
+      "size": 1982,
+      "sha256": "45a05ae476f5e883861c4b91cd73e976c87b7540431268e6450bbd2ac5cced64"
+    },
+    {
+      "path": "src/lib/i18n/auth.ts",
+      "size": 2843,
+      "sha256": "d424bb3e8c427c613a40e9e0d37e9cbdaaf34a6460ecbacb8e7bfcc38cad8681"
+    },
+    {
       "path": "src/lib/i18n/aya-acceptance.ts",
-      "size": 4217,
-      "sha256": "2959c7bf253385d84371dae4fe67e1e1cf7cd9487c7eb1f7b2b24ed2630adf38"
+      "size": 4054,
+      "sha256": "2d5f16af80000745d7785b232ca1827b445e7614193cf33f0c78ef4a1b4aa70c"
     },
     {
       "path": "src/lib/i18n/aya-agent.ts",
@@ -9126,13 +9916,13 @@
     },
     {
       "path": "src/lib/i18n/aya-setup.ts",
-      "size": 2973,
-      "sha256": "832023abc242c53b0acb1210715a8de5c80222c731fb62e2be1f5f5f33e19bef"
+      "size": 4296,
+      "sha256": "b9c3d6f84bbae778bf520e5b32e09679242b9dd62fae9fde9f74d4e90e0fcc8e"
     },
     {
       "path": "src/lib/i18n/brand.ts",
-      "size": 1537,
-      "sha256": "861bc46be3afe9d0e1f3b1ac76686b91cc1248763bca7cbaac4c093918c46845"
+      "size": 3161,
+      "sha256": "b7dd7a4d426430c7f261b9cd9a6008ed5b6cc1d70e6e56e476cca81bc091b9fa"
     },
     {
       "path": "src/lib/i18n/bundled.ts",
@@ -9203,6 +9993,11 @@
       "path": "src/lib/i18n/locales.ts",
       "size": 2868,
       "sha256": "26394b8c1edac0cf38625e28287ee5eec1d11ca4674e9b924d7eb9a69fbfb82e"
+    },
+    {
+      "path": "src/lib/i18n/logistics-workspace.ts",
+      "size": 4384,
+      "sha256": "6335023fd08f8f0ace05889fcda03b452a2ad9ca6210c244a03a3e7616fa39af"
     },
     {
       "path": "src/lib/i18n/message.ts",
@@ -9616,8 +10411,13 @@
     },
     {
       "path": "src/lib/i18n/scan-studio.ts",
-      "size": 2169,
-      "sha256": "b81e8e161c60d51655d40343f2d71e0407449771bc4a4a6da6853f14c9541f91"
+      "size": 2238,
+      "sha256": "d95fddf0032a03912ee8503b1e403c012a5f8e0dcdebd715d191bbcab5bf7783"
+    },
+    {
+      "path": "src/lib/i18n/tooth-setup-preview.ts",
+      "size": 3139,
+      "sha256": "bc69b4cbb588046cd6c0c3ccf716610a257bbd3d0618e863dc4b968283e0d6a0"
     },
     {
       "path": "src/lib/i18n/ui-manifest.json",
@@ -9636,8 +10436,13 @@
     },
     {
       "path": "src/lib/i18n/workflow-safety.ts",
-      "size": 7730,
-      "sha256": "36aefa65d741b5087dc0eb515be80d383b4c9812019e77876ae01550a16ba624"
+      "size": 8221,
+      "sha256": "5df9bc2fdee20cab02499082f18612874fc984895a82ff6f5ba44db2d5392072"
+    },
+    {
+      "path": "src/lib/i18n/workspace-rc64.ts",
+      "size": 2815,
+      "sha256": "e8b30de2ea7acd17147d317289d2b1ee33e42ed76378e5ac760ee198ac5ee2a5"
     },
     {
       "path": "src/lib/kusp-game.ts",
@@ -9686,8 +10491,8 @@
     },
     {
       "path": "src/lib/module-navigation.ts",
-      "size": 4489,
-      "sha256": "63f1b3b20e05adf0fbd9294f12ace2ca1e59a6d89346ea39c168f7799434cc40"
+      "size": 9098,
+      "sha256": "57451e2049cf83b3c74271ff80aa9564179741d69386683e090bd179a42016cd"
     },
     {
       "path": "src/lib/notification-preferences.ts",
@@ -9712,7 +10517,7 @@
     {
       "path": "src/lib/release.ts",
       "size": 418,
-      "sha256": "d0a14ade44e374d0c88187397516e1063eea4844fb1cc869fed5ea238649a56c"
+      "sha256": "8c64f18fd7e559ad7d3c5b350531bb098aff44928468d10d26de198788e44ab9"
     },
     {
       "path": "src/lib/retry.ts",
@@ -9740,14 +10545,19 @@
       "sha256": "0e690e1b5da38ad8bc737013397ce0a8376cbecee87a3cbe94fbcc97755df7b2"
     },
     {
+      "path": "src/lib/server/aya-workspace-summary.ts",
+      "size": 2342,
+      "sha256": "e23c876b0b22dd493e45062a915adc36f2f4ca6c3b8eccbb4bf99a52ec4cce02"
+    },
+    {
       "path": "src/lib/server/request-guard.ts",
       "size": 1809,
       "sha256": "e02620ad0ce307f9b1e9262fd6ff4e9c4fe117521723ae0a47a343a952df6b0e"
     },
     {
       "path": "src/lib/supabase.ts",
-      "size": 1108,
-      "sha256": "fb38e0176f2940494cf87a4a1b75e580f4361dad274a105cbc522169e0b459b9"
+      "size": 3770,
+      "sha256": "55837799b8d6e920c5d31767ac7e5e8a880378a0c3fefdeb690fea8ae404c649"
     },
     {
       "path": "src/lib/system-messages.ts",
@@ -9756,8 +10566,8 @@
     },
     {
       "path": "src/lib/team-invite.ts",
-      "size": 390,
-      "sha256": "1fc1272612d78019a31a34df396b4e393db1f01bd2dc9e2ed23451c0c2d9bd08"
+      "size": 839,
+      "sha256": "4784b43a02e3bf7cbd9f739500c3bba9d6479e70113d8df2a1f2ff9e5b7240fc"
     },
     {
       "path": "src/lib/tooth-anatomy.ts",
@@ -9805,14 +10615,19 @@
       "sha256": "95b252add2f8ba6d64155553f4159abd09ee37eeaa4f5c015f321b8947bfdceb"
     },
     {
+      "path": "src/lib/workspace-membership.ts",
+      "size": 2501,
+      "sha256": "74277b91f2cb4121d3878003ddd0a562decccc6f4e54f5ce002d792bb92f1d43"
+    },
+    {
       "path": "src/lib/workspace-navigation.ts",
       "size": 614,
       "sha256": "c40d7331d4b7aa349663d5bb13d4e906c02b340d88092ca8ed0d87da42364e02"
     },
     {
       "path": "src/types/desktop.d.ts",
-      "size": 3314,
-      "sha256": "cd78e899b7d5b970657d3e54c402766f02083a5dae169d0bf1e01fb6a50994c9"
+      "size": 3554,
+      "sha256": "d97cbe2134fbebf7864332c8a1ac37b10ab5c44b5cf173544df3809367b51ed8"
     },
     {
       "path": "supabase/.gitignore",
@@ -9958,6 +10773,26 @@
       "path": "supabase/migrations/20261011000100_validation_records.sql",
       "size": 5592,
       "sha256": "38350582d1e68f882e10edf2cd2f1acf1b5180be47fdb43ce6a1e755a2f3d826"
+    },
+    {
+      "path": "supabase/migrations/20261204000100_rc64_workspaces.sql",
+      "size": 20282,
+      "sha256": "027520dc7f840b5257a5bc25a63c6411d3fe08f4d82d134b53474ea2ad22aa48"
+    },
+    {
+      "path": "supabase/migrations/20261204000200_rc64_logistics_scope.sql",
+      "size": 15420,
+      "sha256": "5a7c546e4d1fc988881c479c3637419704c229e979c2207ce44e5ecb55fe096a"
+    },
+    {
+      "path": "supabase/migrations/20261204000300_rc64_appointment_overlap.sql",
+      "size": 3840,
+      "sha256": "a90ce2f68f733331bb230d137e0c9ed7a0043f5e4b65d713032cbabeb8522ff4"
+    },
+    {
+      "path": "supabase/migrations/20261204000400_rc64_scan_scope.sql",
+      "size": 7486,
+      "sha256": "4f6c9159fed30c8673652a29ea77107ff3c90323c3968719ee864ee8e56483e4"
     },
     {
       "path": "supabase/seed.sql",

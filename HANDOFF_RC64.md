@@ -1,0 +1,58 @@
+# DentAYA 1.0.0-rc.64 geliştirme devri
+
+## Kaynak ve kapsam
+
+Masaüstü deposu `hzsams/dentaya-rc47`, çalışma dalı `codex/rc64-phase1`. Başlangıç RC62 ve tam commit `5dc533b3713faa87c541ef9eccd5b130c4f1cbfc`. Erişilebilen depo dallarında veya çalışma paketinde ayrı RC63 kaynak durumu bulunamadı. `devir-2026-10-28-rc62-wip` ve eski devir dosyaları tarihsel referans olarak kullanıldı. DentAYA web deposu bu çalışmanın dışında.
+
+Faz 1 kararları için en son RC64 ana talimatı esas alındı. Kaynak sürümünün artırılması, tamamlanmamış kabul maddelerini kapatmaz. Tam commit listesi için `git log --oneline 5dc533b..HEAD`, dosya dökümü için `git diff --name-status 5dc533b..HEAD`.
+
+Node 24.19.0 ve npm 11.9.0 ile çalışıldı. Kilit dosyasındaki Electron 44.4.5, Next.js 16.3.8, React 19.3.0, Three.js 0.186.0, TypeScript 5.9.3, Supabase JS 2.116.0 ve Electron Builder 26.15.3 korundu. Yeni npm bağımlılığı yok.
+
+## Masaüstü, kimlik ve kurumlar
+
+- Oturumsuz başlatma `/login`. Kayıt `/register`, şifre sıfırlama `/auth/recovery`. E-posta doğrulama ve sıfırlama mevcut Supabase servislerini kullanır. Hatırlanmayan oturum pencere kapsamlı depoda tutulur. Kurtarma oturumu ayrı depolanır. Demo ve Yerel AYA Electron uygulama menüsünden ayrı yüzeylere açılır. Eğitim senaryoları klinik hasta tablosuna yazılmaz.
+- Kurum seçimi `/workspace-entry`. Birden fazla geçerli üyelikte son seçim kullanıcıya göre saklanır. Geçerli tercih yoksa seçim ekranı açılır. Kurum değişiminde modül ve AYA bağlamı yeniden yüklenir.
+- Ana Sayfalar `/clinic`, `/lab-home`, `/academic`, `/logistics`. Laboratuvar İş Yöneticisi `/lab`. Akademik Ana Sayfa mevcut izinli eğitim taramalarını kullanır. Öğrenci ve araştırma kayıt yönetimi ayrı tamamlanacak.
+- Masaüstü görsel temeli `desktop-shell.css` ve `workspace-rc64.css`. Kompakt sol panel, klavyeden modül arama, kuruma göre rotalar, gerçek Electron pencereleri ve kaydedilen pencere yerleşimi. Sürüm adayı Türkçe ve İngilizce yeni bölüm kopyalarıyla gelir. Mevcut dil paketleri korunur. Yeni tüm metinler için diğer dillerde editoryal doğrulama gerekiyor.
+- Klinik CAD erişimi arayüzde, istemci rota kapısında, Electron pencere ve AYA IPC kapısında ve kuruma göre Supabase yazma kurallarında sınırlandırılır. WebContents bağımsız doğrulanır. Sunucu kimlik belirtecini doğrulayıp etkin üyelik ve rolü okur. CAD yalnız laboratuvarda yetkili rollerle açılır. Klinik SCAN ve ilgili klinik inceleme erişimi korunur. Eğitim CAD ve yetkili akademik veri seti entegrasyonu açık.
+- Randevular mevcut klinik verisiyle haftalık ve günlük kontrol, hasta/işlem arama, durum filtresi ve 30 dakikalık boşluklar içerir. Çakışma aynı kurum ve hastanın etkin kayıtları için sunucuda denetlenir. Şema ayrı hekim alanı ve hekim çalışma saatleri içermiyor. Canlı klinik verilerindeki eski demo kayıtları ekranlarda filtrelenir.
+
+## DentAYA Logistics
+
+Bağımsız ana görünüm, görevler, alım, teslimat, rota ve geçmiş aynı gönderi kaydını kullanır. Kuryeye atanan kayıtlar ile yönetici görünümü ayrılır. Aynı lojistik kurumunda farklı kuryenin kayıt, kanıt ve telemetri erişimi RLS ile sınırlandırılır. Mevcut durum geçişleri eşzamanlı işlemde beklenen önceki durumla doğrulanır. Gönderi olayları ve teslimat kanıtı saklanır. Gerçek kaydedilmiş koordinat ve harita sağlayıcısı verisiyle çalışır.
+
+Mevcut altı durumlu şema sürüyor. İstisna ve iade geçişlerinin tamamı ve bağımsız alıcı onayı açık. Mobil arka plan konum altyapısı ve gerçek sağlayıcı anahtarlarıyla uçtan uca GPS doğrulanmadı. Kurye kayıtlarında sağlık ayrıntıları kullanılmaz. AYA Logistics yetkili görevlerin alım, taşıma ve günlük teslim toplamlarını okur.
+
+## AYA Intelligence 2.0
+
+Model Merkezi kurulu modelleri, çalışan motoru, belleği, işletim sistemi bellek miktarını ve mantıksal işlemci sayısını ayırt eder. Lite, Standard ve Advanced profilleri yanıt bütçesini sırasıyla 512, 1024 ve 1536 token önerir. Kullanıcı GGUF içe aktarabilir ve yerel Ollama modelini seçebilir. Ayrıntılı GPU/VRAM tespiti, karşılaştırmalı hız ölçümü ve geniş donanım kabulü açık.
+
+| Aday | Model dosyası | Lisans | Kabul durumu |
+| --- | --- | --- | --- |
+| Yönetilen temel | Qwen3 1.7B Q8_0, 1.834.426.016 bayt | Apache-2.0 | Sabit sürüm ve SHA-256. Önceki Windows davranış kabulü başarısız. |
+| Deneysel | Qwen3.5 4B Q4_K_M, 2.740.937.888 bayt | Apache-2.0 | Aday listesinde. Önceki Windows davranış kabulü başarısız. |
+
+Kesin sürümler, indirme bağlantıları ve SHA-256 değerleri `electron/aya/model-catalog.json` içindedir. Yönetilen motor llama.cpp b9380 tabanlıdır. Model dosyaları uygulama kaynak ve Setup içeriğinden ayrı kalır. RC62 commit `5dc533b` üzerinde aynı Windows iş akışında iki aday da 9 çağrıyı tamamladı ve sekiz davranış kontrolünde başarısız oldu. 4B CAD deneyi kabuk önerisini tamamlayamadı. RC64’te bu sonuçlar ölçülmüş geçmiş veri olarak korunur. Model çalışma ve paket durumu ayrı değerlendirilir. [RC62 Windows çalışması](https://github.com/hzsams/dentaya-rc47/actions/runs/46123496647)
+
+- **Memory.** Yerel konuşma, taslak ve içe aktarılan not anahtarları kullanıcı ve kurum kapsamına bağlıdır. Kurum geçişi eski işlem içi taslakları ve bekleyen bağlamı geçersiz kılar. Eski kapsamsız geçmiş yerel kullanım için korunur. Kurum belgelerini ortak bilgiye taşıma ve kurumsal senkronizasyon kapsam dışındaki mevcut eksiklerdir.
+- **Knowledge Engine.** Mevcut 1.008 Türkçe soru-cevap kaydı ve 500 kaynaklı dental bilgi kullanılabilir. Uzun konuşma bütçesi, kaynak sıralaması ve belge talimatlarının veri olarak ele alınması devam eder. 10.000 doğrulanmış kayıt, kapsamlı yerel embedding/RAG, Vision, Voice ve istenen belge biçimlerinin tümü açık.
+- **Action Engine.** Ana pencere seçili kurumun doğrulanmış rolünden izinli modül listesini üretir. Yanıttaki ekran açma eylemi bu listeye karşı süzülür ve kullanıcı tıkladığında rol yeniden denetlenir. Randevu eylemi yalnızca onaylı boş taslak açar. Klinik randevu ve kurye özetleri Supabase üzerinden sayım yapar. Mevcut CAD tipli araçları proje, FDI, aşama ve revizyon denetimine tabidir. Mevcut modelin gerçek CAD çıktısı doğrulanmadığı için otonom restorasyon, kusursuz 3B tasarım ve bütün iş akışlarının yönetimi açık.
+
+## CAD, SCAN ve kimlik
+
+- CAD Araçlar paneli sahne içinde açılır. Arama, aşama filtresi, sürükleme, boyutlandırma, sabitleme, seçili araç ve ESC davranışını mevcut CAD komut yönlendirmesiyle kullanır. Manuel modelleme, geri alma ve kayıt akışı önceki CAD motoruyla çalışır. Geometri ve implant üretim kabulü açık.
+- SCAN üst çene, alt çene ve kapanış aşamalarını kullanır. Klinik ve laboratuvar kayıtlarına seçili kurum yetkisi uygulanır. Klinik vaka bağlamında CAD yerine vaka teslim adımı sunulur. Fiziksel tarayıcı ve klinik tarama doğrulaması açık.
+- `/tooth-setup-preview` ayrı prototip. 32 FDI bağımsız seçilebilir. 28 atlas geometrisi ve dört temsilî üçüncü molar kullanır. İzinsiz üretim entegrasyonu yapılmadı. Mevcut form kütüphanesi korunur. Prototip parametreleri üretim geometrisine uygulanmaz.
+- Logo seçicisi 12 ailede onar tasarım, toplam 120 mevcut benzersiz simge geometrisi, açık/koyu önizleme, favoriler, son kullanılanlar ve seçimi saklama sunar. SVG, PNG, Windows ICO ve yüksek çözünürlüklü PNG çıktıları mevcut. Koleksiyondaki yazı markası ortak. İmzalı EXE ve yükleyici simgesi paketleme sırasında belirlenir.
+
+## Doğrulama ve dağıtım
+
+PGlite migration ve E2E testleri yerel, kurgusal kayıtlarla yürütülür. Klinikten laboratuvara vaka/SCAN/CAD, kurye atama, teslimat kanıtı, kurumlar arası erişim, davet ve aynı kurumda kurye izolasyonu bu kapsamdadır. Chromium ekran görüntülerinde test verileri kullanılır. Yerel takvim ve tarih biçimlendirmesi Chromium’da sınanır. Chromium 4K görüntü alanı Windows DPI doğrulaması yerine geçmez.
+
+Temel komutlar `npm run verify`, `node --test scripts/verify-workspace-authority.cjs`, `npm run verify:migrations`, `npm run verify:e2e`, `npm run verify:source-integrity`. Görsel fixture komutları `node scripts/verify-auth-browser.mjs` ve `node --import tsx scripts/verify-tooth-setup-preview.mjs`. Bu değişikliklerde üretim veritabanına migration uygulanmadı.
+
+Windows için kaynak kökünde tek araç `DENTAYA_GUNCELLE_DERLE.cmd`. Mac ve Linux kaynak kontrolleri NSIS doğrulaması yerine geçmez. Tek CMD, mevcut izinli `.env.local` ile OneDrive dışındaki `%LOCALAPPDATA%\DentAYA\Builds` dizininde kilitli bağımlılıkları, Next.js standalone ve NSIS paketlemesini yürütür. Hedef `DentAYA-Setup-1.0.0-rc.64.exe`. CI gerçek çıktı, kaynak manifesti, temiz Windows profili ve yerel model testlerini ayrı işlerde doğrular.
+
+## Geri dönüş
+
+Masaüstü dalını dağıtımdan önceki `5dc533b` kaynağına ya da onaylanmış önceki Windows paketine yönlendir. Windows kullanıcı verisi, model ağırlıkları ve yerel kurtarmaları taşıyan `%APPDATA%\DentAYA-Desktop` dizinini kaldırma. Üretim şeması uygulaması ayrı bir adımdır. Yeni çoklu üyelik ve gönderi olayları yazıldıktan sonra eski şemaya otomatik dönüş veri kaybı yaratabilir. Şema dönüşü ancak ilgili ortam yedeği ve veri uyumluluğu kontrol edildikten sonra değerlendirilir.
