@@ -11,6 +11,8 @@ const ids = {
   clinicUser: "00000000-0000-4000-8000-000000000101",
   labUser: "00000000-0000-4000-8000-000000000102",
   courierUser: "00000000-0000-4000-8000-000000000103",
+  courierManager: "00000000-0000-4000-8000-000000000104",
+  otherCourier: "00000000-0000-4000-8000-000000000105",
   clinicOrg: "00000000-0000-4000-8000-000000000201",
   labOrg: "00000000-0000-4000-8000-000000000202",
   courierOrg: "00000000-0000-4000-8000-000000000203",
@@ -20,6 +22,7 @@ const ids = {
   design1: "00000000-0000-4000-8000-000000000601",
   design2: "00000000-0000-4000-8000-000000000602",
   driver: "00000000-0000-4000-8000-000000000701",
+  otherDriver: "00000000-0000-4000-8000-000000000702",
   shipmentRequest1: "00000000-0000-4000-8000-000000000801",
   shipmentRequest2: "00000000-0000-4000-8000-000000000802",
 };
@@ -44,6 +47,7 @@ await database.exec(`
   create table auth.users (
     id uuid primary key,
     email text,
+    email_confirmed_at timestamptz,
     raw_user_meta_data jsonb not null default '{}'::jsonb
   );
 
@@ -62,6 +66,8 @@ await database.exec(`
     owner_id uuid
   );
   alter table storage.objects enable row level security;
+  grant usage on schema auth, storage to authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
 `);
 
 const migrationsDirectory = path.join(process.cwd(), "supabase", "migrations");
@@ -109,7 +115,9 @@ await database.exec(`
   insert into auth.users(id, email) values
     ('${ids.clinicUser}', 'clinic@dentaya.test'),
     ('${ids.labUser}', 'lab@dentaya.test'),
-    ('${ids.courierUser}', 'courier@dentaya.test');
+    ('${ids.courierUser}', 'courier@dentaya.test'),
+    ('${ids.courierManager}', 'dispatch@dentaya.test'),
+    ('${ids.otherCourier}', 'other-driver@dentaya.test');
 
   insert into public.profiles(id, full_name, email) values
     ('${ids.clinicUser}', 'DentAYA Klinik', 'clinic@dentaya.test'),
@@ -137,7 +145,9 @@ await database.exec(`
   insert into public.memberships(organization_id, user_id, role, status) values
     ('${ids.clinicOrg}', '${ids.clinicUser}', 'dentist', 'active'),
     ('${ids.labOrg}', '${ids.labUser}', 'technician', 'active'),
-    ('${ids.courierOrg}', '${ids.courierUser}', 'courier', 'active');
+    ('${ids.courierOrg}', '${ids.courierUser}', 'courier', 'active'),
+    ('${ids.courierOrg}', '${ids.courierManager}', 'admin', 'active'),
+    ('${ids.courierOrg}', '${ids.otherCourier}', 'courier', 'active');
 
   insert into public.patients(id, owning_org_id, first_name, last_name, consent_status, created_by) values
     ('${ids.patient}', '${ids.clinicOrg}', 'Pilot', 'Hasta', 'granted', '${ids.clinicUser}');
@@ -156,6 +166,9 @@ await database.exec(`
   ) values (
     '${ids.driver}', '${ids.courierOrg}', '${ids.courierUser}', 'Pilot Sürücü',
     'motorcycle', '35 DYA 006', 'available'
+  ), (
+    '${ids.otherDriver}', '${ids.courierOrg}', '${ids.otherCourier}', 'İkinci Sürücü',
+    'car', '35 DYA 007', 'available'
   );
 `);
 
@@ -318,17 +331,46 @@ await expectFailure(
 
 await database.query(`select public.dentaya_assign_courier($1, $2)`, [shipmentId, ids.courierOrg]);
 
+await database.exec("set role authenticated");
 await asUser(ids.courierUser);
+assert.equal((await database.query(`select id from public.shipments where id = $1`, [shipmentId])).rows.length, 0, "A driver cannot list a shipment awaiting dispatch.");
+assert.equal((await database.query(`update public.shipments set courier_driver_id = $2 where id = $1 returning id`, [shipmentId, ids.driver])).rows.length, 0, "A driver cannot self-assign an untouched shipment.");
+assert.deepEqual((await database.query<{id:string}>(`select id from public.courier_drivers`)).rows.map(row => row.id), [ids.driver], "A driver can read only their own driver profile.");
+await asUser(ids.courierManager);
+assert.equal((await database.query(`select id from public.courier_drivers`)).rows.length, 2, "A dispatcher can list drivers in their network.");
 await expectFailure(
   "pickup without driver",
   () => database.query(`update public.shipments set status = 'picked_up' where id = $1`, [shipmentId]),
   /Select a courier driver before pickup/i,
 );
 
-await database.query(
-  `update public.shipments set courier_driver_id = $2, courier_name = 'Pilot Sürücü' where id = $1`,
+const dispatch = await database.query<{courier_name:string}>(
+  `update public.shipments set courier_driver_id = $2 where id = $1 returning courier_name`,
   [shipmentId, ids.driver],
 );
+assert.equal(dispatch.rows[0]?.courier_name, 'Pilot Sürücü', 'Driver identity must come from the assigned profile');
+
+await asUser(ids.otherCourier);
+assert.equal((await database.query(`select id from public.shipments where id = $1`, [shipmentId])).rows.length, 0, "A driver cannot read another driver's shipment in the same organization.");
+assert.equal((await database.query(`select id from public.shipment_events where shipment_id = $1`, [shipmentId])).rows.length, 0, "A driver cannot read the other shipment's history.");
+await expectFailure("unassigned driver route read/write", () => database.query(
+  `select public.dentaya_record_route_snapshot($1, 100, 50, 100, 50, null, null)`, [shipmentId],
+), /shipment access denied/i);
+assert.equal((await database.query(`update public.shipments set status = 'picked_up' where id = $1 returning id`, [shipmentId])).rows.length, 0, "A driver cannot advance another driver's shipment.");
+
+await asUser(ids.courierUser);
+assert.equal((await database.query(`select id from public.shipments where id = $1`, [shipmentId])).rows.length, 1, "An assigned driver can read their shipment.");
+assert.equal((await database.query(`select id from public.patients where id = $1`, [ids.patient])).rows.length, 0, "A courier has no independent access to the shipment patient's record.");
+assert.equal((await database.query(`select id from public.cases where id = $1`, [ids.caseId])).rows.length, 0, "A courier has no independent access to the shipment's case record.");
+await expectFailure("assigned driver cannot change assignment", () => database.query(
+  `update public.shipments set courier_driver_id = $2 where id = $1`, [shipmentId, ids.otherDriver],
+), /only courier management/i);
+await expectFailure("assigned driver cannot rewrite protected fields", () => database.query(
+  `update public.shipments set pickup_lat = 40 where id = $1`, [shipmentId],
+), /permission denied/i);
+await expectFailure("assigned driver cannot cancel shipment", () => database.query(
+  `update public.shipments set status = 'cancelled' where id = $1`, [shipmentId],
+), /only courier management/i);
 
 await expectFailure(
   "courier cannot publish location for another organization",
@@ -349,6 +391,7 @@ await database.query(
 );
 
 await database.query(`update public.shipments set status = 'picked_up' where id = $1`, [shipmentId]);
+await database.exec("reset role");
 assert.equal(await caseStatus(), "shipped", "Pickup must synchronize the case to shipped.");
 
 await database.query(`update public.shipments set status = 'in_transit' where id = $1`, [shipmentId]);
@@ -412,10 +455,41 @@ await expectFailure(
   /Delivery proof is required/i,
 );
 
+await database.exec("set role authenticated");
+await asUser(ids.otherCourier);
+await expectFailure("other driver cannot complete delivery", () => database.query(
+  `select public.dentaya_complete_delivery($1, 'Pilot Klinik')`, [shipmentId],
+), /only courier management or the assigned driver/i);
+const proofPhotoPath = `shipments/${shipmentId}/proof/receipt.jpg`;
+assert.equal((await database.query<{accessible:boolean}>(`select public.can_access_dentaya_object($1) as accessible`, [proofPhotoPath])).rows[0]?.accessible, false);
+await asUser(ids.courierUser);
+await expectFailure("courier cannot insert raw proof", () => database.query(
+  `insert into public.shipment_delivery_proofs(shipment_id, recipient_name, created_by) values ($1, 'Pilot Klinik', $2)`, [shipmentId, ids.courierUser],
+), /permission denied/i);
+await expectFailure("missing proof photo cannot be attached", () => database.query(
+  `select public.dentaya_complete_delivery($1, 'Pilot Klinik', null, null, $2)`, [shipmentId, proofPhotoPath],
+), /needs an uploaded file/i);
+await database.query(`insert into storage.objects(id, bucket_id, name, owner_id) values (gen_random_uuid(), 'dentaya-files', $1, $2)`, [proofPhotoPath, ids.courierUser]);
 await database.query(
-  `select public.dentaya_complete_delivery($1, 'Pilot Klinik Resepsiyon', '4821', 'Hasarsız teslim edildi.', null)`,
-  [shipmentId],
+  `select public.dentaya_complete_delivery($1, 'Pilot Klinik Resepsiyon', '4821', 'Hasarsız teslim edildi.', $2)`,
+  [shipmentId, proofPhotoPath],
 );
+assert.equal((await database.query(`delete from storage.objects where name = $1 returning id`, [proofPhotoPath])).rows.length, 0, 'A saved receipt photo cannot be removed by its uploader.');
+const shipmentHistory = await database.query<{event_type:string; to_status:string; actor_id:string}>(`select event_type, to_status, actor_id from public.shipment_events where shipment_id = $1 order by occurred_at`, [shipmentId]);
+assert.deepEqual(shipmentHistory.rows, [
+  {event_type:'created', to_status:'created', actor_id:ids.clinicUser},
+  {event_type:'network_changed', to_status:'pickup_requested', actor_id:ids.clinicUser},
+  {event_type:'driver_changed', to_status:'pickup_requested', actor_id:ids.courierManager},
+  {event_type:'status_changed', to_status:'picked_up', actor_id:ids.courierUser},
+  {event_type:'status_changed', to_status:'in_transit', actor_id:ids.courierUser},
+  {event_type:'status_changed', to_status:'delivered', actor_id:ids.courierUser},
+]);
+await asUser(ids.otherCourier);
+assert.equal((await database.query(`select id from public.shipment_delivery_proofs where shipment_id = $1`, [shipmentId])).rows.length, 0, 'Other drivers cannot see receipt records.');
+assert.equal((await database.query(`select id from public.courier_locations where shipment_id = $1`, [shipmentId])).rows.length, 0, 'Other drivers cannot see location telemetry.');
+await asUser(ids.clinicUser);
+assert.equal((await database.query(`select id from public.shipments where id = $1 and status = 'delivered'`, [shipmentId])).rows.length, 1, 'The recipient clinic can track its delivered shipment.');
+await database.exec("reset role");
 assert.equal(await caseStatus(), "delivered", "Delivery proof completion must synchronize the case to delivered.");
 
 const delivered = await database.query<Row<{
@@ -554,14 +628,174 @@ assert.equal((await database.query("update public.lab_case_quotes set amount=600
 await asUser(ids.clinicUser);
 assert.equal((await database.query("update public.lab_case_quotes set amount=0 where id=$1 returning id", [quote.id])).rows.length, 0, "The clinic can read a laboratory quote but cannot rewrite it");
 
-const appointment = (await database.query<{ id: string; version: string }>(`
-  insert into public.appointments(organization_id,patient_id,scheduled_at,status,created_by)
-  values ($1,$2,now()+interval '1 day','scheduled',$3) returning id,updated_at::text as version
-`, [ids.clinicOrg, ids.patient, ids.clinicUser])).rows[0];
+const appointmentStart = "2026-12-15T10:00:00Z";
+const adjacentStart = "2026-12-15T10:30:00Z";
+const overlappingStart = "2026-12-15T10:29:00Z";
+const appointmentRequestId = "00000000-0000-4000-8000-000000000901";
+function bookSlot(date: string, status = "scheduled", request: string | null = null) {
+  return database.query<{ id: string; version: string }>(`
+    insert into public.appointments(organization_id,patient_id,scheduled_at,status,created_by,client_request_id)
+    values ($1,$2,$3::timestamptz,$4,$5,$6) returning id,updated_at::text as version
+  `, [ids.clinicOrg, ids.patient, date, status, ids.clinicUser, request]);
+}
+
+const appointment = (await bookSlot(appointmentStart, "scheduled", appointmentRequestId)).rows[0];
+const adjacent = (await bookSlot(adjacentStart)).rows[0];
+assert.ok(adjacent.id, "Adjacent slots are allowed");
+assert.ok((await bookSlot(overlappingStart, "cancelled")).rows[0].id, "Inactive slots may overlap");
+await assert.rejects(() => bookSlot(overlappingStart), { code: "23P01" });
+await assert.rejects(() => bookSlot(appointmentStart, "scheduled", appointmentRequestId), { code: "23505" });
+await assert.rejects(
+  () => database.query("update public.appointments set scheduled_at=$1 where id=$2", [overlappingStart, adjacent.id]),
+  { code: "23P01" },
+);
 assert.equal((await database.query("update public.appointments set status='confirmed' where id=$1 and organization_id=$2 and updated_at=$3::timestamptz returning id", [appointment.id, ids.clinicOrg, appointment.version])).rows.length, 1);
 assert.equal((await database.query("update public.appointments set status='cancelled' where id=$1 and organization_id=$2 and updated_at=$3::timestamptz returning id", [appointment.id, ids.clinicOrg, appointment.version])).rows.length, 0, "A stale appointment action cannot silently cancel a changed record");
 await asUser(ids.labUser);
 assert.equal((await database.query("update public.appointments set status='cancelled' where id=$1 returning id", [appointment.id])).rows.length, 0, "Laboratory role cannot modify the clinic calendar");
+await assert.rejects(() => bookSlot(appointmentStart), { code: "42501" }, "An inaccessible slot must not report a collision");
+await assert.rejects(() => database.query("select * from dentaya_appointments_private.patient_schedule_locks"), { code: "42501" });
+await asUser(ids.clinicUser);
+await database.query("update public.appointments set status='cancelled' where id=$1", [appointment.id]);
+assert.ok((await bookSlot(appointmentStart)).rows[0].id, "Cancellation frees the interval");
+await database.exec("reset role");
+
+// Exercise the RC64 membership and typed workspace authority with authenticated
+// PostgreSQL sessions, including requests sent directly to the RPC and tables.
+const educationOwner = "00000000-0000-4000-8000-000000000a01";
+const invitedAccount = "00000000-0000-4000-8000-000000000a02";
+const wrongAccount = "00000000-0000-4000-8000-000000000a03";
+const inviteEmail = "invited-workspace@dentaya.test";
+await database.query(
+  "insert into auth.users(id,email,email_confirmed_at) values ($1,'education-owner@dentaya.test',now()),($2,$3,null),($4,'different-workspace@dentaya.test',now())",
+  [educationOwner, invitedAccount, inviteEmail, wrongAccount],
+);
+await database.query("update public.memberships set role='owner' where organization_id=$1 and user_id=$2", [ids.labOrg, ids.labUser]);
+await database.exec("set role authenticated");
+await asUser(educationOwner);
+const educationOrg = (await database.query<{ id: string }>(
+  "select public.create_my_organization('DentAYA Eğitim', 'academic') as id",
+)).rows[0].id;
+assert.equal((await database.query<{ org_type: string }>("select org_type from public.organizations where id=$1", [educationOrg])).rows[0].org_type, "academic");
+await expectFailure(
+  "An account already belonging to an active organization cannot create a second one",
+  () => database.query("select public.create_my_organization('Başka Bir Kurum', 'courier')"),
+  /already has an active organization/i,
+);
+await expectFailure(
+  "Changing the organization type cannot grant production CAD access",
+  () => database.query("update public.organizations set org_type='laboratory' where id=$1", [educationOrg]),
+  /immutable/i,
+);
+await expectFailure(
+  "An academic owner cannot create patients",
+  () => database.query(
+    "insert into public.patients(owning_org_id,first_name,last_name,created_by) values ($1,'Synthetic','Fixture',$2)",
+    [educationOrg, educationOwner],
+  ),
+  /row-level security/i,
+);
+assert.equal((await database.query("select id from public.cases where id=$1", [ids.caseId])).rows.length, 0);
+
+type WorkspaceInvite = { token: string; invite_id: string };
+type WorkspaceJoin = { organization_id: string; role: string; already_accepted: boolean };
+const issueWorkspaceInvite = async (orgId: string, role: string, email = inviteEmail) => (
+  await database.query<{ result: WorkspaceInvite }>("select public.dentaya_create_team_invite($1,$2,$3,7) as result", [orgId, email, role])
+).rows[0].result;
+const joinWorkspace = async (token: string) => (
+  await database.query<{ result: WorkspaceJoin }>("select public.dentaya_accept_team_invite($1) as result", [token])
+).rows[0].result;
+
+await expectFailure("An academic owner cannot invite technicians",
+  () => issueWorkspaceInvite(educationOrg, "technician"), /role is not valid/i);
+await expectFailure("An owner cannot invite users into another organization",
+  () => issueWorkspaceInvite(ids.labOrg, "admin"), /administrator access required/i);
+
+const oldEducationInvite = await issueWorkspaceInvite(educationOrg, "admin");
+const educationInvite = await issueWorkspaceInvite(educationOrg, "admin");
+await asUser(wrongAccount);
+await expectFailure("An invitation belongs to the intended account",
+  () => joinWorkspace(educationInvite.token), /email does not match/i);
+await asUser(invitedAccount);
+await expectFailure("The invite recipient must verify their email address",
+  () => joinWorkspace(educationInvite.token), /confirmed email address is required/i);
+await database.exec("reset role");
+await database.query("update auth.users set email_confirmed_at=now() where id=$1", [invitedAccount]);
+await database.exec("set role authenticated");
+await expectFailure("Generating a new invitation invalidates the earlier token",
+  () => joinWorkspace(oldEducationInvite.token), /invalid or expired/i);
+assert.equal((await joinWorkspace(educationInvite.token)).role, "admin");
+await expectFailure("An administrator cannot invite additional administrators",
+  () => issueWorkspaceInvite(educationOrg, "admin", "additional-admin@dentaya.test"), /only owner/i);
+
+await asUser(ids.labUser);
+const labTeamInvite = await issueWorkspaceInvite(ids.labOrg, "technician");
+await asUser(invitedAccount);
+assert.equal((await joinWorkspace(labTeamInvite.token)).organization_id, ids.labOrg);
+const memberships = await database.query<{ organization_id: string; role: string }>(
+  "select organization_id,role from public.memberships where user_id=$1 and status='active'", [invitedAccount],
+);
+assert.equal(memberships.rows.length, 2, "The invitation retains the existing academic membership");
+assert.ok(memberships.rows.some(row => row.organization_id === educationOrg && row.role === "admin"));
+assert.ok(memberships.rows.some(row => row.organization_id === ids.labOrg && row.role === "technician"));
+
+const academicRoster = await database.query<{ membership_id: string; user_id: string }>(
+  "select membership_id,user_id from public.dentaya_team_members($1)", [educationOrg],
+);
+assert.equal(academicRoster.rows.length, 2);
+assert.ok(academicRoster.rows.every(row => [educationOwner, invitedAccount].includes(row.user_id)));
+assert.equal((await database.query("select * from public.dentaya_team_members($1)", [ids.labOrg])).rows.length, 0);
+assert.equal((await database.query("select * from public.dentaya_team_members()")).rows.length, 0);
+await expectFailure("Unscoped invitations are unavailable for multi-workspace accounts",
+  () => database.query("select public.dentaya_create_team_invite('legacy@dentaya.test','viewer',7)"), /select an organization/i);
+
+const invitedMembership = academicRoster.rows.find(row => row.user_id === invitedAccount)!.membership_id;
+await expectFailure("A different organization cannot suspend an academic membership", async () => {
+  await asUser(ids.labUser);
+  return database.query("select public.dentaya_set_team_member_status($1,'suspended')", [invitedMembership]);
+}, /administrator access required/i);
+await asUser(educationOwner);
+await database.query("select public.dentaya_set_team_member_role($1,'viewer')", [invitedMembership]);
+await asUser(invitedAccount);
+assert.deepEqual(await joinWorkspace(educationInvite.token), {
+  organization_id: educationOrg,
+  organization_name: "DentAYA Eğitim",
+  role: "viewer",
+  already_accepted: true,
+});
+await asUser(educationOwner);
+await database.query("select public.dentaya_set_team_member_status($1,'suspended')", [invitedMembership]);
+await asUser(invitedAccount);
+await expectFailure("A used invitation cannot reactivate a suspended membership",
+  () => joinWorkspace(educationInvite.token), /membership is inactive/i);
+assert.equal((await database.query("select * from public.dentaya_team_members($1)", [educationOrg])).rows.length, 0);
+
+const designAssetPath = `cases/${ids.caseId}/design/workspace-fixture.stl`;
+const writeDesignObject = (userId: string) => database.query(
+  "insert into storage.objects(id,bucket_id,name,owner_id) values (gen_random_uuid(),'dentaya-files',$1,$2)",
+  [designAssetPath, userId],
+);
+const writeDesignAttachment = (userId: string) => database.query(
+  "insert into public.attachments(case_id,patient_id,storage_bucket,storage_path,file_name,category,created_by) values ($1,$2,'dentaya-files',$3,'workspace-fixture.stl','design',$4) returning id",
+  [ids.caseId, ids.patient, designAssetPath, userId],
+);
+await asUser(ids.clinicUser);
+await expectFailure("A clinic cannot write CAD objects into a case it is allowed to review",
+  () => writeDesignObject(ids.clinicUser), /row-level security/i);
+await expectFailure("A clinic cannot create CAD attachment records",
+  () => writeDesignAttachment(ids.clinicUser), /row-level security/i);
+await asUser(ids.labUser);
+await writeDesignObject(ids.labUser);
+assert.equal((await writeDesignAttachment(ids.labUser)).rows.length, 1, "The assigned lab can publish approval outputs");
+await asUser(ids.clinicUser);
+assert.equal((await database.query("select id from storage.objects where name=$1", [designAssetPath])).rows.length, 1,
+  "The clinic can still read the shared design for its case");
+await asUser(ids.courierUser);
+assert.equal((await database.query("select id from public.patients where id=$1", [ids.patient])).rows.length, 0);
+assert.equal((await database.query("select id from public.scan_sessions where patient_id=$1", [ids.patient])).rows.length, 0);
+assert.equal((await database.query("select id from public.clinic_case_finance where id=$1", [finance.id])).rows.length, 0);
+assert.equal((await database.query("select id from public.lab_case_quotes where id=$1", [quote.id])).rows.length, 0);
+assert.equal((await database.query("select id from public.design_projects where case_id=$1", [ids.caseId])).rows.length, 0);
 await database.exec("reset role");
 
 console.log(
@@ -576,7 +810,9 @@ console.log(
       designReviews: summary.rows[0]?.reviews,
       caseEvents: summary.rows[0]?.events,
       validationEvidence: { records:2, immutable:true, organizationIsolation:true, actorFromSession:true, crossVersionCorrectionsRejected:true, criticalCannotPass:true, clinicalReferencesRequired:true },
-      operationalRecords: { financialConflictRejection: true, exactCurrencyAndCents: true, patientReceiptPrivacy: true, appointmentConflictRejection: true, zeroRowIsNotSuccess: true },
+      logisticsIsolation: { assignedDriverOnly: true, dispatcherAssignment: true, directWriteScopes: true, patientAndCasePrivacy: true, immutableProofPhoto: true, eventActors: true },
+      operationalRecords: { financialConflictRejection: true, exactCurrencyAndCents: true, patientReceiptPrivacy: true, appointmentConflictRejection: true, adjacentSlotsAllowed: true, appointmentRetryIdentity: true, appointmentGuardPrivate: true, zeroRowIsNotSuccess: true },
+      workspaceIsolation: { academicBootstrap: true, organizationTypeImmutable: true, clinicDesignWritesDenied: true, multiMembershipByInvitation: true, scopedRoster: true, invalidRoleRejected: true, courierClinicalDataDenied: true, replayPreservesRoleAndSuspension: true },
       guardsVerified: [
         "clinic cannot accept lab case",
         "illegal case transition rejected",
