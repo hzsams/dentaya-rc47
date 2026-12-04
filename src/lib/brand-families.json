@@ -1,0 +1,14 @@
+{
+  "corporate": { "tr": "Kurumsal", "en": "Corporate", "logos": ["09", "12", "16", "18", "35", "36", "65", "89", "94", "98"] },
+  "minimalist": { "tr": "Minimalist", "en": "Minimalist", "logos": ["02", "08", "15", "20", "23", "26", "57", "71", "87", "99"] },
+  "industrial": { "tr": "Endüstriyel", "en": "Industrial", "logos": ["03", "46", "47", "48", "54", "56", "64", "70", "103", "110"] },
+  "dental-engineering": { "tr": "Dental mühendislik", "en": "Dental Engineering", "logos": ["30", "31", "32", "33", "37", "38", "51", "52", "53", "58"] },
+  "classic": { "tr": "Klasik", "en": "Classic", "logos": ["06", "17", "19", "21", "22", "25", "27", "34", "90", "117"] },
+  "old-money": { "tr": "Old Money", "en": "Old Money", "logos": ["14", "62", "66", "73", "75", "104", "108", "112", "114", "120"] },
+  "retro": { "tr": "Retro", "en": "Retro", "logos": ["05", "10", "63", "68", "69", "74", "86", "92", "93", "95"] },
+  "monochrome": { "tr": "Monokrom", "en": "Monochrome", "logos": ["11", "13", "49", "55", "61", "72", "77", "85", "96", "118"] },
+  "technology": { "tr": "Teknoloji", "en": "Technology", "logos": ["04", "39", "40", "41", "42", "43", "44", "45", "111", "116"] },
+  "academic": { "tr": "Akademik", "en": "Academic", "logos": ["24", "28", "29", "50", "59", "60", "91", "102", "113", "119"] },
+  "premium": { "tr": "Premium", "en": "Premium", "logos": ["07", "67", "97", "100", "101", "105", "106", "107", "109", "115"] },
+  "signature": { "tr": "DentAYA İmzası", "en": "DentAYA Signature", "logos": ["01", "76", "78", "79", "80", "81", "82", "83", "84", "88"] }
+}

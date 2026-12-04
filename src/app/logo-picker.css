@@ -1,0 +1,128 @@
+.logo-catalog-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.logo-catalog-preview {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--dy-border);
+  border-radius: 5px;
+  background: var(--dy-panel-surface, var(--dy-surface));
+}
+
+.logo-catalog-title,
+.logo-catalog-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.logo-catalog-title { justify-content: space-between; }
+.logo-catalog-title h3 { margin: 0; font-size: 13px; }
+.logo-catalog-actions :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--dy-border);
+  border-radius: 4px;
+  background: var(--dy-surface2);
+  color: var(--dy-text);
+  font: inherit;
+  text-decoration: none;
+}
+
+.logo-catalog-actions :is(button:enabled, a):hover { border-color: var(--dy-accent); }
+.logo-catalog-actions button[aria-pressed="true"] {
+  border-color: var(--dy-accent);
+  background: var(--dy-accent-soft, var(--dy-surface2));
+}
+
+.logo-catalog-surfaces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(84px, auto));
+  gap: 6px;
+}
+
+.logo-catalog-surfaces [data-preview-surface],
+.logo-choice-preview[data-preview-surface] {
+  --logo-preview-bg: var(--dy-input);
+  --logo-preview-color: var(--dy-text);
+  background: var(--logo-preview-bg);
+  color: var(--logo-preview-color);
+}
+
+.logo-catalog-picker [data-preview-surface="light"] { --logo-preview-bg: #f5f5f1; --logo-preview-color: #23292b; }
+.logo-catalog-picker [data-preview-surface="dark"] { --logo-preview-bg: #242a30; --logo-preview-color: #eef0f3; }
+.logo-catalog-picker .logo-live-preview,
+.logo-icon-sample {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  min-width: 0;
+  min-height: 76px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--dy-border);
+  border-radius: 3px;
+}
+
+.logo-icon-sample { gap: 4px; font-size: 11px; text-align: center; }
+.logo-icon-sample img { object-fit: contain; }
+.logo-catalog-picker .brand-premium-status { min-height: 0; margin: 0; }
+.logo-catalog-picker .brand-premium-result-count { margin: 0; }
+.logo-catalog-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.logo-catalog-picker label { display: grid; gap: 4px; min-width: 0; margin: 0; font-size: 12px; }
+.logo-catalog-title label { grid-template-columns: auto minmax(0, auto); align-items: center; }
+.logo-catalog-picker :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 1px solid var(--dy-border);
+  border-radius: 4px;
+  background: var(--dy-input);
+  color: var(--dy-text);
+  font: inherit;
+}
+
+.logo-catalog-picker .logo-choice-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: 6px;
+}
+
+.logo-catalog-picker .logo-choice {
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid var(--dy-border);
+  border-radius: 4px;
+  text-align: start;
+}
+
+.logo-catalog-picker .logo-choice[aria-pressed="true"] {
+  border-color: var(--dy-accent);
+  box-shadow: inset 3px 0 var(--dy-accent);
+}
+
+.logo-catalog-picker .logo-choice:enabled:hover { border-color: var(--dy-accent); }
+.logo-catalog-picker .logo-choice-preview { min-height: 45px; padding: 4px; border-radius: 3px; }
+.logo-catalog-picker .logo-choice-preview img { max-height: 34px; object-fit: contain; }
+.logo-choice-name { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.logo-catalog-picker .logo-choice-meta { font-size: 11px; }
+.logo-catalog-picker .brand-premium-empty { margin: 0; padding: 8px; border: 1px solid var(--dy-border); border-radius: 4px; text-align: start; }
+
+@media (max-width: 610px) {
+  .logo-catalog-surfaces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logo-catalog-picker .logo-live-preview { grid-column: 1 / -1; }
+  .logo-catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logo-catalog-picker .logo-search { grid-column: 1 / -1; }
+}

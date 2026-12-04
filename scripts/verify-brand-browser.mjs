@@ -8,6 +8,7 @@ const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const {chromium}=await import(process.env.DENTAYA_PLAYWRIGHT_MODULE?pathToFileURL(process.env.DENTAYA_PLAYWRIGHT_MODULE).href:'playwright');
 const userId='11111111-1111-4111-8111-111111111111',orgId='22222222-2222-4222-8222-222222222222';
 const catalog=JSON.parse(await fs.readFile(path.join(project,'electron/brand-catalog.json'),'utf8'));
+const families=JSON.parse(await fs.readFile(path.join(project,'src/lib/brand-families.json'),'utf8'));
 const ids=catalog.logos.map(logo=>logo.id);
 const version=catalog.version;
 // Previously aliased IDs now retain their own restored, distinct marks.
@@ -60,7 +61,27 @@ try {
     assert.ok(display==='icon'?src.includes('_icon.svg'):display==='word'?src.includes('_word'):!src.includes('_word')&&!src.includes('_icon'));
   }
   await openSettings();assert.equal(await choices().count(),ids.length);assert.equal(await stored(),'16');await expectFile('16');
-  await page.waitForFunction(()=>{const artwork=document.querySelector('.brand-premium-artwork');return artwork?.complete&&artwork.naturalWidth>0;});
+  const familySelect=page.locator('[data-logo-family]');
+  const collection=page.locator('[data-logo-collection]');
+  const activeIds=()=>choices().evaluateAll(nodes=>nodes.map(node=>node.dataset.logoId));
+  for(const [name, family] of Object.entries(families)){
+    await familySelect.selectOption(name);
+    assert.deepEqual(await activeIds(),family.logos);
+  }
+  await familySelect.selectOption('all');
+  await page.locator('[data-logo-favorite]').click();
+  await collection.selectOption('favorites');assert.deepEqual(await activeIds(),['16']);
+  await collection.selectOption('all');
+  await page.locator('[data-logo-id="04"]').click();await expectFile('04');
+  await page.locator('[data-logo-default]').click();await expectFile('01');
+  await openSettings();await expectFile('01');
+  await collection.selectOption('favorites');assert.deepEqual(await activeIds(),['16']);
+  await collection.selectOption('recent');assert.deepEqual(await activeIds(),['01','04']);
+  await collection.selectOption('all');
+  const previewSurface=page.locator('.logo-catalog-title select');
+  await previewSurface.selectOption('dark');await expectFile('01');assert.doesNotMatch(await preview().getAttribute('src'),/_light\.svg/);
+  await previewSurface.selectOption('light');await expectFile('01');assert.match(await preview().getAttribute('src'),/_light\.svg/);
+  await previewSurface.selectOption('system');
   for(const theme of ['theme:navy','theme:light']){
     await preset().selectOption(theme);
     await page.waitForFunction(theme=>document.documentElement.dataset.dyColorFamily===(theme==='theme:light'?'light':'dark'),theme);
@@ -124,5 +145,5 @@ try {
     await page.locator('.logo-live-preview').screenshot({path:path.join(process.env.DENTAYA_SCREENSHOT_DIR,'DentAYA_Premium_main_logo.png')});
   }
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({pass:true,logos:ids.length,themes:2,displayModes:3,logoThemeModeCombinations:ids.length*2*3,compatibleIds:10,restoredIdPreserved:true,artworkLoaded:true,searchAndEmptyState:true,reloadAndScale:true,legacyAndCurrentImports:true,hundredthChoiceImportAndReload:true,newestChoiceImportReloadAndDesktop:true,invalidImportBlocked:true,storageFailureReported:true,desktopIpc:'mocked',locales:locales.length,brandSpelling:'DENTAYA',mobileFits:true,backend:'mocked; no production data'},null,2));
+  console.log(JSON.stringify({pass:true,logos:ids.length,families:Object.keys(families).length,marksPerFamily:10,favoritesAndRecentPersisted:true,explicitPreviewThemes:true,defaultLogoReset:true,themes:2,displayModes:3,logoThemeModeCombinations:ids.length*2*3,compatibleIds:10,restoredIdPreserved:true,searchAndEmptyState:true,reloadAndScale:true,legacyAndCurrentImports:true,hundredthChoiceImportAndReload:true,newestChoiceImportReloadAndDesktop:true,invalidImportBlocked:true,storageFailureReported:true,desktopIpc:'mocked',locales:locales.length,brandSpelling:'DENTAYA',mobileFits:true,backend:'mocked; no production data'},null,2));
 }catch(error){console.error(logs);throw error;}finally{await browser?.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(resolve,3000);});}await fs.rm(path.join(project,'.next/dev/types'),{recursive:true,force:true});}

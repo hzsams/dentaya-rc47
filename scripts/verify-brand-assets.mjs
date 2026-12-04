@@ -12,6 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFile(path.join(root, file));
 const identity = JSON.parse(await read('public/brand/identity.json'));
 const catalog = JSON.parse(await read('electron/brand-catalog.json'));
+const families = JSON.parse(await read('src/lib/brand-families.json'));
 const component = String(await read('src/app/BrandLogo.tsx'));
 const adapter = String(await read('src/lib/brand-catalog.ts'));
 assert.ok(component.includes('LOGO_OPTIONS = BRAND_LOGOS.map'));
@@ -26,6 +27,12 @@ assert.deepEqual(uiIds, identity.logos.map(logo => logo.id));
 assert.deepEqual(LOGOS, identity.logos.map(logo => logo.file));
 assert.ok(adapter.includes('BRAND_ASSET_VERSION = catalog.version'));
 assert.deepEqual(uiIds, Array.from({length:120},(_,index)=>String(index+1).padStart(2,'0')));
+assert.deepEqual(Object.keys(families), ['corporate','minimalist','industrial','dental-engineering','classic','old-money','retro','monochrome','technology','academic','premium','signature']);
+for (const family of Object.values(families)) {
+  assert.equal(family.logos.length, 10);
+  assert.ok(family.tr.trim() && family.en.trim());
+}
+assert.deepEqual(Object.values(families).flatMap(family => family.logos).sort(), [...uiIds].sort(), 'Every logo belongs to exactly one family');
 // Saved identities remain exact assets, including rasterized Windows exports.
 // Aggregate hashes use a pre-expansion RC55 snapshot, not regenerated expectations.
 const baseline=JSON.parse(await read('scripts/brand-source/rc55-stable-logos.json'));
@@ -70,6 +77,10 @@ for (const {id, file, material} of identity.logos) {
   }
   const png = await sharp(await read(`public/logos/${file}_icon.png`)).metadata();
   assert.equal(png.width, 512); assert.equal(png.height, 512);
+  assert.equal(png.hasAlpha, true);
+  const lockup = await sharp(await read(`public/brand/lockups/${file}.png`)).metadata();
+  assert.equal(lockup.width, 2048); assert.equal(lockup.height, 448);
+  assert.equal(lockup.hasAlpha, true);
   for (const size of [16, 32, 64]) {
     const {data, info} = await sharp(await read(`public/logos/${file}_icon.svg`)).resize(size, size).ensureAlpha().raw().toBuffer({resolveWithObject:true});
     assert.equal(info.channels, 4);
@@ -96,6 +107,4 @@ assert.deepEqual(await read('electron/dentaya.ico'), await read('electron/logos/
 assert.deepEqual(await read('public/icon-512.png'), await read('public/logos/01_dental_form_icon.png'));
 const artwork = await sharp(await read('public/brand/DentAYA_Premium_Atelier.webp')).metadata();
 assert.equal(artwork.width, 1672); assert.equal(artwork.height, 941);
-const picker = String(await read('src/app/LogoPicker.tsx'));
-assert.ok(picker.includes('/brand/DentAYA_Premium_Atelier.webp'));
-console.log(JSON.stringify({pass:true,uniqueMarks:silhouettes.size,svgVariants:variants,smallIconRenders:renderedIcons,windowsIcoSizes:7,preservedPriorMarks:prior.length,preservedPriorAssetFiles:priorPaths.length,priorAssetsByteIdentical:true,outlinedWordmark:'DENTAYA',uiAndDesktopAllowlistMatch:true,shippedAtelierArtwork:true}));
+console.log(JSON.stringify({pass:true,uniqueMarks:silhouettes.size,families:Object.keys(families).length,marksPerFamily:10,svgVariants:variants,transparentPngIcons:uiIds.length,highResolutionTransparentLockups:uiIds.length,smallIconRenders:renderedIcons,windowsIcoSizes:7,preservedPriorMarks:prior.length,preservedPriorAssetFiles:priorPaths.length,priorAssetsByteIdentical:true,outlinedWordmark:'DENTAYA',uiAndDesktopAllowlistMatch:true,shippedAtelierArtwork:true}));

@@ -3,7 +3,8 @@ import UiNode from "@/lib/i18n/UiNode";
 import Image from "next/image";
 import { useCustomization } from "./customization";
 import { useEffect, useSyncExternalStore } from "react";
-import { BRAND_LOGOS, BRAND_MATERIALS, BRAND_ASSET_VERSION, type BrandLogoId } from "@/lib/brand-catalog";
+import { BRAND_LOGOS, BRAND_MATERIALS, BRAND_ASSET_VERSION, isBrandLogoId, type BrandLogoId } from "@/lib/brand-catalog";
+import { rememberBrandLogo } from "./brand-picker-preferences";
 export { BRAND_ASSET_VERSION };
 export type LogoId = BrandLogoId;
 export const LOGO_OPTIONS = BRAND_LOGOS.map(logo => ({
@@ -16,9 +17,8 @@ let currentLogo: LogoId = "01";
 let initialized = false;
 let storageFailed = false;
 const listeners = new Set<() => void>();
-const isLogo = (value: unknown): value is LogoId => LOGO_OPTIONS.some(option => option.id === value);
 export function normalizeBrandLogo(value: unknown): LogoId | null {
-    return isLogo(value) ? value : null;
+    return isBrandLogoId(value) ? value : null;
 }
 function getLogo(): LogoId {
     if (!initialized) {
@@ -57,7 +57,7 @@ export function useBrandLogo(): LogoId {
     return useSyncExternalStore(subscribe, getLogo, () => "01");
 }
 export function chooseBrandLogo(id: LogoId): boolean {
-    if (!isLogo(id))
+    if (!isBrandLogoId(id))
         return false;
     initialized = true;
     currentLogo = id;
@@ -68,6 +68,7 @@ export function chooseBrandLogo(id: LogoId): boolean {
     catch {
         storageFailed = true;
     }
+    rememberBrandLogo(id);
     listeners.forEach(listener => listener());
     return !storageFailed;
 }
@@ -87,10 +88,11 @@ export function useBrandIconRuntime(route: string | null) {
         }
     }, [id, route]);
 }
-export function BrandLogo({ width, height, priority = false }: {
+export function BrandLogo({ width, height, priority = false, surface }: {
     width: number;
     height: number;
     priority?: boolean;
+    surface?: "light" | "dark";
 }) {
     const file = logoFiles[useBrandLogo()];
     const custom = useCustomization();
@@ -99,6 +101,12 @@ export function BrandLogo({ width, height, priority = false }: {
     if (custom.logoMode === "icon")
         return <UiNode as="span" className="brand-lockup" data-logo-mode="icon"><Image src={`/logos/${file}_icon.svg?brand=${BRAND_ASSET_VERSION}`} alt="DENTAYA" width={w} height={h} priority={priority}/></UiNode>;
     const suffix = custom.logoMode === "word" ? "_word" : "";
+    if (surface) {
+        const variant = surface === "light" ? "_light" : "";
+        return <UiNode as="span" className="brand-lockup" data-logo-mode={custom.logoMode}>
+          <Image src={`/logos/${file}${suffix}${variant}.svg?brand=${BRAND_ASSET_VERSION}`} alt="DENTAYA" width={w} height={h} priority={priority}/>
+        </UiNode>;
+    }
     return <UiNode as="span" className="brand-lockup" data-logo-mode={custom.logoMode}>
     <Image className="brand-logo-dark" src={`/logos/${file}${suffix}.svg?brand=${BRAND_ASSET_VERSION}`} alt="DENTAYA" width={w} height={h} priority={priority}/>
     <Image className="brand-logo-light" src={`/logos/${file}${suffix}_light.svg?brand=${BRAND_ASSET_VERSION}`} alt="DENTAYA" width={w} height={h} priority={priority}/>
