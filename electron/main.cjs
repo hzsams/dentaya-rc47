@@ -1,10 +1,14 @@
 const {readAyaEnvironment,saveAyaConnection}=require("./aya-config.cjs");
 const { LOGOS, updateDesktopIcon } = require("./desktop-brand.cjs");
-const { app, BrowserWindow, Menu, shell, dialog, ipcMain, safeStorage } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, ipcMain, safeStorage, screen } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
+const { createWindowLayouts } = require('./window-layout.cjs');
+const { canAccessWorkspaceRoute, canProposeWorkspaceAction, routeRoot } = require('./workspace-policy.cjs');
+const { createWorkspaceAuthority } = require('./workspace-authority.cjs');
+const { AYA_MODULE_ACTION_IDS } = require('./aya/module-actions.cjs');
 
 const LOCAL_PORT = 3210;
 const DEV_URL = process.env.DENTAYA_URL || "http://localhost:3010";
@@ -22,14 +26,22 @@ app.commandLine.appendSwitch("disable-http-cache");
 let mainWindow = null;
 let cadWindow = null;
 let serverProcess = null;
-let lastHubUrl = `${BASE_URL}/workspace`;
+let lastHubUrl = `${BASE_URL}/workspace-entry`;
 let restoringHub = false;
+const layouts = createWindowLayouts({directory:desktopUserData,screen});
+const workspaceMinimum = {width:1024,height:680};
+const cadMinimum = {width:1050,height:680};
+const loginRoutes = new Set(['/login','/register','/auth','/workspace-entry','/invite']);
+const loginDimensions = {width:550,height:650};
+function compactWindowSize(display) {
+  return {width:Math.min(loginDimensions.width,display?.workArea.width ?? loginDimensions.width),height:Math.min(loginDimensions.height,display?.workArea.height ?? loginDimensions.height)};
+}
 let desktopLocale = 'tr', desktopEntries = new Map(), languageActivation = 0;
 const normalizeUi = source => source.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
 const menuText = source => desktopEntries.get(normalizeUi(source)) || source;
 function syncApplicationMenu() {
  Menu.setApplicationMenu(Menu.buildFromTemplate([
-  {label:'DentAYA',submenu:[{label:menuText('Logo ve görünüm ayarları'),accelerator:'CmdOrCtrl+,',click:()=>{const win=BrowserWindow.getFocusedWindow();if(win&&isSameOrigin(win.webContents.getURL()))win.webContents.send('dentaya:preferences');}},{type:'separator'},{role:'quit',label:menuText('Çıkış')}]},
+  {label:'DentAYA',submenu:[{label:menuText('Logo ve görünüm ayarları'),accelerator:'CmdOrCtrl+,',click:()=>{const win=BrowserWindow.getFocusedWindow();if(win&&isSameOrigin(win.webContents.getURL()))win.webContents.send('dentaya:preferences');}},{type:'separator'},{label:menuText('Demo ve eğitim'),click:()=>openHub(`${BASE_URL}/demo`)},{label:menuText('AYA yerel'),click:()=>openHub(`${BASE_URL}/local-aya`)},{type:'separator'},{role:'quit',label:menuText('Çıkış')}]},
   {label:menuText('Düzenle'),submenu:[{role:'undo',label:menuText('Geri al')},{role:'redo',label:menuText('Yinele')},{type:'separator'},{role:'cut',label:menuText('Kes')},{role:'copy',label:menuText('Kopyala')},{role:'paste',label:menuText('Yapıştır')},{role:'selectAll',label:menuText('Tümünü seç')}]},
   {label:menuText('Görünüm'),submenu:[{role:'resetZoom',label:menuText('Yakınlaştırmayı sıfırla')},{role:'zoomIn',label:menuText('Yakınlaştır')},{role:'zoomOut',label:menuText('Uzaklaştır')},{role:'togglefullscreen',label:menuText('Tam ekran')}]},
  ]));
@@ -186,21 +198,28 @@ async function startPackagedServer() {
   }
 }
 
-function openCad(url = `${BASE_URL}/cad`) {
+async function openCad(url, source) {
   const target = normalizeUrl(url);
+  if (!source || source.isDestroyed() || !isSameOrigin(target) || !isCadUrl(target)) return false;
+  const scope = await workspaceAuthority.verify(source.id);
+  if (source.isDestroyed() || !canAccessWorkspaceRoute(scope, '/design')) return false;
+  if (workspaceAuthority.isWindowScoped(source.id)) {
+    if (source.getURL() !== target) void source.loadURL(target).catch(() => {});
+    return false;
+  }
 
   if (cadWindow && !cadWindow.isDestroyed()) {
     if (cadWindow.webContents.getURL() !== target) cadWindow.loadURL(target);
     focusWindow(cadWindow);
-    return;
+    return true;
   }
 
+  const placement = layouts.get('cad',{width:1720,height:1000},cadMinimum);
   cadWindow = new BrowserWindow({
     icon: path.join(__dirname, "dentaya.ico"),
-    width: 1720,
-    height: 1000,
-    minWidth: 1180,
-    minHeight: 720,
+    ...placement.bounds,
+    minWidth: cadMinimum.width,
+    minHeight: cadMinimum.height,
     show: false,
     title: "DentAYA CAD",
     backgroundColor: "#080b0f",
@@ -213,13 +232,13 @@ function openCad(url = `${BASE_URL}/cad`) {
 
   cadWindow.once("ready-to-show", () => {
     if (!cadWindow || cadWindow.isDestroyed()) return;
-    cadWindow.maximize();
+    if (placement.maximized) cadWindow.maximize();
     focusWindow(cadWindow);
   });
 
   cadWindow.webContents.setWindowOpenHandler(({ url: nextUrl }) => {
     if (isCadUrl(nextUrl)) {
-      openCad(nextUrl);
+      void openCad(nextUrl, cadWindow?.webContents);
       return { action: "deny" };
     }
 
@@ -233,7 +252,7 @@ function openCad(url = `${BASE_URL}/cad`) {
   });
 
   cadWindow.webContents.on("will-navigate", (event, nextUrl) => {
-    if (isCadUrl(nextUrl)) return;
+    if (isSameOrigin(nextUrl) && isCadUrl(nextUrl)) return;
 
     event.preventDefault();
 
@@ -241,67 +260,51 @@ function openCad(url = `${BASE_URL}/cad`) {
     else openSafeExternal(nextUrl);
   });
 
+  cadWindow.on("close", () => layouts.remember('cad',cadWindow));
   cadWindow.on("closed", () => {
     cadWindow = null;
   });
+  return true;
 }
 
-function handleHubNavigation(url) {
+async function handleHubNavigation(url, source) {
   const target = normalizeUrl(url);
-
-  if (isCadUrl(target)) {
-    openCad(target);
-
-    if (!restoringHub && mainWindow && !mainWindow.isDestroyed()) {
-      restoringHub = true;
-      const restoreUrl = isCadUrl(lastHubUrl) ? `${BASE_URL}/workspace` : lastHubUrl;
-
-      setTimeout(() => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.loadURL(restoreUrl).finally(() => {
-            restoringHub = false;
-          });
-        } else {
-          restoringHub = false;
-        }
-      }, 0);
+  if (!isSameOrigin(target)) return;
+  if (!isCadUrl(target)) {
+    lastHubUrl = target;
+    return;
+  }
+  if (restoringHub || workspaceAuthority.isWindowScoped(source.id)) return;
+  restoringHub = true;
+  try {
+    if (await openCad(target, source) && !source.isDestroyed() && source.getURL() === target) {
+      await source.loadURL(lastHubUrl).catch(() => {});
     }
-
-    return;
+  } finally {
+    restoringHub = false;
   }
-
-  if (isSameOrigin(target)) lastHubUrl = target;
 }
 
-function openHub(url = `${BASE_URL}/workspace`) {
+function openHub(url = `${BASE_URL}/workspace-entry`) {
   const target = normalizeUrl(url);
-
-  if (isCadUrl(target)) {
-    openCad(target);
-    return;
-  }
-
+  if (!isSameOrigin(target)) return;
   lastHubUrl = target;
-
   if (!mainWindow || mainWindow.isDestroyed()) {
     createHub(target);
     return;
   }
-
   if (mainWindow.webContents.getURL() !== target) {
-    mainWindow.loadURL(target);
+    void mainWindow.loadURL(target).catch(() => {});
   }
-
   focusWindow(mainWindow);
 }
 
-function createHub(initialUrl = `${BASE_URL}/workspace`) {
+function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
   mainWindow = new BrowserWindow({
     icon: path.join(__dirname, "dentaya.ico"),
-    width: 1440,
-    height: 900,
-    minWidth: 1100,
-    minHeight: 700,
+    ...compactWindowSize(screen?.getPrimaryDisplay()),
+    minWidth: 420,
+    minHeight: 500,
     show: false,
     title: "DentAYA",
     backgroundColor: "#07131d",
@@ -319,9 +322,32 @@ function createHub(initialUrl = `${BASE_URL}/workspace`) {
     focusWindow(mainWindow);
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url: nextUrl }) => {
+  const win = mainWindow;
+  const source = win.webContents;
+  let compact = true;
+  function updateWindowMode(url) {
+    if (win.isDestroyed() || !isSameOrigin(url)) return;
+    const inLogin = loginRoutes.has(routeRoot(new URL(url).pathname));
+    if (inLogin === compact) return;
+    compact = inLogin;
+    if (compact) {
+      layouts.remember('workspace',win);
+      if (win.isFullScreen()) win.setFullScreen(false);
+      if (win.isMaximized()) win.unmaximize();
+      win.setMinimumSize(420,500);
+      const {width,height} = compactWindowSize(screen.getDisplayMatching(win.getBounds()));
+      win.setSize(width,height);
+      win.center();
+    } else {
+      const placement = layouts.get('workspace',{width:1440,height:900},workspaceMinimum);
+      win.setMinimumSize(workspaceMinimum.width,workspaceMinimum.height);
+      win.setBounds(placement.bounds);
+      if (placement.maximized) win.maximize();
+    }
+  }
+  source.setWindowOpenHandler(({ url: nextUrl }) => {
     if (isCadUrl(nextUrl)) {
-      openCad(nextUrl);
+      void openCad(nextUrl, source);
       return { action: "deny" };
     }
 
@@ -334,27 +360,23 @@ function createHub(initialUrl = `${BASE_URL}/workspace`) {
     return { action: "deny" };
   });
 
-  mainWindow.webContents.on("will-navigate", (event, nextUrl) => {
-    if (isCadUrl(nextUrl)) {
-      event.preventDefault();
-      openCad(nextUrl);
-      return;
-    }
-
+  source.on("will-navigate", (event, nextUrl) => {
     if (!isSameOrigin(nextUrl)) {
       event.preventDefault();
       openSafeExternal(nextUrl);
     }
   });
 
-  mainWindow.webContents.on("did-navigate-in-page", (_event, nextUrl) => {
-    handleHubNavigation(nextUrl);
+  source.on("did-navigate-in-page", (_event, nextUrl, isMainFrame) => {
+    if (isMainFrame) { updateWindowMode(nextUrl); void handleHubNavigation(nextUrl, source); }
   });
 
-  mainWindow.webContents.on("did-navigate", (_event, nextUrl) => {
-    handleHubNavigation(nextUrl);
+  source.on("did-navigate", (_event, nextUrl) => {
+    updateWindowMode(nextUrl);
+    void handleHubNavigation(nextUrl, source);
   });
 
+  win.on("close", () => { if (!compact) layouts.remember('workspace',win); });
   mainWindow.on("closed", () => {
     mainWindow = null;
     if (cadWindow && !cadWindow.isDestroyed()) cadWindow.close();
@@ -418,6 +440,18 @@ const localAya = require('./aya-local.cjs').createLocalAya({managed:managedAya})
 app.on('before-quit',()=>managedAya.dispose());
 function trustedAyaSender(event){const win=BrowserWindow.fromWebContents(event.sender);return win&&[mainWindow,cadWindow].includes(win)&&event.senderFrame===event.sender.mainFrame&&isSameOrigin(event.senderFrame.url);}
 const pendingAyaStarts=new Set();
+const workspaceAuthority = createWorkspaceAuthority({
+ baseUrl: BASE_URL,
+ onScopeExit(owner) {
+  for (const start of pendingAyaStarts) if (start.owner === owner) start.cancelled = true;
+  localAya.cancel(owner);
+ },
+});
+ipcMain.handle('dentaya:workspace-bind', (event, input) => trustedAyaSender(event) &&
+ (input === null || !['/login','/register','/auth','/demo','/local-aya'].includes(routeRoot(new URL(event.senderFrame.url).pathname)))
+ ? workspaceAuthority.bind(event.sender.id, input)
+ : {ok:false});
+
 for(const [channel,method] of [['status','status'],['guide','guide'],['chat','chat'],['cancel','cancel'],['download','startDownload'],['cancel-download','cancelDownload']]){
  ipcMain.handle('dentaya:aya-local-'+channel,async(event,input)=>{
   if(!trustedAyaSender(event))return {ok:false,error:'UNTRUSTED_WINDOW'};
@@ -428,11 +462,26 @@ for(const [channel,method] of [['status','status'],['guide','guide'],['chat','ch
    pendingAyaStarts.add(start);
    try{
     const translate=input?.task==='memory'?undefined:await translationFor(input?.locale||'tr');
+    const canReadSummary = !input?.agent && !input?.task &&
+     (input?.moduleId === 'appointments' || input?.moduleId === 'logistics');
+    const date = new Date();
+    const today = new Date(date.getFullYear(),date.getMonth(),date.getDate());
+    const tomorrow = new Date(date.getFullYear(),date.getMonth(),date.getDate()+1);
+    const wantsTools = Boolean(input?.cadContext || input?.moduleId || input?.allowModuleActions);
+    const authority = wantsTools ? await workspaceAuthority.verify(sender.id,
+     canReadSummary ? {start:today.toISOString(),end:tomorrow.toISOString()} : undefined) : null;
+    if (input?.cadContext && (!canAccessWorkspaceRoute(authority, '/design') || !isCadUrl(event.senderFrame?.url))) {
+     return {ok:false,error:'WORKSPACE_ACCESS_DENIED'};
+    }
+    const allowedModuleActions = AYA_MODULE_ACTION_IDS.filter(action => canProposeWorkspaceAction(authority, action));
+    const scopedInput = {...input, moduleId:canProposeWorkspaceAction(authority, input?.moduleId) ? input.moduleId : undefined,
+      workspaceSummary:canReadSummary ? authority?.summary : undefined,
+      allowedModuleActions, allowModuleActions:input?.allowModuleActions === true && allowedModuleActions.length > 0};
     if(start.cancelled||sender.isDestroyed())return {ok:false,error:'LOCAL_CANCELLED'};
     if(!trustedAyaSender(event))return {ok:false,error:'UNTRUSTED_WINDOW'};
     if(languagePacks.isBusy()||ayaImportBusy)return {ok:false,error:'LOCAL_BUSY'};
-    return localAya.chat(input,start.owner,translate,output=>{
-     if(typeof start.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(start.requestId)&&!sender.isDestroyed())sender.send('dentaya:aya-local-token',{requestId:start.requestId,output});
+    return await localAya.chat(scopedInput,start.owner,translate,output=>{
+     if(!start.cancelled&&typeof start.requestId==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(start.requestId)&&!sender.isDestroyed())sender.send('dentaya:aya-local-token',{requestId:start.requestId,output});
     });
    }finally{pendingAyaStarts.delete(start);}
   }
@@ -446,7 +495,7 @@ for(const [channel,method] of [['status','status'],['guide','guide'],['chat','ch
   return method==='status'?localAya.status():localAya[method](event.sender.id);
  });
 }
-app.on('web-contents-created',(_event,contents)=>{const owner=contents.id;contents.once('destroyed',()=>{localAya.cancel(owner);localAya.cancelDownload(owner);managedAya.cancelInstall(owner);});});
+app.on('web-contents-created',(_event,contents)=>{const owner=contents.id;contents.once('destroyed',()=>{workspaceAuthority.clear(owner);localAya.cancel(owner);localAya.cancelDownload(owner);managedAya.cancelInstall(owner);});});
 
 let ayaImportBusy=false;
 ipcMain.handle('dentaya:aya-managed-install',(event)=>{if(!trustedAyaSender(event))return {ok:false,error:'UNTRUSTED_WINDOW'};if(localAya.isBusy()||languagePacks.isBusy()||ayaImportBusy)return {ok:false,error:'LOCAL_BUSY'};return managedAya.installAll(event.sender.id);});

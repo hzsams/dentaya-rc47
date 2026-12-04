@@ -1,0 +1,81 @@
+.logistics-page {
+    min-width: 0;
+    padding: 16px clamp(12px, 2vw, 32px) 30px;
+    color: var(--dy-text);
+    background: var(--dy-bg);
+    display: grid;
+    gap: 10px;
+    font-size: 13px;
+}
+.logistics-header, .logistics-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.logistics-header h1 { margin: 0; font-size: 26px; }
+.logistics-header p, .logistics-section-head > span { margin: 3px 0 0; color: var(--dy-muted); }
+.logistics-header button, .logistics-filters input, .logistics-filters select {
+    min-height: 34px;
+    padding: 5px 9px;
+    border: 1px solid var(--dy-border);
+    border-radius: 6px;
+    background: var(--dy-surface2);
+    color: var(--dy-text);
+    font: inherit;
+}
+.logistics-header button { cursor: pointer; }
+.logistics-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-block-end: 1px solid var(--dy-border); }
+.logistics-tabs a { display: inline-block; padding: 7px 11px; color: var(--dy-muted); text-decoration: none; border-block-end: 2px solid transparent; }
+.logistics-tabs a[aria-current='page'] { border-block-end-color: var(--dy-accent); color: var(--dy-text); font-weight: 650; }
+.logistics-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 6px; }
+.logistics-stats > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid var(--dy-border); border-radius: 6px; background: var(--dy-surface); }
+.logistics-stats span { color: var(--dy-muted); }
+.logistics-stats strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.logistics-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, min(58%, var(--logistics-detail-width))); gap: 9px; align-items: start; }
+.logistics-queue, .logistics-detail { min-width: 0; padding: 11px; border: 1px solid var(--dy-border); border-radius: 8px; background: var(--dy-surface); }
+.logistics-detail { overflow-wrap: anywhere; }
+.logistics-detail-width { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dy-muted); font-size: 11px; margin-block-end: 8px; }
+.logistics-detail-width input { width: min(110px, 40%); accent-color: var(--dy-accent); }
+.logistics-section-head h2 { margin: 0; font-size: 16px; }
+.logistics-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+.logistics-filters label { display: grid; gap: 4px; color: var(--dy-muted); }
+.logistics-filters label:first-child { flex: 1 1 185px; min-width: 0; }
+.logistics-filters input, .logistics-filters select { width: 100%; }
+.logistics-table-scroll { overflow: auto; max-height: min(60dvh, 720px); }
+.logistics-table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: start; }
+.logistics-table thead { position: sticky; top: 0; z-index: 1; background: var(--dy-surface2); }
+.logistics-table th, .logistics-table td { padding: 4px 7px; border-block-end: 1px solid var(--dy-border); text-align: start; }
+.logistics-table th { font-weight: 600; }
+.logistics-table th button { min-height: 28px; padding: 4px 5px; color: inherit; background: none; border: 1px solid transparent; border-radius: 4px; font: inherit; cursor: pointer; }
+.logistics-table th button:hover, .logistics-table th button:focus-visible { border-color: var(--dy-accent); }
+.logistics-table th[aria-sort='ascending'] button::after { content:' ↑'; }
+.logistics-table th[aria-sort='descending'] button::after { content:' ↓'; }
+.logistics-table tbody tr[data-selected='true'] { background: var(--dy-accent-soft); }
+.logistics-table tbody tr[data-selected='true'] button { color: var(--dy-accent); }
+.logistics-empty, .logistics-notice { margin: 0; padding: 10px 12px; color: var(--dy-muted); background: var(--dy-surface2); border-radius: 6px; }
+.logistics-case-link { display: inline-block; margin-block: 10px 2px; color: var(--dy-accent); }
+.logistics-page button:disabled { opacity: .55; cursor: not-allowed; }
+.logistics-page .route-card { grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) !important; }
+.logistics-page .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.logistics-page .route-metrics { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)) !important; }
+.logistics-page .action-row { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important; }
+@media (max-width: 900px) {
+    .logistics-shell { grid-template-columns: minmax(0, 1fr); }
+    .logistics-detail-width { display: none; }
+}
+@media (max-width: 480px) {
+    .logistics-header { align-items: flex-start; }
+    .logistics-header h1 { font-size: 21px; }
+    .logistics-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .logistics-page .route-card { grid-template-columns: minmax(0, 1fr) !important; }
+    .logistics-page .route-line { display: none; }
+}
+.logistics-events,.logistics-route{border-top:1px solid var(--dy-border);padding-top:10px}
+.logistics-events h3,.logistics-route h3{margin:0;font-size:13px}
+.logistics-events ol,.logistics-route-points{margin:5px 0 0;padding:0}
+.logistics-events li,.logistics-route-points div{display:grid;grid-template-columns:minmax(105px,auto) minmax(0,1fr);gap:12px;padding:7px 0;border-bottom:1px solid var(--dy-border);font-size:12px}
+.logistics-events time,.logistics-route-points dt,.logistics-route p{color:var(--dy-muted)}
+.logistics-route-points dd{margin:0;overflow-wrap:anywhere}
+.logistics-route iframe{width:100%;height:260px;border:1px solid var(--dy-border);display:block}
+.logistics-route-actions{display:flex;gap:4px;flex-wrap:wrap}

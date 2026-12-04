@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, } from "react
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, User } from "@supabase/supabase-js";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import EmptyStateCard from "@/app/EmptyStateCard";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { dentayaError, isNonFutureDate, isReasonablePhone, isValidEmail, isFutureDate } from "@/lib/dentaya-errors";
@@ -112,9 +113,7 @@ export default function PatientsPage() {
                 return;
             }
             setUser(currentUser);
-            const { data: membership, error: membershipError } = await supabase
-                .from("memberships").select("organization_id")
-                .eq("user_id", currentUser.id).eq("status", "active").limit(1).maybeSingle();
+            const { data: membership, error: membershipError } = await getActiveMembership(currentUser.id);
             if (membershipError || !membership) {
                 setNotice(dentayaError(membershipError, "Aktif kurum bulunamadı."));
                 setLoading(false);
@@ -134,11 +133,11 @@ export default function PatientsPage() {
                 setLoading(false);
                 return;
             }
-            await Promise.all([loadPatients(currentOrg.id), loadLabs()]);
+            await Promise.all([loadPatients(currentOrg), loadLabs()]);
             if (!active)
                 return;
             channel = supabase.channel(`patients-mvp-${currentOrg.id}`)
-                .on("postgres_changes", { event: "*", schema: "public", table: "patients", filter: `owning_org_id=eq.${currentOrg.id}` }, () => void loadPatients(currentOrg.id))
+                .on("postgres_changes", { event: "*", schema: "public", table: "patients", filter: `owning_org_id=eq.${currentOrg.id}` }, () => void loadPatients(currentOrg))
                 .subscribe();
             setLoading(false);
         }
@@ -149,17 +148,17 @@ export default function PatientsPage() {
     useEffect(() => {
         function recover() {
             if (org?.org_type === "clinic") {
-                void loadPatients(org.id);
+                void loadPatients(org);
                 void loadLabs();
             }
         }
         window.addEventListener("dentaya-network-restored", recover);
         return () => window.removeEventListener("dentaya-network-restored", recover);
     }, [org]);
-    async function loadPatients(orgId: string) {
+    async function loadPatients(org: Organization) {
         const { data, error } = await supabase.from("patients")
             .select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at")
-            .eq("owning_org_id", orgId).order("created_at", { ascending: false }).limit(300);
+            .eq("owning_org_id", org.id).eq("demo_mode", org.demo_mode === true).order("created_at", { ascending: false }).limit(300);
         if (error) {
             setNotice(dentayaError(error));
             return;
@@ -259,7 +258,7 @@ export default function PatientsPage() {
         if (error?.code === "23505") {
             const existing = await supabase.from("patients")
                 .select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at")
-                .eq("owning_org_id", org.id)
+               .eq("owning_org_id", org.id)
                 .eq("client_request_id", requestId)
                 .maybeSingle();
             data = existing.data;
@@ -276,7 +275,7 @@ export default function PatientsPage() {
         setForm(EMPTY_PATIENT);
         setShowAdvanced(false);
         setShowCreate(false);
-        await loadPatients(org.id);
+        await loadPatients(org);
         if (next === "scan") {
             router.push(`/scan-studio?patient=${created.id}`);
             return;

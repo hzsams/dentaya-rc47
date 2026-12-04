@@ -3,6 +3,7 @@ import UiNode from "@/lib/i18n/UiNode";
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import UiMessage from "@/lib/i18n/UiMessage";
@@ -55,7 +56,7 @@ export default function PilotCheckPage() {
             next.push({ label: "Sunucu sağlık kontrolü", detail: "/api/health yanıt vermedi", ok: false });
         }
         if (user) {
-            const { data: membership, error: membershipError } = await supabase.from("memberships").select("organization_id,role").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle();
+            const { data: membership, error: membershipError } = await getActiveMembership(user.id);
             next.push({ label: "Kurum üyeliği", detail: membership ? "Aktif rol: {0}" : "Aktif üyelik yok", values:membership ? [memberRoleLabel(membership.role)] : undefined, ok: Boolean(membership) && !membershipError });
             if (membership) {
                 const { data: org, error: orgError } = await supabase.from("organizations").select("name,org_type").eq("id", membership.organization_id).maybeSingle();

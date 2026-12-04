@@ -1,0 +1,22 @@
+{
+  "clinic": {
+    "home": "/clinic",
+    "routes": ["/clinic", "/workspace", "/patients", "/appointments", "/cases", "/scans", "/scan-studio", "/twin", "/labs", "/finance", "/operations", "/logistics", "/messages", "/notifications", "/community", "/ai", "/settings"],
+    "management": ["/team", "/ops-health", "/pilot-flow", "/pilot-check", "/release-check"]
+  },
+  "laboratory": {
+    "home": "/lab-home",
+    "routes": ["/lab-home", "/lab", "/workspace", "/cases", "/scans", "/scan-studio", "/labs", "/design", "/cad-library", "/finance", "/operations", "/logistics", "/messages", "/notifications", "/community", "/ai", "/settings"],
+    "management": ["/team", "/ops-health", "/pilot-flow", "/pilot-check", "/release-check"]
+  },
+  "academic": {
+    "home": "/academic",
+    "routes": ["/academic", "/training", "/community", "/ai", "/settings", "/notifications", "/messages"],
+    "management": ["/team", "/ops-health"]
+  },
+  "courier": {
+    "home": "/logistics",
+    "routes": ["/logistics", "/messages", "/notifications", "/ai", "/settings"],
+    "management": ["/team", "/ops-health"]
+  }
+}

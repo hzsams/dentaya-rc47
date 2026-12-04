@@ -8,6 +8,8 @@ import Link from "@/lib/i18n/UiLink";
 import { useRouter, useSearchParams, } from "next/navigation";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import LocalScanPreview, { type LocalScanStats } from "./LocalScanPreview";
@@ -33,6 +35,7 @@ type Org = {
     id: string;
     name: string;
     org_type: "clinic" | "laboratory" | "courier";
+    role: string;
 };
 const stages = [
     { id: "upper", label: "Üst çene", icon: "top" },
@@ -84,6 +87,7 @@ export default function ScanStudioClient() {
     const isLab = org?.org_type ===
         "laboratory";
     const isClinic = org?.org_type === "clinic";
+    const canDesign = org ? canAccessWorkspaceRoute({ type: org.org_type, role: org.role }, "/design") : false;
     const patientCases = useMemo(() => cases.filter((item) => item.patient_id ===
         patientId), [cases, patientId]);
     const selectedCase = useMemo(() => cases.find((item) => item.id === caseId) ?? null, [cases, caseId]);
@@ -97,16 +101,12 @@ export default function ScanStudioClient() {
                 router.replace("/workspace");
                 return;
             }
+            if (!active) return;
             setUserId(user.id);
-            const { data: membership } = await supabase
-                .from("memberships")
-                .select("organization_id")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership, error: membershipError } = await getActiveMembership(user.id);
+            if (!active) return;
             if (!membership) {
-                setBlocked("Aktif kurum bulunamadı.");
+                setBlocked(dentayaError(membershipError, "Aktif kurum bulunamadı."));
                 setLoading(false);
                 return;
             }
@@ -115,15 +115,15 @@ export default function ScanStudioClient() {
                 .select("id,name,org_type")
                 .eq("id", membership.organization_id)
                 .maybeSingle();
+            if (!active) return;
             if (!orgData) {
                 setBlocked("Kurum bilgisi alınamadı.");
                 setLoading(false);
                 return;
             }
-            const currentOrg = orgData as Org;
+            const currentOrg = { ...orgData, role: membership.role } as Org;
             setOrg(currentOrg);
-            if (currentOrg.org_type ===
-                "courier") {
+            if (currentOrg.org_type !== "clinic" && currentOrg.org_type !== "laboratory") {
                 setBlocked("Tarama Stüdyosu yalnızca klinik ve laboratuvar hesaplarında kullanılır.");
                 setLoading(false);
                 return;
@@ -500,7 +500,7 @@ export default function ScanStudioClient() {
                 setWireframe(false);
                 return;
             }
-            if (isLab) {
+            if (canDesign) {
                 router.push(`/design?case=${caseId}`);
             }
             else {
@@ -544,7 +544,8 @@ export default function ScanStudioClient() {
             </UiNode>
             <UiNode as="nav" className="scan-header-links" aria-label={copy.navigation}>
                 <Link href="/scans">Tarama Geçmişi</Link>
-                {isLab && <Link href={caseId ? `/design?case=${encodeURIComponent(caseId)}` : "/design"}>CAD</Link>}
+                {canDesign && caseId && <Link href={`/design?case=${encodeURIComponent(caseId)}`}>CAD</Link>}
+                {isClinic && caseId && <Link href={`/cases/${encodeURIComponent(caseId)}`}>{copy.caseActions}</Link>}
             </UiNode>
         </UiNode>
 

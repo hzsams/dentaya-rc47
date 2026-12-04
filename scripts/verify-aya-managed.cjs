@@ -1,11 +1,22 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),{EventEmitter}=require('node:events');
 const {zipSync}=require('fflate');
-const {createManagedAya,verifiedDownload,trustedResponse,extractEngine}=require('../electron/aya/managed-runtime.cjs');
+const {createManagedAya,verifiedDownload,trustedResponse,extractEngine,MODEL}=require('../electron/aya/managed-runtime.cjs');
+const catalog=require('../electron/aya/model-catalog.json');
+const {CANDIDATE}=require('./aya-native-candidate.cjs');
 const {createLocalAya}=require('../electron/aya-local.cjs');
 const {answerOwned,normalizeCad,ownedContext,calculate}=require('../electron/aya/assistant.cjs');
 const {CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
 (async()=>{
+ assert.equal(MODEL,catalog.managed);
+ assert.equal(MODEL.sha256,'061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a');
+ assert.equal(MODEL.bytes,1834426016);
+ for(const entry of [catalog.managed,catalog.experimental]){
+  assert.equal(entry.license,'Apache-2.0');assert.match(entry.revision,/^[a-f0-9]{40}$/);assert.match(entry.sha256,/^[a-f0-9]{64}$/);
+  assert.equal(entry.url,`${entry.repository}/resolve/${entry.revision}/${entry.name}`);
+ }
+ for(const field of ['id','name','url','sha256','bytes'])assert.equal(catalog.experimental[field],CANDIDATE[field]);
+ assert.notEqual(MODEL.id,CANDIDATE.id,'The experimental candidate is separate from the installer pin');
  const busyApi=createLocalAya({managed:{isBusy:()=>true}});assert.equal((await busyApi.chat({model:'aya-local:test',prompt:'test'},1)).error,'LOCAL_BUSY');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'dentaya-managed-test-'));let runtime;
  try{
@@ -67,7 +78,7 @@ const {CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
  try{
   assert.equal((await ownedInstall.installAll(71)).ok,true);await transferStarted;
   assert.deepEqual(ownedInstall.cancelInstall(72),{ok:false,error:'LOCAL_BUSY'},'A foreign window receives an honest busy response, never a false cancellation acknowledgement');
-  assert.equal(transferSignal.aborted,false);assert.equal((await ownedInstall.status()).progress.running,true);
+  assert.equal(transferSignal.aborted,false);assert.equal((await ownedInstall.status()).progress.running,true);assert.equal((await ownedInstall.status()).installerAvailable,true);
   assert.deepEqual(ownedInstall.cancelInstall(71),{ok:true});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(transferSignal.aborted,true);assert.equal(ownedInstall.isBusy(),false);assert.equal((await ownedInstall.status()).progress.status,'cancelled');
   assert.deepEqual(ownedInstall.cancelInstall(71),{ok:true},'Stopping an already settled installation remains idempotent');
@@ -86,10 +97,14 @@ const {CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
   if(mode==='incomplete')return new Response('data: {"choices":[{"delta":{"content":"Partial"}}]}\n\n');
   return new Response('data: {"choices":[{"delta":{"content":"Mer"}}]}\n\ndata: {"choices":[{"delta":{"content":"haba"}}]}\n\ndata: {"choices":[{"finish_reason":"stop"}],"usage":{"completion_tokens":11}}\n\ndata: [DONE]\n\n');
  }});
- assert.equal((await runtime.importModel(modelFile)).ok,true);const s=await runtime.status();assert.equal(s.models.length,1);const api=createLocalAya({managed:runtime,fetchImpl:async url=>{assert.equal(url,'http://127.0.0.1:11434/api/tags','Only read-only Ollama discovery is permitted; managed inference cannot fall through');throw Error('Ollama is not running in this fixture');}});
+ assert.equal((await runtime.importModel(modelFile)).ok,true);const s=await runtime.status();assert.equal(s.models.length,1);
+ assert.equal(s.loadedModel,null,'An imported model file is not loaded yet');assert.equal(s.installerAvailable,process.platform==='win32');
+ assert.deepEqual(s.hardware,{memoryBytes:os.totalmem(),cpuThreads:os.availableParallelism?.()||os.cpus().length});
+ const api=createLocalAya({managed:runtime,fetchImpl:async url=>{assert.equal(url,'http://127.0.0.1:11434/api/tags','Only read-only Ollama discovery is permitted; managed inference cannot fall through');throw Error('Ollama is not running in this fixture');}});
  assert.equal((await api.status()).models[0].name,s.models[0].name);
  const result=await api.chat({model:s.models[0].name,locale:'tr',prompt:'Kurye saatimiz kaç?',knowledge:[{id:'kurye',title:'Kurye',content:'Kurye saatimiz 16:40.',kind:'memory'}],history:Array.from({length:8},()=>({role:'user',content:'z'.repeat(2000)}))},7,s=>s,()=>chunks++);
  assert.equal(result.ok,true,result.error);assert.equal(result.output,'Merhaba');assert.ok(chunks===2);assert.equal(result.metrics.tokens,11,'Reported tokens come from engine usage, not SSE chunk count');assert.equal(spawned,1);assert.ok(payload.messages.length<10,'Actual tokenizer removes history that exceeds the context window');assert.match(payload.messages[2].content,/^z/,'First task survives actual-token trimming');assert.match(payload.messages[1].content,/16:40/);assert.ok(result.references.some(r=>r.id==='knowledge-kurye'));
+ assert.equal((await runtime.status()).loadedModel,s.models[0].name,'Only the successful native health handshake marks the exact loaded model');
  mode='trim-documents';const trimmed=await api.chat({model:s.models[0].name,prompt:'Kurye saatimiz kaç?',knowledge:[{id:'kurye',title:'Kurye',content:'Kurye saatimiz 16:40.',kind:'memory'}]},7);
  assert.equal(trimmed.ok,true);assert.equal(JSON.parse(payload.messages[1].content.slice(CONTEXT_MARKER.length)).documents.length,0);assert.ok(!trimmed.references.some(r=>r.id==='appointments'),'A source removed by token budgeting is absent from answer references');assert.ok(trimmed.references.some(r=>r.id==='knowledge-kurye'),'Retained personal evidence keeps its source');
  mode='structured';const structured=await api.chat({agent:true,model:s.models[0].name,prompt:'Yeni ifadelerle kron kontrol hedefini sürdür',workingMemory:plan},7,s=>s,()=>chunks++);
@@ -98,7 +113,7 @@ const {CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
  mode='truncated';assert.equal((await api.chat({agent:true,model:s.models[0].name,prompt:'Kontrol'},7)).error,'LOCAL_INVALID_PLAN','Length-limited structured replies never become completed plans');
  mode='unconfirmed-plan';assert.equal((await api.chat({agent:true,model:s.models[0].name,prompt:'Kontrol'},7)).error,'LOCAL_INVALID_PLAN','A DONE marker without a normal model stop cannot confirm a plan');
  mode='incomplete';assert.equal((await api.chat({model:s.models[0].name,prompt:'Kontrol'},7)).error,'LOCAL_EMPTY_RESPONSE');
- runtime.stop();assert.equal(killed,1);assert.equal((await runtime.status()).running,false);
+ runtime.stop();assert.equal(killed,1);assert.equal((await runtime.status()).running,false);assert.equal((await runtime.status()).loadedModel,null);
  // Failed native startup reports a bounded, fixed diagnosis and remains retryable.
  // These process/transport fixtures are not native model inference.
  for(const failure of [

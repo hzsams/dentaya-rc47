@@ -9,6 +9,7 @@ import CustomizationPanel from '../CustomizationPanel';
 import ExperienceSettings from '../ExperienceSettings';
 import LanguageSettings from '../LanguageSettings';
 import AyaPreferencesPanel from '../ai/AyaPreferencesPanel';
+import AyaModelCenterSettings from '../ai/AyaModelCenterSettings';
 const KEY='dentaya:workspace-chrome-v1';
 const defaults={navigation:true,compact:true,reducedMotion:false};
 type Preferences=typeof defaults;
@@ -36,7 +37,7 @@ export default function GuestLocalSettings(){
   <UiNode as="div" className="settings-toolbar"><UiNode as="div" className="settings-toolbar-context"><UiNode as="strong">{copy.local}</UiNode><UiNode as="span">{copy.hint}</UiNode></UiNode></UiNode>
   <UiNode as="div" className="settings-shell"><UiNode as="nav" className="settings-nav" role="tablist" aria-orientation="vertical" aria-label={copy.categories} onKeyDown={navigate}>{tabs.map(id=><UiNode as="button" type="button" key={id} role="tab" id={`local-settings-${id}`} className="settings-nav-item" aria-selected={tab===id} aria-controls={`local-settings-panel-${id}`} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{copy[id]}</UiNode>)}</UiNode>
    <UiNode as="section" role="tabpanel" id={`local-settings-panel-${tab}`} aria-labelledby={`local-settings-${tab}`} tabIndex={0} className="settings-inspector settings-parameter-panel"><UiNode as="header" className="settings-panel-title"><UiNode as="h2">{copy[tab]}</UiNode></UiNode><UiNode as="div" className="settings-panel-body">
-    {tab==='appearance'?<CustomizationPanel/>:tab==='language'?<LanguageSettings/>:tab==='aya'?<AyaPreferencesPanel/>:<><UiNode as="div" className="guest-layout-options">{(['navigation','compact','reducedMotion'] as const).map(key=><UiNode as="label" key={key}><UiNode as="span">{copy[key]}</UiNode><UiNode as="input" type="checkbox" checked={preferences[key]} onChange={e=>update(key,e.target.checked)}/></UiNode>)}<UiNode as="p" role="status">{message}</UiNode></UiNode><ExperienceSettings/></>}
+    {tab==='appearance'?<CustomizationPanel/>:tab==='language'?<LanguageSettings/>:tab==='aya'?<><AyaPreferencesPanel/><AyaModelCenterSettings/></>:<><UiNode as="div" className="guest-layout-options">{(['navigation','compact','reducedMotion'] as const).map(key=><UiNode as="label" key={key}><UiNode as="span">{copy[key]}</UiNode><UiNode as="input" type="checkbox" checked={preferences[key]} onChange={e=>update(key,e.target.checked)}/></UiNode>)}<UiNode as="p" role="status">{message}</UiNode></UiNode><ExperienceSettings/></>}
    </UiNode></UiNode>
   </UiNode>
  </UiNode>;

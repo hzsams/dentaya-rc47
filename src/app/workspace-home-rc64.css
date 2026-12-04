@@ -1,0 +1,54 @@
+.workspace-home-rc64 {
+    min-height: 100%;
+    font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+.workspace-home-rc64 .desktop-home-toolbar {
+    flex-wrap: wrap;
+}
+.workspace-home-rc64 .desktop-home-counters {
+    gap: 8px 24px;
+    padding-inline: 18px;
+}
+.workspace-home-rc64 .desktop-home-counter {
+    font-size: 12px;
+}
+.workspace-home-rc64 .desktop-home-counter > strong {
+    font-size: 15px;
+}
+.workspace-home-rc64 .workspace-home-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+    align-items: start;
+    gap: 12px;
+    padding: 14px 18px;
+}
+.workspace-home-rc64 .desktop-home-records {
+    min-height: 0;
+}
+.workspace-home-rc64 .desktop-home-table {
+    min-width: 340px;
+}
+.workspace-home-rc64 .desktop-home-table-scroll {
+    max-height: 64dvh;
+}
+.workspace-home-rc64 .workspace-home-empty {
+    padding: 11px 13px;
+    color: var(--dh-muted);
+    margin: 0;
+}
+.workspace-home-rc64 .workspace-home-ref {
+    color: var(--dh-accent);
+    font-weight: 650;
+}
+.workspace-home-rc64 .workspace-home-ref:focus-visible {
+    outline: 2px solid var(--dh-accent);
+    outline-offset: 2px;
+}
+.workspace-home-rc64 .workspace-home-case td:nth-child(2) {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+    .workspace-home-rc64 .workspace-home-panels {
+        padding: 12px;
+    }
+}

@@ -8,6 +8,7 @@ import Link from "@/lib/i18n/UiLink";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, } from "@supabase/supabase-js";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { categoryEnabled, DEFAULT_NOTIFICATION_PREFERENCES, loadNotificationPreferences, type NotificationPreferences } from "@/lib/notification-preferences";
 import { supabase } from "@/lib/supabase";
@@ -93,13 +94,7 @@ export default function NotificationsPage() {
             if (active) {
                 setPreferences(loadedPreferences);
             }
-            const { data: membership, } = await supabase
-                .from("memberships")
-                .select("organization_id")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership, } = await getActiveMembership(user.id);
             if (!membership) {
                 setMessage("Aktif kurum bulunamadı.");
                 setLoading(false);

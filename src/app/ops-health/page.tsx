@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import { DENTAYA_RELEASE } from "@/lib/release";
 type Severity = "info" | "warning" | "error" | "critical";
 type OperationalEvent = {
@@ -49,13 +50,7 @@ export default function OpsHealthPage() {
                     router.replace("/workspace");
                     return;
                 }
-                const { data: membership, error: membershipError } = await supabase
-                    .from("memberships")
-                    .select("organization_id,role")
-                    .eq("user_id", user.id)
-                    .eq("status", "active")
-                    .limit(1)
-                    .maybeSingle();
+                const { data: membership, error: membershipError } = await getActiveMembership(user.id);
                 if (membershipError)
                     throw membershipError;
                 const current = membership as Membership | null;

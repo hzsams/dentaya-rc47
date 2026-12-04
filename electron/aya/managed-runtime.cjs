@@ -5,7 +5,7 @@ const {spawn}=require('node:child_process');
 const {unzipSync}=require('fflate');
 const {fitMessagesToBudget}=require('./agent.cjs');
 const ENGINE={version:'b9380',url:'https://github.com/ggml-org/llama.cpp/releases/download/b9380/llama-b9380-bin-win-cpu-x64.zip',sha256:'cd44b61422671f0565cae98d856a70d55ef10392197a49246671f85bacb50dc3',bytes:16067676};
-const MODEL={id:'aya-local:qwen3-1.7b-q8',name:'Qwen3-1.7B-Q8_0.gguf',label:'AYA Local · Qwen3 1.7B',url:'https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf',sha256:'061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a',bytes:1834426016};
+const MODEL=Object.freeze(require('./model-catalog.json').managed);
 // Native output may contain local paths or the process key. Retain only a bounded
 // startup tail in memory and expose a fixed diagnosis, never the native text.
 function engineStartError(stderr,spawnCode){
@@ -79,7 +79,12 @@ function createManagedAya({directory,fetchImpl=fetch,spawnImpl=spawn,platform=pr
  async function records(){try{const raw=JSON.parse(await fsp.readFile(path.join(root,'models.json'),'utf8'));return Array.isArray(raw)?raw.slice(0,16).filter(m=>m&&/^aya-local:[a-z0-9][a-z0-9.-]{0,79}$/.test(m.id)&&/^[a-zA-Z0-9_.-]+\.gguf$/.test(m.file)&&typeof m.name==='string'&&m.name.length<=160&&Number.isSafeInteger(m.size)&&m.size>1024&&m.size<=12*1024**3&&/^[a-f0-9]{64}$/.test(m.sha256)):[];}catch{return [];}}
  async function modelList(){const list=[];for(const r of await records())try{if((await fsp.stat(path.join(modelsDir,r.file))).size===r.size)list.push(r);}catch{}return list;}
  async function saveRecords(list){await fsp.mkdir(root,{recursive:true});const file=path.join(root,'models.json');await fsp.writeFile(file+'.tmp',JSON.stringify(list),{mode:0o600});await fsp.rename(file+'.tmp',file);}
- async function status(){const installed=fs.existsSync(binary()),models=await modelList();return {installed,running:Boolean(child&&base),version:ENGINE.version,error:lastError,models:models.map(m=>({name:m.id,label:m.name,size:m.size})),progress:{...progress}};}
+ async function status(){
+  const installed=fs.existsSync(binary()),models=await modelList(),loadedModel=child&&base?activeModel:null;
+  return {installed,running:Boolean(loadedModel),loadedModel,installerAvailable:platform==='win32',version:ENGINE.version,error:lastError,
+   hardware:{memoryBytes:os.totalmem(),cpuThreads:os.availableParallelism?.()||os.cpus().length},
+   models:models.map(m=>({name:m.id,label:m.name,size:m.size})),progress:{...progress}};
+ }
  async function installAll(owner){
   if(disposed)return {ok:false,error:'LOCAL_CANCELLED'};
   if(install||startPromise||child)return {ok:false,error:'LOCAL_BUSY'};

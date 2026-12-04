@@ -54,7 +54,7 @@ export default function StartPage() {
             const { data: auth } = await supabase.auth.getSession();
             const user = auth.session?.user;
             if (!user) {
-                router.replace("/workspace");
+                router.replace("/login");
                 return;
             }
             const { data: membership } = await supabase.from("memberships").select("organization_id").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle();

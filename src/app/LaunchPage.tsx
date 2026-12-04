@@ -1,68 +1,176 @@
 "use client";
-import UiNode from "@/lib/i18n/UiNode";
+
+import UiNode from '@/lib/i18n/UiNode';
+
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { BrandLogo } from '@/app/BrandLogo';
+import { LanguageSelect } from '@/app/LanguageSettings';
+import CadIcon from '@/app/design/CadIcon';
 import { useTranslation } from '@/lib/i18n';
-import Link from "@/lib/i18n/UiLink";
-import { BrandLogo, BrandIcon } from "@/app/BrandLogo";
-import { useEffect, useState, type FormEvent } from "react";
-type InstallEvent = Event & {
-    prompt: () => Promise<void>;
-    userChoice: Promise<{
-        outcome: string;
-    }>;
-};
-export default function LaunchPage() {
-    const { t: uiText } = useTranslation();
-    const [install, setInstall] = useState<InstallEvent | null>(null);
-    const [help, setHelp] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const [message, setMessage] = useState("");
-    const [success, setSuccess] = useState(false);
-    useEffect(() => {
-        const handler = (e: Event) => { e.preventDefault(); setInstall(e as InstallEvent); };
-        window.addEventListener("beforeinstallprompt", handler);
-        if ("serviceWorker" in navigator)
-            void navigator.serviceWorker.register("/sw.js").catch(() => { });
-        return () => window.removeEventListener("beforeinstallprompt", handler);
-    }, []);
-    async function submit(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        if (busy)
-            return;
-        setBusy(true);
-        setMessage("");
-        const form = new FormData(e.currentTarget);
-        try {
-            const response = await fetch("/api/pre-register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(form)), signal: AbortSignal.timeout(15000) });
-            if (!response.ok)
-                throw new Error(response.status === 429 ? "Çok fazla deneme yaptınız. Biraz sonra tekrar deneyin." : "Ön kayıt şu anda alınamıyor. Lütfen daha sonra tekrar deneyin.");
-            setSuccess(true);
-            setMessage("Ön kaydınız alındı. Açılış haberini e-posta adresinize ileteceğiz.");
-        }
-        catch (error) {
-            setMessage(error instanceof Error ? error.message : "Bağlantı kurulamadı.");
-        }
-        finally {
-            setBusy(false);
-        }
+import { authText } from '@/lib/i18n/auth';
+import Link from '@/lib/i18n/UiLink';
+import { DENTAYA_RELEASE } from '@/lib/release';
+import { getPasswordRecoveryAccount, signInWithSessionPreference, supabase, supabaseConfiguration } from '@/lib/supabase';
+import './auth-workspace.css';
+
+type AuthMode = 'login' | 'register' | 'recovery';
+type AuthAction = AuthMode | 'request';
+type AuthCopy = ReturnType<typeof authText>;
+type Feedback = keyof AuthCopy;
+const workspace = '/workspace-entry';
+
+function feedbackFor(error: unknown): Feedback {
+  if (!error || typeof error !== 'object') return 'retry';
+  if ('status' in error && error.status === 429) return 'tooManyAttempts';
+  const code = 'code' in error ? error.code : undefined;
+  if (code === 'invalid_credentials') return 'invalidCredentials';
+  if (code === 'email_not_confirmed') return 'confirmEmail';
+  if (code === 'weak_password') return 'weakPassword';
+  return 'retry';
+}
+
+export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
+  const { locale, t } = useTranslation();
+  const copy = authText(locale);
+  const label = (key: Feedback) => {
+    const source = authText('tr')[key];
+    const translated = t(source);
+    return translated === source ? copy[key] : translated;
+  };
+  const titleId = useId();
+  const [requestedReset, setRequestedReset] = useState(false);
+  const [emailDraft, setEmailDraft] = useState('');
+  const [remember, setRemember] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<Feedback | null>(null);
+  const [complete, setComplete] = useState<Feedback | null>(null);
+  const [recovery, setRecovery] = useState<'checking' | 'ready' | 'invalid'>('checking');
+  const inFlight = useRef(false);
+  const action: AuthAction = mode === 'login' && requestedReset ? 'request' : mode;
+  const configured = supabaseConfiguration.isConfigured;
+
+  useEffect(() => {
+    if (mode !== 'recovery' || !configured) return;
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY' && session) setRecovery('ready');
+      if (event === 'SIGNED_OUT') setRecovery('invalid');
+    });
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setRecovery(data.session?.user.id && data.session.user.id === getPasswordRecoveryAccount() ? 'ready' : 'invalid');
+    }).catch(() => { if (active) setRecovery('invalid'); });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, [mode, configured]);
+
+  function showRequest(value: boolean) {
+    setRequestedReset(value);
+    setFailed(null);
+    setComplete(null);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current || !configured || action === 'recovery' && recovery !== 'ready') return;
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get('email') ?? '').trim();
+    const password = String(data.get('password') ?? '');
+    const name = String(data.get('name') ?? '').trim();
+    setFailed(null);
+    if ((action === 'register' || action === 'recovery') && password !== data.get('confirm')) {
+      setFailed('passwordMismatch');
+      return;
     }
-    return <UiNode as="main" className="launch-page">
-  <UiNode as="header" className="launch-header"><Link href="/" className="launch-logo"><BrandLogo width={240} height={54} priority/></Link>
-   <UiNode as="div" className="launch-actions"><Link href="/workspace">Pilot giriş</Link><UiNode as="button" onClick={async () => { if (!install) {
-        setHelp(!help);
-        return;
-    } try {
-        await install.prompt();
-        await install.userChoice;
-        setInstall(null);
+    if (action === 'register' && !name) {
+      setFailed('invalidName');
+      return;
     }
-    catch {
-        setHelp(true);
-    } }}>{uiText("Yükle ")}<UiNode as="span" aria-hidden="true">↓</UiNode></UiNode></UiNode>
-  </UiNode>
-  {help && <UiNode as="aside" className="install-help" role="status"><UiNode as="strong">DentAYA’yı cihazınıza ekleyin</UiNode><UiNode as="p">iPhone / iPad: Safari’de Paylaş → Ana Ekrana Ekle. Bilgisayar ve Android: tarayıcı menüsünden “Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğini kullanın. Seçenek görünmüyorsa siteyi tarayıcıda kullanabilirsiniz.</UiNode><UiNode as="button" onClick={() => setHelp(false)}>{uiText("Kapat")}</UiNode></UiNode>}
-  <UiNode as="section" className="launch-hero"><UiNode as="p" className="launch-kicker"><UiNode as="span"/> DENTAYA İLE YENİ BİR DÖNEM</UiNode><UiNode as="h1">Dijital diş hekimliği.<UiNode as="br"/><UiNode as="em">Birlikte, daha ileri.</UiNode></UiNode><UiNode as="p" className="launch-coming">Çok yakında hizmetinizde.</UiNode><UiNode as="p" className="launch-description">Klinik, laboratuvar ve tasarım süreçlerini aynı çalışma alanında buluşturuyoruz. Daha net iletişim. Daha düzenli iş akışı.</UiNode><UiNode as="a" href="#on-kayit" className="launch-cta">Ön kayıt yapmak için tıklayınız <UiNode as="span" aria-hidden="true">↗</UiNode></UiNode><UiNode as="small" className="launch-note">İlk haberdar olanlar arasında yerinizi alın.</UiNode></UiNode>
-  <UiNode as="section" className="launch-pillars" aria-label="DentAYA çalışma alanları">{[["01", "Klinik & laboratuvar", "Vaka etrafında birleşen ekipler."], ["02", "DentAYA CAD", "Odaklı bir dental tasarım deneyimi."], ["03", "AYA AI", "Çalışma akışınıza eşlik eden asistan."]].map(([n, t, d]) => <UiNode as="article" key={n}><UiNode as="span">{n}</UiNode><UiNode as="h2">{t}</UiNode><UiNode as="p">{d}</UiNode></UiNode>)}</UiNode>
-  <UiNode as="section" id="on-kayit" className="launch-register"><UiNode as="div"><UiNode as="p" className="launch-kicker">ERKEN ERİŞİM</UiNode><UiNode as="h2">İlk adımı<UiNode as="br"/>birlikte atalım.</UiNode><UiNode as="p">Açılış ve pilot katılım duyuruları için ön kayıt bırakın.</UiNode></UiNode><UiNode as="form" onSubmit={submit} aria-label="Ön kayıt formu">{!success && <><UiNode as="label">{uiText("Ad soyad")}<UiNode as="input" name="name" autoComplete="name" required maxLength={100}/></UiNode><UiNode as="label">{uiText("E-posta")}<UiNode as="input" name="email" type="email" autoComplete="email" required maxLength={254}/></UiNode><UiNode as="label">Çalışma alanınız<UiNode as="select" name="role" required><UiNode as="option" value="clinic">Klinik / Diş hekimi</UiNode><UiNode as="option" value="laboratory">Laboratuvar / Diş teknisyeni</UiNode><UiNode as="option" value="other">Diğer</UiNode></UiNode></UiNode><UiNode as="label" className="launch-consent"><UiNode as="input" name="consent" type="checkbox" required value="accepted"/> Bilgilerimin DentAYA ön kaydı ve açılış duyuruları için kullanılmasını kabul ediyorum.</UiNode><UiNode as="button" className="launch-cta" disabled={busy}>{busy ? uiText("Kaydediliyor…") : "Ön kayıt oluştur ↗"}</UiNode></>}{message && <UiNode as="p" role="status" className="launch-message">{message}</UiNode>}</UiNode></UiNode>
-  <UiNode as="footer" className="launch-footer"><UiNode as="span" className="launch-footer-brand"><BrandIcon width={23} height={23}/> © {new Date().getFullYear()} DentAYA</UiNode><UiNode as="span">Klinikten tasarıma, ortak bir gelecek.</UiNode><Link href="/workspace">Çalışma alanı ↗</Link></UiNode>
- </UiNode>;
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      if (action === 'request') {
+        const result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/auth/recovery` });
+        if (result.error) throw result.error;
+        setComplete('resetSent');
+      } else if (action === 'login') {
+        const result = await signInWithSessionPreference(email, password, remember);
+        if (result.error || !result.data.session) throw result.error ?? Error('Missing session');
+        location.replace(workspace);
+      } else if (action === 'register') {
+        const result = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}${workspace}`, data: { full_name: name } } });
+        if (result.error) throw result.error;
+        if (result.data.session) location.replace(workspace);
+        else setComplete('accountCreated');
+      } else {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session || session.user.id !== getPasswordRecoveryAccount()) {
+          setRecovery('invalid');
+          return;
+        }
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        setComplete('passwordSaved');
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      }
+    } catch (error) {
+      setFailed(feedbackFor(error));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  const canRecover = action !== 'recovery' || recovery === 'ready';
+  return <UiNode as="main" translateChildren={false} className="dentaya-auth" data-auth-mode={action} translate="no">
+    <UiNode as="header" translateChildren={false} className="auth-window-header">
+      <BrandLogo width={154} height={34} priority/>
+      <LanguageSelect/>
+    </UiNode>
+    <UiNode as="section" translateChildren={false} className="auth-surface" aria-labelledby={titleId}>
+      <UiNode as="h1" translateChildren={false} id={titleId}>{label(action)}</UiNode>
+      {!configured && <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label('serviceUnavailable')}</UiNode>}
+      {complete ? <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(complete)}</UiNode> : canRecover ?
+        <UiNode as="form" translateChildren={false} key={action} onSubmit={submit}>
+          <UiNode as="fieldset" translateChildren={false} disabled={busy}>
+            {action === 'register' && <UiNode as="label" translateChildren={false} className="auth-field">{label('name')}<UiNode as="input" translateChildren={false} name="name" autoComplete="name" required maxLength={100}/></UiNode>}
+            {action !== 'recovery' && <UiNode as="label" translateChildren={false} className="auth-field">{label('email')}<UiNode as="input" translateChildren={false} name="email" type="email" dir="auto" autoComplete="email" required maxLength={254} value={emailDraft} onChange={event => setEmailDraft(event.currentTarget.value)}/></UiNode>}
+            {action !== 'request' && <PasswordField name="password" label={label(action === 'recovery' ? 'newPassword' : 'password')}
+              show={label('show')} hide={label('hide')} newPassword={action !== 'login'}/>}
+            {(action === 'register' || action === 'recovery') && <PasswordField name="confirm" label={label('confirm')}
+              show={label('show')} hide={label('hide')} newPassword/>}
+            {action === 'login' && <UiNode as="div" translateChildren={false} className="auth-options">
+              <UiNode as="label" translateChildren={false}><UiNode as="input" translateChildren={false} type="checkbox" checked={remember} onChange={event => setRemember(event.currentTarget.checked)}/>{label('remember')}</UiNode>
+              <UiNode as="button" translateChildren={false} type="button" className="auth-text-button" onClick={() => showRequest(true)}>{label('forgot')}</UiNode>
+            </UiNode>}
+            {failed && <UiNode as="p" translateChildren={false} className="auth-feedback auth-feedback--error" role="alert">{label(failed)}</UiNode>}
+            <UiNode as="button" translateChildren={false} className="auth-submit" type="submit" disabled={!configured}>
+              {label(busy ? 'connecting' : action === 'request' ? 'sendRecovery' : action === 'recovery' ? 'savePassword' : action)}
+            </UiNode>
+          </UiNode>
+        </UiNode> : configured && <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(recovery === 'checking' ? 'connecting' : 'invalidRecovery')}</UiNode>}
+      <UiNode as="nav" translateChildren={false} className="auth-alternates" aria-label={label('login')} inert={busy}>
+        {action === 'login' && <UiNode as="span" translateChildren={false}>{label('newAccount')} <Link href="/register">{label('register')}</Link></UiNode>}
+        {action === 'register' && <UiNode as="span" translateChildren={false}>{label('hasAccount')} <Link href="/login">{label('login')}</Link></UiNode>}
+        {action === 'request' && <UiNode as="button" translateChildren={false} type="button" className="auth-text-button" onClick={() => showRequest(false)}>{label('back')}</UiNode>}
+        {action === 'recovery' && <UiNode as="a" translateChildren={false} href="/login">{label('back')}</UiNode>}
+      </UiNode>
+    </UiNode>
+    <UiNode as="footer" translateChildren={false} className="auth-window-footer" inert={busy}>
+      <UiNode as="small" translateChildren={false} translate="no">DentAYA {DENTAYA_RELEASE.version}</UiNode>
+    </UiNode>
+  </UiNode>;
+}
+
+function PasswordField({ name, label, show, hide, newPassword }: { name: string; label: string; show: string; hide: string; newPassword: boolean }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return <UiNode as="div" translateChildren={false} className="auth-field">
+    <UiNode as="label" translateChildren={false} htmlFor={id}>{label}</UiNode>
+    <UiNode as="div" translateChildren={false} className="auth-password">
+      <UiNode as="input" translateChildren={false} id={id} name={name} type={visible ? 'text' : 'password'} dir="ltr" autoComplete={newPassword ? 'new-password' : 'current-password'} required minLength={newPassword ? 6 : undefined}/>
+      <UiNode as="button" translateChildren={false} type="button" aria-label={visible ? hide : show} aria-pressed={visible} aria-controls={id} onClick={() => setVisible(value => !value)}>
+        <CadIcon name={visible ? 'eye-off' : 'eye'} size={18}/>
+      </UiNode>
+    </UiNode>
+  </UiNode>;
 }

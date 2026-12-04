@@ -20,6 +20,11 @@ try{
  await page.addInitScript(()=>{
   const progress={running:true,status:'model',completed:10,total:100};
   const state=window.rc60Setup={mode:'foreign',cancels:0,refreshes:0,pending:null,ollamaMode:'pull-pending',ollamaPulls:0,ollamaCancels:0,pendingPull:null,pendingOllamaCancel:null,status:{ok:false,error:'LOCAL_BUSY',models:[],progress}};
+  if(location.pathname==='/settings'){
+   const models=[{name:'aya-local:qwen3-1.7b-q8',label:'AYA Local · Qwen3 1.7B',size:1834426016},{name:'qwen3:4b',size:2500000000}];
+   const idle={running:false,status:'',completed:0,total:0};
+   state.status={ok:true,models,progress:idle,managed:{installed:true,running:false,loadedModel:null,installerAvailable:true,version:'b9380',error:'',models:[models[0]],progress:idle,hardware:{memoryBytes:16*1024**3,cpuThreads:8}}};
+  }
   window.dentayaDesktop={onOpenPreferences:()=>()=>{},
    localAyaStatus:async()=>{state.refreshes++;if(state.mode==='status-error')throw Error('PRIVATE status transport detail');return state.status;},
    localAyaInstallCancel:async()=>{
@@ -109,6 +114,57 @@ try{
  assert.equal(await setupProgress.getAttribute('value'),null,'Unknown transfer totals use an indeterminate progress bar');
  assert.match(await main.locator('.aya-setup-bytes').first().textContent(),/2,05 KB.*toplam boyut bekleniyor/);assert.doesNotMatch(await main.locator('.aya-setup-bytes').first().textContent(),/%/,'Unknown totals do not claim a percentage');
  if(process.env.DENTAYA_SCREENSHOT_DIR){await fs.mkdir(process.env.DENTAYA_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.DENTAYA_SCREENSHOT_DIR,'RC61_AYA_Optional_Ollama_4B_Setup.png'),animations:'disabled'});}
+ await main.getByRole('heading',{name:'AYA Model Merkezi',exact:true}).waitFor();
+ const profile=main.getByRole('region',{name:'Donanım önerisi',exact:true});
+ assert.match(await profile.textContent(),/Donanım bilgisi alınamadı/);
+ const bundled='aya-local:qwen3-1.7b-q8';
+ await page.evaluate(bundled=>{
+  const models=[{name:bundled,label:'AYA Local · Qwen3 1.7B',size:1834426016}];
+  const progress={running:false,status:'',completed:0,total:0};
+  window.rc60Setup.status={ok:true,models,progress,managed:{installed:true,running:true,loadedModel:'aya-local:another',installerAvailable:true,version:'b9380',error:'',models,progress,hardware:{memoryBytes:32*1024**3,cpuThreads:12}}};
+ },bundled);
+ await refresh.click();await unlocked();
+ await main.getByRole('combobox',{name:'Kurulu yerel model',exact:true}).selectOption(bundled);
+ assert.equal(await main.locator('[data-aya-model-state]').getAttribute('data-aya-model-state'),'listed','A running engine with another model cannot claim the selected model is loaded');
+ await profile.getByText(/Advanced · 32 GiB RAM · 12/).waitFor();
+ assert.match(await profile.textContent(),/1536 token/);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dentaya:aya-core:v1')||'{}').options?.maxTokens??1024),1024,'Hardware observation does not change settings');
+ await profile.getByRole('button',{name:'Bu yanıt sınırını uygula',exact:true}).click();
+ await profile.getByText('Önerilen yanıt sınırı etkin.').waitFor();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dentaya:aya-core:v1')).options.maxTokens),1536);
+ await page.evaluate(bundled=>{window.rc60Setup.status.managed.loadedModel=bundled;},bundled);
+ await refresh.click();await unlocked();
+ await main.locator('[data-aya-model-state=loaded]').waitFor();
+ await main.getByText('Model kataloğu',{exact:true}).click();
+ const managed=main.locator('[data-aya-catalog-kind=managed]'),candidate=main.locator('[data-aya-catalog-kind=experimental]');
+ assert.match(await managed.textContent(),/Model dosyası bulundu/);
+ assert.match(await managed.textContent(),/Apache-2\.0/);
+ assert.match(await candidate.textContent(),/Deneysel · kabul testini geçemedi/);
+ assert.equal(await candidate.getByRole('button').count(),0,'The evaluated 4B candidate has no install or promotion action');
+ assert.equal(await candidate.getByRole('link').getAttribute('href'),'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/e87f176479d0855a907a41277aca2f8ee7a09523');
+ await page.evaluate(()=>{Object.assign(window.rc60Setup.status.managed,{running:false,loadedModel:null,installerAvailable:false});});
+ await refresh.click();await unlocked();
+ assert.equal(await main.getByRole('button',{name:'Yerel motoru kur',exact:true}).isDisabled(),true,'The managed Windows install control reflects an unsupported host platform');
+ await main.getByText('Yerleşik motorun otomatik kurulumu Windows içindir.',{exact:true}).waitFor();
+ await page.goto('http://127.0.0.1:3071/settings');
+ const settings=page.locator('.guest-local-settings');
+ await settings.getByRole('tab',{name:'AYA yerel',exact:true}).click();
+ const settingsCenter=settings.locator('.aya-settings-model-center');
+ await settingsCenter.getByRole('heading',{name:'AYA Model Merkezi',exact:true}).waitFor();
+ await settingsCenter.getByText(/Standard · 16 GiB RAM · 8/).waitFor();
+ const settingsModel=settingsCenter.getByRole('combobox',{name:'Kurulu yerel model',exact:true});
+ await settingsModel.selectOption('qwen3:4b');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('dentaya:aya-local-model')),'qwen3:4b','Settings saves the model preference read by the chat');
+ await page.reload();
+ await settings.getByRole('tab',{name:'AYA yerel',exact:true}).click();
+ await settingsModel.getByRole('option',{name:/qwen3:4b/}).waitFor({state:'attached'});
+ assert.equal(await settingsModel.inputValue(),'qwen3:4b','Refresh restores the Settings model selection');
+ await settingsCenter.getByText('Model kataloğu',{exact:true}).click();
+ if(process.env.DENTAYA_SCREENSHOT_DIR){
+  await fs.mkdir(process.env.DENTAYA_SCREENSHOT_DIR,{recursive:true});
+  await settingsCenter.scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(process.env.DENTAYA_SCREENSHOT_DIR,'RC64_AYA_Model_Center_Settings.png'),animations:'disabled'});
+ }
  assert.deepEqual(errors,[],'Rejected cancellation/refresh has no unhandled rejection or React error');
- console.log(JSON.stringify({pass:true,realSetupComponent:true,foreignCancelShowsBusy:true,noFalseCancellationSuccess:true,sameTurnDoubleClickGuard:true,cancelAcknowledgementRefresh:true,rejectedCancelRefreshes:true,privateTransportDetailsExcluded:true,statusFailureReleasesLock:true,recoveryClearsError:true,optionalOllama4B:{offlineActionHidden:true,onlineActionAvailable:true,pullDoubleClickGuard:true,pullAcknowledgementRefresh:true,separateProgress:true,foreignCancelShowsBusy:true,cancelDoubleClickGuard:true,cancelAcknowledgementRefresh:true,privateTransportDetailsExcluded:true,failureReleasesLock:true},unhandledRejections:0,desktopIPC:'mock',nativeInference:false},null,2));
+ console.log(JSON.stringify({pass:true,realSetupComponent:true,foreignCancelShowsBusy:true,noFalseCancellationSuccess:true,sameTurnDoubleClickGuard:true,cancelAcknowledgementRefresh:true,rejectedCancelRefreshes:true,privateTransportDetailsExcluded:true,statusFailureReleasesLock:true,recoveryClearsError:true,optionalOllama4B:{offlineActionHidden:true,onlineActionAvailable:true,pullDoubleClickGuard:true,pullAcknowledgementRefresh:true,separateProgress:true,foreignCancelShowsBusy:true,cancelDoubleClickGuard:true,cancelAcknowledgementRefresh:true,privateTransportDetailsExcluded:true,failureReleasesLock:true},modelCenter:{hardwareBounded:true,replyLimitExplicitlyApplied:true,listingAndLoadedSeparated:true,pinnedCatalog:true,experimentalCandidateHasNoInstallAction:true,windowsInstallerSupportReflected:true,settingsModelSelectionPersistence:true},unhandledRejections:0,desktopIPC:'mock',nativeInference:false},null,2));
 }catch(error){console.error(logs);throw error;}finally{await browser?.close();await stopServer();if(owned)await fs.rm(route,{recursive:true,force:true});await fs.rm(path.join(root,'.next/dev/types'),{recursive:true,force:true});}

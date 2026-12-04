@@ -106,9 +106,9 @@ test('receipt paths cannot escape output and Windows acceptance cannot run on Li
 });
 
 const ready = {
-  origin: 'http://127.0.0.1:3210', pathname: '/workspace', ready: 'complete', bridge: true,
+  origin: 'http://127.0.0.1:3210', pathname: '/login', ready: 'complete', bridge: true,
   hasNode: false, hasAuthSession: false, bodyLength: 200, loading: false,
-  hasCadLink: true, hasAyaLink: true, hasAyaComposer: false, hasSettingsContent: false,
+  hasLogin: true, hasWorkspaceNavigation: false, hasAyaComposer: false, hasSettingsContent: false,
 };
 
 test('desktop smoke requires genuine IPC bridge, isolated renderer and real guest route controls', () => {
@@ -116,7 +116,7 @@ test('desktop smoke requires genuine IPC bridge, isolated renderer and real gues
   validateRouteSnapshot('/ai', {...ready, pathname: '/ai', hasAyaComposer: true});
   validateRouteSnapshot('/settings', {...ready, pathname: '/settings', hasSettingsContent: true});
   assert.throws(() => validateRouteSnapshot('/settings', ready), /remains accessible without an account/);
-  for (const change of [{bridge: false}, {hasNode: true}, {hasAuthSession: true}, {hasCadLink: false}, {loading: true}, {origin: 'http://localhost:3010'}]) {
+  for (const change of [{bridge: false}, {hasNode: true}, {hasAuthSession: true}, {hasLogin: false}, {hasWorkspaceNavigation: true}, {loading: true}, {origin: 'http://localhost:3010'}]) {
     assert.throws(() => validateRouteSnapshot('/workspace', {...ready, ...change}));
   }
   assert.throws(() => validateRouteSnapshot('/ai', {...ready, pathname: '/ai'}), /local AYA composer/);

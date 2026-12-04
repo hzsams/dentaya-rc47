@@ -104,6 +104,7 @@ function createLocalAya({fetchImpl=fetch,managed}={}){
     signal.throwIfAborted();
     const structured=prepared.agent?(memoryTask?readMemoryTaskReply(result.output,input):readAgentReply(result.output,input)):{};
     const action=moduleActions?parseModuleActionReply(result.output):null;
+    if (action?.openModuleId && Array.isArray(input.allowedModuleActions) && !input.allowedModuleActions.includes(action.openModuleId)) delete action.openModuleId;
     if(action&&!action.output.trim())throw Error('LOCAL_EMPTY_RESPONSE');
     return {ok:true,output:result.output,...(result.metrics?{metrics:result.metrics}:{}),...structured,...action,model:input.model,references};
    };

@@ -8,6 +8,7 @@ import ConnectionStatus from "@/app/ConnectionStatus";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { DENTAYA_RELEASE } from "@/lib/release";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 type CheckStatus = "pass" | "warn" | "fail";
 type Check = {
     id: string;
@@ -70,13 +71,7 @@ export default function ReleaseCheckPage() {
             const user = sessionData.session?.user;
             result.push({ id: "auth", label: "Oturum", detail: user ? `Oturum aktif · ${user.email ?? user.id}` : sessionError ? sessionError.message : "Aktif oturum yok.", status: user ? "pass" : "warn" });
             if (user) {
-                const { data: membership, error: membershipError } = await supabase
-                    .from("memberships")
-                    .select("organization_id,role")
-                    .eq("user_id", user.id)
-                    .eq("status", "active")
-                    .limit(1)
-                    .maybeSingle();
+                const { data: membership, error: membershipError } = await getActiveMembership(user.id);
                 result.push({ id: "membership", label: "Aktif üyelik", detail: membership ? `${membership.role} rolü aktif.` : membershipError ? membershipError.message : "Aktif kurum üyeliği yok.", status: membership ? "pass" : "warn" });
                 if (membership) {
                     const { data: org, error: orgError } = await supabase

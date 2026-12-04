@@ -1,27 +1,19 @@
 "use client";
 import { workflowText, type WorkflowMessage } from "@/lib/i18n/workflow-safety";
+import { workspaceText } from "@/lib/i18n/workspace-rc64";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "@/lib/i18n/UiLink";
-import { useRouter } from "next/navigation";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import type { WorkspaceType } from "../../../electron/workspace-policy.cjs";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import NotificationCenter from "@/app/NotificationCenter";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError, isValidEmail } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
-type OrgType = "clinic" | "laboratory" | "courier";
-type Organization = {
-    id: string;
-    name: string;
-    org_type: OrgType;
-};
-type Membership = {
-    organization_id: string;
-    role: string;
-};
 type TeamMember = {
     membership_id: string;
     user_id: string;
@@ -54,15 +46,13 @@ export default function TeamPage() {
     const { t: uiText, intlLocale, locale } = useTranslation();
     useDentayaThemeRuntime();
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
-    const router = useRouter();
-    const [loading, setLoading] = useState(true);
+    const { workspace: organization } = useWorkspaceSession();
+    const [loaded, setLoaded] = useState(false);
+    const [clock, setClock] = useState(Date.now);
     const [busy, setBusy] = useState(false);
     const mutationLock = useRef(false);
-    const [currentUserId, setCurrentUserId] = useState("");
     const [freshToken, setFreshToken] = useState("");
     const [message, setMessage] = useState("");
-    const [organization, setOrganization] = useState<Organization | null>(null);
-    const [membership, setMembership] = useState<Membership | null>(null);
     const [members, setMembers] = useState<TeamMember[]>([]);
     const [invites, setInvites] = useState<InviteRow[]>([]);
     const [inviteEmail, setInviteEmail] = useState("");
@@ -71,78 +61,48 @@ export default function TeamPage() {
     const [freshLink, setFreshLink] = useState("");
     const [freshInviteEmail, setFreshInviteEmail] = useState("");
     const [copied, setCopied] = useState(false);
-    const isAdmin = membership?.role === "owner" || membership?.role === "admin";
-    const isOwner = membership?.role === "owner";
-    const roleOptions = useMemo(() => rolesForOrg(organization?.org_type), [organization?.org_type]);
-    useEffect(() => {
-        let active = true;
-        async function boot() {
-            const { data: auth } = await supabase.auth.getSession();
-            const user = auth.session?.user;
-            if (!user) {
-                router.replace("/workspace");
-                return;
-            }
-            const { data: membershipData, error: membershipError } = await supabase
-                .from("memberships").select("organization_id,role")
-                .eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle();
-            if (membershipError || !membershipData) {
-                setMessage(dentayaError(membershipError, "Aktif kurum üyeliği bulunamadı."));
-                setLoading(false);
-                return;
-            }
-            setCurrentUserId(user.id);
-            const currentMembership = membershipData as Membership;
-            const { data: orgData, error: orgError } = await supabase
-                .from("organizations").select("id,name,org_type")
-                .eq("id", currentMembership.organization_id).maybeSingle();
-            if (orgError || !orgData) {
-                setMessage(dentayaError(orgError, "Kurum bilgisi alınamadı."));
-                setLoading(false);
-                return;
-            }
-            if (!active)
-                return;
-            const currentOrg = orgData as Organization;
-            setMembership(currentMembership);
-            setOrganization(currentOrg);
-            if (["owner", "admin"].includes(currentMembership.role)) {
-                setInviteRole(rolesForOrg(currentOrg.org_type)[0]?.value ?? "viewer");
-                await loadTeam(currentOrg.id);
-            }
-            if (active)
-                setLoading(false);
+    const isAdmin = organization?.role === "owner" || organization?.role === "admin";
+    const isOwner = organization?.role === "owner";
+    const roleOptions = rolesForOrg(organization?.type).filter(role => isOwner || role.value !== "admin");
+    const selectedInviteRole = roleOptions.find(role => role.value === inviteRole)?.value ?? roleOptions[0]?.value ?? "viewer";
+    const orgId = organization?.id;
+    const loadTeam = useCallback(async (id: string, signal?: AbortSignal) => {
+        const membersQuery = supabase.rpc("dentaya_team_members", { p_organization_id: id });
+        const invitesQuery = supabase.from("organization_invites")
+            .select("id,organization_id,email,role,expires_at,invited_by,accepted_at,revoked_at,created_at")
+            .eq("organization_id", id).order("created_at", { ascending: false });
+        if (signal) {
+            membersQuery.abortSignal(signal);
+            invitesQuery.abortSignal(signal);
         }
-        void boot();
-        return () => { active = false; };
-    }, [router]);
-    useEffect(() => {
-        function recover() {
-            if (organization && isAdmin)
-                void loadTeam(organization.id);
-        }
-        window.addEventListener("dentaya-network-restored", recover);
-        return () => window.removeEventListener("dentaya-network-restored", recover);
-    }, [organization, isAdmin]);
-    async function loadTeam(orgId: string) {
-        const [membersResult, invitesResult] = await Promise.all([
-            supabase.rpc("dentaya_team_members"),
-            supabase.from("organization_invites")
-                .select("id,organization_id,email,role,expires_at,invited_by,accepted_at,revoked_at,created_at")
-                .eq("organization_id", orgId).order("created_at", { ascending: false }),
-        ]);
+        const [membersResult, invitesResult] = await Promise.all([membersQuery, invitesQuery]);
+        if (signal?.aborted) return;
         if (membersResult.error)
             setMessage(dentayaError(membersResult.error, "Ekip üyeleri yüklenemedi."));
         if (invitesResult.error)
             setMessage(dentayaError(invitesResult.error, "Ekip davetleri yüklenemedi."));
         if (!membersResult.error) setMembers((membersResult.data ?? []) as TeamMember[]);
         if (!invitesResult.error) setInvites((invitesResult.data ?? []) as InviteRow[]);
-    }
+        setLoaded(true);
+    }, []);
+    useEffect(() => {
+        if (!orgId || !isAdmin) return;
+        const controller = new AbortController();
+        const recover = () => { setClock(Date.now()); void loadTeam(orgId, controller.signal); };
+        void loadTeam(orgId, controller.signal);
+        const expiryTimer = window.setInterval(() => setClock(Date.now()), 60_000);
+        window.addEventListener("dentaya-network-restored", recover);
+        return () => {
+            controller.abort();
+            window.clearInterval(expiryTimer);
+            window.removeEventListener("dentaya-network-restored", recover);
+        };
+    }, [orgId, isAdmin, loadTeam]);
     async function createInvite(emailOverride?: string, roleOverride?: string) {
         if (!organization || !isAdmin || mutationLock.current)
             return;
         const email = (emailOverride ?? inviteEmail).trim().toLowerCase();
-        const role = roleOverride ?? inviteRole;
+        const role = roleOverride ?? selectedInviteRole;
         if (!email || !isValidEmail(email) || email.length > 254) {
             setMessage(copy("Geçerli bir davet e-posta adresi yazın."));
             return;
@@ -158,6 +118,7 @@ export default function TeamPage() {
         setFreshToken("");
         try {
         const { data, error } = await supabase.rpc("dentaya_create_team_invite", {
+            p_organization_id: organization.id,
             p_email: email,
             p_role: role,
             p_expires_days: expiry,
@@ -210,7 +171,7 @@ export default function TeamPage() {
     async function setMemberStatus(member: TeamMember) {
         if (!organization || !isAdmin || mutationLock.current)
             return;
-        if (member.user_id === currentUserId || member.role === "owner" || (!isOwner && member.role === "admin")) return;
+        if (member.user_id === organization.userId || member.role === "owner" || (!isOwner && member.role === "admin")) return;
         const next = member.status === "active" ? "suspended" : "active";
         if (next === "suspended" && !window.confirm(uiText(copy("Bu üyenin kurum erişimini kapatmak istiyor musunuz?")))) return;
         mutationLock.current = true;
@@ -250,9 +211,9 @@ export default function TeamPage() {
         } catch (error) { setMessage(dentayaError(error)); }
         finally { mutationLock.current = false; setBusy(false); }
     }
-    const pendingInvites = invites.filter(i => !i.accepted_at && !i.revoked_at && new Date(i.expires_at).getTime() > Date.now());
-    if (loading) return <LoadingExperience title="Ekip yönetimi hazırlanıyor…"/>;
-    if (!organization || !membership)
+    const pendingInvites = invites.filter(i => !i.accepted_at && !i.revoked_at && new Date(i.expires_at).getTime() > clock);
+    if (isAdmin && !loaded) return <LoadingExperience title="Ekip yönetimi hazırlanıyor…"/>;
+    if (!organization)
         return <UiNode as="main" style={ui.center}><UiNode as="p">{message || "Çalışma alanı bulunamadı."}</UiNode><Link href="/invite" style={ui.primaryLink}>{copy("Davet koduyla katıl")}</Link></UiNode>;
     if (!isAdmin) {
         return <UiNode as="main" style={ui.page}>
@@ -305,7 +266,7 @@ export default function TeamPage() {
             </UiNode>
 
             <UiNode as="label" style={ui.field}><UiNode as="span">{uiText("Rol")}</UiNode>
-              <UiNode as="select" value={inviteRole} onChange={e => setInviteRole(e.target.value)} style={ui.input}>
+              <UiNode as="select" value={selectedInviteRole} onChange={e => setInviteRole(e.target.value)} style={ui.input}>
                 {roleOptions.map(r => <UiNode as="option" key={r.value} value={r.value}>{r.label}</UiNode>)}
               </UiNode>
             </UiNode>
@@ -359,7 +320,7 @@ export default function TeamPage() {
                 <UiNode as="span" style={{ ...ui.statusBadge, color: member.status === "active" ? "#63cc98" : "#e8bd73" }}>
                   {member.status === "active" ? uiText("AKTİF") : "PASİF"}
                 </UiNode>
-                {member.role !== "owner" && member.user_id !== currentUserId && (isOwner || member.role !== "admin") && <UiNode as="button" type="button" disabled={busy} onClick={() => void setMemberStatus(member)} style={ui.ghostButton}>
+                {member.role !== "owner" && member.user_id !== organization.userId && (isOwner || member.role !== "admin") && <UiNode as="button" type="button" disabled={busy} onClick={() => void setMemberStatus(member)} style={ui.ghostButton}>
                   {member.status === "active" ? "Pasifleştir" : "Aktifleştir"}
                 </UiNode>}
               </UiNode>
@@ -378,7 +339,7 @@ export default function TeamPage() {
           {pendingInvites.length
             ? <UiNode as="div" style={ui.list}>{pendingInvites.map(invite => <UiNode as="article" key={invite.id} style={ui.inviteItem}>
                 <UiNode as="strong">{invite.email}</UiNode>
-                <UiNode as="span">{roleLabel(invite.role)} · {formatExpiry(invite.expires_at)}</UiNode>
+                <UiNode as="span">{roleLabel(invite.role)} · {formatExpiry(invite.expires_at, clock)}</UiNode>
                 <UiNode as="div" style={ui.inlineActions}>
                   <UiNode as="button" type="button" disabled={busy} onClick={() => void createInvite(invite.email, invite.role)} style={ui.secondaryButton}>Yeni Bağlantı</UiNode>
                   <UiNode as="button" type="button" disabled={busy} onClick={() => void revokeInvite(invite.id)} style={ui.dangerButton}>İptal Et</UiNode>
@@ -388,19 +349,14 @@ export default function TeamPage() {
         </UiNode>
 
         <UiNode as="section" style={ui.boundary}>
-          <UiNode as="strong">Pilot erişim kuralı</UiNode>
-          <UiNode as="span">Bir kullanıcı aynı anda tek aktif kuruma bağlıdır. Bu kural klinik, laboratuvar ve kurye yetki sınırlarını açık tutar.</UiNode>
-        </UiNode>
-
-        <UiNode as="section" style={ui.boundary}>
-          <UiNode as="strong">{organization.org_type === "clinic" ? "Klinik rolleri" : organization.org_type === "laboratory" ? "Laboratuvar rolleri" : "Kurye rolleri"}</UiNode>
-          <UiNode as="span">{roleOptions.map(r => uiText(r.label)).join(" · ")}</UiNode>
+          <UiNode as="strong">{organization.type === "clinic" ? "Klinik rolleri" : organization.type === "laboratory" ? "Laboratuvar rolleri" : organization.type === "academic" ? workspaceText(locale).academic : "Kurye rolleri"}</UiNode>
+          <UiNode as="span">{rolesForOrg(organization.type).map(r => uiText(r.label)).join(" · ")}</UiNode>
         </UiNode>
       </UiNode>
     </UiNode>
   </UiNode>;
 }
-function rolesForOrg(type: OrgType | undefined) {
+function rolesForOrg(type: WorkspaceType | undefined) {
     if (type === "clinic")
         return [
             { value: "admin", label: "Yönetici" }, { value: "dentist", label: "Diş Hekimi" },
@@ -410,6 +366,8 @@ function rolesForOrg(type: OrgType | undefined) {
         return [
             { value: "admin", label: "Yönetici" }, { value: "technician", label: "Diş Teknisyeni" }, { value: "viewer", label: "Salt Okunur" },
         ];
+    if (type === "academic")
+        return [{ value: "admin", label: "Yönetici" }, { value: "viewer", label: "Salt Okunur" }];
     return [
         { value: "admin", label: "Yönetici" }, { value: "courier", label: "Kurye" }, { value: "viewer", label: "Salt Okunur" },
     ];
@@ -421,8 +379,8 @@ function roleLabel(role: string) {
 function formatDate(value: string, localeTag: string = "tr-TR") {
     return new Intl.DateTimeFormat(localeTag, { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 }
-function formatExpiry(value: string) {
-    const days = Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+function formatExpiry(value: string, clock: number) {
+    const days = Math.max(0, Math.ceil((new Date(value).getTime() - clock) / (24 * 60 * 60 * 1000)));
     return days > 0 ? `${days} gün kaldı` : "Süresi doldu";
 }
 const ui: Record<string, CSSProperties> = {

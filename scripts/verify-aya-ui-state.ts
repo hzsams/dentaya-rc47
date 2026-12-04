@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {beginAyaMemoryEdit,checkAyaMemoryEdit,createAyaStatusRefreshGate,selectAyaModel} from '../src/lib/aya-ui-state';
 import {addAyaMemory,importAyaKnowledgeFile,readAyaKnowledge,saveAyaKnowledge} from '../src/lib/aya-knowledge';
 import {ayaSessionRevision,readAyaState,saveAyaOptions,saveAyaSessionIfCurrent,deleteAyaSession,type AyaSession} from '../src/lib/aya-local-state';
+import {ayaScopedKey,enterAyaWorkspace} from '../src/lib/aya-storage-scope';
 
 const memory={goal:'Cuma teslim',decisions:['Önce prova'],openQuestions:['Kurye saati?']};
 const draft={...beginAyaMemoryEdit('session-a',memory),goal:'Kullanıcının tamamlanmamış taslağı'};
@@ -35,8 +36,9 @@ assert.equal(selectAyaModel('',[{name:'first-model'}],'missing-model'),'first-mo
 
 const oldWindow=Object.getOwnPropertyDescriptor(globalThis,'window'),oldStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
 const store=new Map<string,string>();
+const drafts=new Map<string,string>();
 let storageWrites=0;
-Object.defineProperty(globalThis,'window',{configurable:true,value:{dispatchEvent(){}}});
+Object.defineProperty(globalThis,'window',{configurable:true,value:Object.assign(new EventTarget(),{sessionStorage:{getItem:(key:string)=>drafts.get(key)??null,setItem:(key:string,value:string)=>{drafts.set(key,value);},removeItem:(key:string)=>{drafts.delete(key);}}})});
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>store.get(key)??null,setItem:(key:string,value:string)=>{storageWrites++;store.set(key,value);}}});
 const note=(id:string)=>({id,title:id,content:'Synthetic note '+id,kind:'memory' as const});
 function pendingFile(name='incoming.txt') {
@@ -106,8 +108,41 @@ try {
  duplicateFile.finish(JSON.stringify({format:'dentaya-aya-knowledge',version:1,items:[{...note('same-id'),content:'Explicit imported content'}]}));await duplicateImport;
  assert.equal(readAyaKnowledge().items.length,1,'Imports deduplicate by stable note id.');
  assert.equal(readAyaKnowledge().items[0].content,'Explicit imported content');
+
+ const {AYA_CHAT_WORKSPACE_KEY,getAyaChatWorkspace}=await import('../src/lib/aya-chat-workspace');
+ enterAyaWorkspace('test-user','clinic');
+ assert.equal(readAyaState().sessions.length,0);
+ assert.equal(saveAyaOptions({saveHistory:true}),true);
+ assert.equal(saveAyaSessionIfCurrent(session,null),'saved');
+ assert.equal(saveAyaKnowledge([note('clinic-only')]),true);
+ const clinic=getAyaChatWorkspace(),clinicDraftKey=ayaScopedKey(AYA_CHAT_WORKSPACE_KEY);
+ const work={...session,workingMemory:memory,draft:'Clinic draft',pendingQuestion:'Clinic pending',revision:null};
+ clinic.remember(work,true);
+ assert.ok(drafts.has(clinicDraftKey));
+ assert.equal(readAyaKnowledge().items[0].id,'clinic-only');
+ const delayed=pendingFile(),delayedImport=importAyaKnowledgeFile(delayed.file);
+
+ enterAyaWorkspace('test-user','laboratory');
+ store.set(ayaScopedKey('dentaya:aya-knowledge:v1'),'{broken');
+ assert.deepEqual(readAyaKnowledge().items,[],'Malformed new-scope storage fails closed');
+ assert.deepEqual(readAyaKnowledge().items,[],'Repeated reads cannot recover the cached note from another scope');
+ assert.equal(readAyaState().sessions.length,0,'Saved chats are distinct by organization');
+ assert.equal(getAyaChatWorkspace().restore(false,[]),undefined,'Transient chats are distinct by organization');
+ assert.equal(clinic.isCurrent(),false);
+ assert.equal(drafts.has(clinicDraftKey),false,'Leaving a workspace clears prior tab draft cache');
+ clinic.remember(work,true);
+ assert.equal(drafts.has(clinicDraftKey),false,'A late callback cannot recreate a cleared workspace cache');
+ enterAyaWorkspace('test-user','clinic');
+ delayed.finish('File completed after switching out and back');
+ await assert.rejects(delayedImport,/AYA_KNOWLEDGE_INVALID/);
+ assert.deepEqual(readAyaKnowledge().items.map(item=>item.id),['clinic-only']);
+ assert.equal(readAyaState().sessions[0].id,session.id,'Returning after authorization restores only the persistent scoped history');
+ assert.equal(getAyaChatWorkspace().restore(true,[session])?.draft,'','Returning cannot restore a cleared transient draft');
+ enterAyaWorkspace(null,null);
+ assert.equal(readAyaState().sessions.length,0);
+ assert.deepEqual(readAyaKnowledge().items.map(item=>item.id),['same-id'],'Existing guest data stays isolated from authenticated workspaces');
 } finally {
  if(oldWindow)Object.defineProperty(globalThis,'window',oldWindow);else Reflect.deleteProperty(globalThis,'window');
  if(oldStorage)Object.defineProperty(globalThis,'localStorage',oldStorage);else Reflect.deleteProperty(globalThis,'localStorage');
 }
-console.log('PASS: stale session/model-memory editor rejection, no-op conversation saves preserve storage bytes/timestamp/order without writes, revision-checked real edits preserve newer/deleted records and history opt-out, explicit separate copy, preserved draft and explicit reload, busy/length guards, latest status wins and chosen model retention, async notebook import deletion/addition/opt-out preservation, concurrent imports, capacity and deduplication. No browser or model inference.');
+console.log('PASS: stale session/model-memory editor rejection, no-op conversation saves, explicit separate copy, draft and status guards, notebook merge and capacity, organization-scoped history/notebook/cache isolation, malformed storage and stale import rejection. No browser or model inference.');

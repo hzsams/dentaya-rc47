@@ -17,7 +17,7 @@ declare global {
 export default function ProfessionalShellFixture({children}:{children:ReactNode}){
  const [primary,setPrimary]=useState(true),[secondary,setSecondary]=useState(true),[third,setThird]=useState(false),router=useRouter();
  useEffect(()=>{
-  window.professionalShellFixture={removePrimary:()=>setPrimary(false),removeSecondary:()=>setSecondary(false),mountThird:()=>setThird(true),navigateNext:()=>router.push('/professional-shell-preview/next')};
+  window.professionalShellFixture={removePrimary:()=>setPrimary(false),removeSecondary:()=>setSecondary(false),mountThird:()=>setThird(true),navigateNext:()=>router.push('/start/professional-shell-preview/next')};
   return()=>{delete window.professionalShellFixture;};
  },[router]);
  return <main data-professional-shell-fixture>

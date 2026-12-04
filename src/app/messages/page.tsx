@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import EmptyStateCard from "@/app/EmptyStateCard";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { dentayaError } from "@/lib/dentaya-errors";
@@ -103,7 +104,7 @@ export default function MessagesPage() {
             }
             setUserId(user.id);
             const [{ data: membership, error: membershipError }, { data: profile }] = await Promise.all([
-                supabase.from("memberships").select("organization_id,role").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
+                getActiveMembership(user.id),
                 supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
             ]);
             if (membershipError || !membership) {

@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 
 /** Original 24 px CAD glyphs. Tonal faces distinguish volumes from active edges. */
-export type CadIconName = 'orbit' | 'add' | 'reduce' | 'smooth' | 'flatten' | 'margin' | 'measure' | 'connector' | 'scan' | 'design' | 'contacts' | 'thickness' | 'review' | 'eye' | 'eye-off' | 'isolate' | 'layers' | 'undo' | 'redo' | 'fit' | 'save' | 'export' | 'tools' | 'settings' | 'close' | 'collapse' | 'expand' | 'grip' | 'back' | 'next' | 'help' | 'section' | 'wireframe' | 'natural' | 'undercut' | 'top' | 'bottom' | 'front' | 'rear' | 'left' | 'right' | 'iso' | 'round' | 'pointed' | 'flat' | 'symmetry' | 'lock' | 'check' | 'file' | 'camera' | 'reset' | 'flashlight';
+export type CadIconName = 'orbit' | 'add' | 'reduce' | 'smooth' | 'flatten' | 'margin' | 'measure' | 'connector' | 'scan' | 'design' | 'contacts' | 'thickness' | 'review' | 'eye' | 'eye-off' | 'isolate' | 'layers' | 'undo' | 'redo' | 'fit' | 'save' | 'export' | 'tools' | 'settings' | 'close' | 'collapse' | 'expand' | 'grip' | 'resize' | 'back' | 'next' | 'help' | 'section' | 'wireframe' | 'natural' | 'undercut' | 'top' | 'bottom' | 'front' | 'rear' | 'left' | 'right' | 'iso' | 'round' | 'pointed' | 'flat' | 'symmetry' | 'lock' | 'check' | 'file' | 'camera' | 'reset' | 'flashlight';
 
 const paths: Record<CadIconName, React.ReactNode> = {
   flashlight: <><path d="m6 4 6 2 3 3-5 5-3-3ZM10 14l4 4-4 4-4-4 1-7M16 3l1-2M20 7l3-1M19 11l3 2"/><path d="m12 6 7-4 3 8-7-1" opacity=".55"/></>,
@@ -31,6 +31,7 @@ const paths: Record<CadIconName, React.ReactNode> = {
   settings: <><path d="M4 3v18M12 3v18M20 3v18"/><path d="M1 8h6M9 16h6M17 9h6" strokeWidth="4"/></>,
   close: <path d="m6 6 12 12M6 18 18 6"/>, collapse: <path d="m6 15 6-6 6 6"/>, expand: <path d="m6 9 6 6 6-6"/>,
   grip: <><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" strokeWidth="3.5"/></>,
+  resize: <path d="M20 7v13H7m9-9-5 5m5-10L6 16"/>,
   back: <path d="m14 5-7 7 7 7"/>, next: <path d="m10 5 7 7-7 7"/>,
   help: <><circle cx="12" cy="12" r="9"/><path d="M9 9c0-4 6-4 6 0 0 2-3 2-3 5M12 17h.01"/></>,
   section: <><path d="m4 5 8-3 8 3v14l-8 3-8-3ZM4 5l8 3 8-3M12 8v14M2 13h20" strokeDasharray="0"/></>,

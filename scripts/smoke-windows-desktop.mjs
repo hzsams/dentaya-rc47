@@ -94,8 +94,9 @@ export function validateRouteSnapshot(route, snapshot) {
   assert.equal(snapshot.bodyLength > 80, true, `${route}: rendered application content exists`);
   assert.equal(snapshot.loading, false, `${route}: loading overlay has finished`);
   if (route === '/workspace') {
-    assert.equal(snapshot.pathname, route);
-    assert.equal(snapshot.hasCadLink && snapshot.hasAyaLink, true, 'Guest workspace exposes CAD and AYA');
+    assert.equal(snapshot.pathname, '/login');
+    assert.equal(snapshot.hasLogin, true, 'Fresh profile opens the independent sign-in window');
+    assert.equal(snapshot.hasWorkspaceNavigation, false, 'No institution navigation is mounted before sign-in');
   } else if (route === '/ai') {
     assert.equal(snapshot.pathname, route);
     assert.equal(snapshot.hasAyaComposer, true, 'Guest can access the local AYA composer');
@@ -112,8 +113,8 @@ const snapshotExpression = `(() => ({
   hasAuthSession: Object.keys(localStorage).some(key => /^sb-.*-auth-token$/.test(key) && localStorage.getItem(key) && localStorage.getItem(key) !== 'null'),
   bodyLength: document.body?.innerText.trim().length || 0,
   loading: !!document.querySelector('[data-loading-reading], [data-loading-pending="true"], .dy-loading-surface'),
-  hasCadLink: !!document.querySelector('.desktop-content a[href="/design"]'),
-  hasAyaLink: !!document.querySelector('.desktop-content a[href="/ai"]'),
+  hasLogin: !!document.querySelector('form input[name="email"]') && !!document.querySelector('form input[name="password"]'),
+  hasWorkspaceNavigation: !!document.querySelector('.studio-dock, .desktop-module-menu'),
   hasAyaComposer: !!document.querySelector('#aya-local-message'),
   hasSettingsContent: document.querySelectorAll('.guest-local-settings [role="tab"]').length === 4 && !!document.querySelector('.guest-local-settings [role="tabpanel"]')
 }))()`;

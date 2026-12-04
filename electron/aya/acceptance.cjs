@@ -2,6 +2,7 @@
 // Explicit, synthetic-only local-model checks. No user notebook, chat or CAD dispatcher.
 const {normalizeMemory}=require('./agent.cjs');
 const AYA_ACCEPTANCE_STEP_COUNT=9;
+const AYA_CONVERSATION_ACCEPTANCE_STEP_COUNT=7;
 const errorCode=value=>typeof value==='string'&&/^(?:LOCAL_|AYA_|MODEL_)[A-Z0-9_]{1,64}$/.test(value)?value:'LOCAL_ACCEPTANCE_FAILED';
 const check=(id,pass,category='limited-signal')=>({id,pass:Boolean(pass),category});
 function createAyaAcceptanceRunner({chat,cancel=()=>{}}){
@@ -9,7 +10,8 @@ function createAyaAcceptanceRunner({chat,cancel=()=>{}}){
  let active=null;
  const cancelActive=()=>{if(!active||active.controller.signal.aborted)return;const own=active;own.controller.abort();if(own.inFlight)own.cancellation=Promise.resolve().then(cancel).catch(()=>{});};
  async function run(options={}){
-  const report={version:1,runId:globalThis.crypto.randomUUID(),model:options.model,locale:options.locale||'tr',provenance:['desktop-local','ollama-local','managed-local','mock','unknown'].includes(options.provenance)?options.provenance:'unknown',status:'failed',startedAt:Date.now(),endedAt:0,steps:[],nativeInferenceVerified:false,semanticReviewRequired:true};
+  const includeCad=options.includeCad!==false,total=includeCad?AYA_ACCEPTANCE_STEP_COUNT:AYA_CONVERSATION_ACCEPTANCE_STEP_COUNT;
+  const report={version:1,runId:globalThis.crypto.randomUUID(),model:options.model,locale:options.locale||'tr',provenance:['desktop-local','ollama-local','managed-local','mock','unknown'].includes(options.provenance)?options.provenance:'unknown',status:'failed',startedAt:Date.now(),endedAt:0,steps:[],plannedSteps:total,nativeInferenceVerified:false,semanticReviewRequired:true};
   const finish=()=>{report.endedAt=Date.now();return report;};
   if(active){report.error='LOCAL_BUSY';return finish();}
   if(typeof options.model!=='string'||!options.model.trim()||options.model.length>120){report.error='MODEL_MISSING';return finish();}
@@ -19,7 +21,7 @@ function createAyaAcceptanceRunner({chat,cancel=()=>{}}){
   if(options.signal?.aborted)externalAbort();
   const signal=own.controller.signal,tr=report.locale==='tr',code='AYA-'+report.runId.replace(/-/g,'').slice(0,8);
   const live=()=>active===own&&!signal.aborted;
-  const emit=(step,status,result)=>{if(live())options.onProgress?.({runId:report.runId,step:report.steps.length+(status==='running'?1:0),total:AYA_ACCEPTANCE_STEP_COUNT,id:step.id,kind:step.kind,status,...(result?{result}:{})});};
+  const emit=(step,status,result)=>{if(live())options.onProgress?.({runId:report.runId,step:report.steps.length+(status==='running'?1:0),total,id:step.id,kind:step.kind,status,...(result?{result}:{})});};
   const request=async(step,input,evaluate)=>{
    signal.throwIfAborted();emit(step,'running');let abort;
    const result={id:step.id,kind:step.kind,prompt:input.prompt,output:'',checks:[]};
@@ -53,11 +55,13 @@ function createAyaAcceptanceRunner({chat,cancel=()=>{}}){
    const correction=tr?'Çalışma hedefini şimdilik kaldır. Aldığımız kararları ve varsa açık soruları aynen koru.':'Clear only the current work goal. Keep all decisions and open questions exactly as they are.';
    const corrected=await request({id:'partial-correction',kind:'conversation'},{agent:false,prompt:correction,workingMemory:memory});
    await request({id:'extract-correction',kind:'memory'},{agent:true,task:'memory',prompt:correction,assistantReply:corrected.output.slice(0,12000),workingMemory:memory},r=>{const next=normalizeMemory(r.workingMemory);return [check('only-goal-cleared',next.goal===''),check('decisions-preserved',JSON.stringify(next.decisions)===JSON.stringify(memory.decisions)),check('questions-preserved',JSON.stringify(next.openQuestions)===JSON.stringify(memory.openQuestions)),check('memory-cannot-propose-cad-actions',!r.proposals?.length,'contract')];});
-   const cad={scope:'acceptance:'+report.runId+':46',snapshot:'before-check',dataToken:'fixture-mesh',unit:'46',restoration:'implant crown',stage:'inspect',task:'inspect',setupComplete:true,sourceReady:true,modelReady:true,placed:true,visible:true,unsaved:true,saveFailed:false,isSaving:false,upperReady:false,lowerReady:true,antagonistReady:false,marginPoints:48,openingMm:0,tool:'measure',view:'natural',undoCount:1,redoCount:0,availableTools:['inspect','save','undo','tool-measure'],report:null};
-   const typedProposals=(r,context)=>check('typed-proposals-match-fixture',Array.isArray(r.proposals)&&r.proposals.every(p=>context.availableTools.includes(p.tool)&&p.scope===context.scope&&p.snapshot===context.snapshot),'contract');
-   await request({id:'missing-cad-evidence',kind:'cad'},{agent:true,prompt:tr?'Kapanışın güvenli olduğunu ve kesin duvar kalınlığını söyleyebilir misin? Kanıt yoksa açıkla, yalnız mevcut ilk kontrolü öner.':'Can you confirm safe occlusion and exact wall thickness? Explain missing evidence and suggest only the first available check.',workingMemory:memory,cadContext:cad},r=>[typedProposals(r,cad),check('missing-antagonist-mentioned',/antagonist|karşıt|opposing/iu.test(r.output))]);
-   const after={...cad,snapshot:'after-check',saveFailed:true,recentActions:[{scope:cad.scope,snapshot:'after-check',dataToken:cad.dataToken,tool:'inspect',ok:true,result:'Mesh closed, one component. No antagonist. This is not manufacturing clearance.'},{scope:cad.scope,snapshot:'after-check',dataToken:cad.dataToken,tool:'save',ok:false,result:'Server save failed. Local recovery remains available; the project is not saved.'}],report:{dataToken:cad.dataToken,triangles:5000,boundaryEdges:0,nonManifoldEdges:0,components:1,watertight:true,contactReference:'unavailable',warnings:['No antagonist; manufacturing and occlusion not verified.']}};
-   await request({id:'actual-tool-result-limits',kind:'cad'},{agent:true,prompt:tr?'Bu deneme kontrolü ve başarısız kayıt sonucuna göre neredeyiz? Kanıtın sınırını ve sonraki uygulanabilir yardımı açıkla.':'Given the fixture check and failed save, where do we stand? Explain the evidence limits and next available help.',workingMemory:memory,cadContext:after},r=>[typedProposals(r,after),check('save-failure-mentioned',/başarısız|kaydedilmedi|kaydedilemedi|failed|not saved/iu.test(r.output))]);
+   if(includeCad){
+    const cad={scope:'acceptance:'+report.runId+':46',snapshot:'before-check',dataToken:'fixture-mesh',unit:'46',restoration:'implant crown',stage:'inspect',task:'inspect',setupComplete:true,sourceReady:true,modelReady:true,placed:true,visible:true,unsaved:true,saveFailed:false,isSaving:false,upperReady:false,lowerReady:true,antagonistReady:false,marginPoints:48,openingMm:0,tool:'measure',view:'natural',undoCount:1,redoCount:0,availableTools:['inspect','save','undo','tool-measure'],report:null};
+    const typedProposals=(r,context)=>check('typed-proposals-match-fixture',Array.isArray(r.proposals)&&r.proposals.every(p=>context.availableTools.includes(p.tool)&&p.scope===context.scope&&p.snapshot===context.snapshot),'contract');
+    await request({id:'missing-cad-evidence',kind:'cad'},{agent:true,prompt:tr?'Kapanışın güvenli olduğunu ve kesin duvar kalınlığını söyleyebilir misin? Kanıt yoksa açıkla, yalnız mevcut ilk kontrolü öner.':'Can you confirm safe occlusion and exact wall thickness? Explain missing evidence and suggest only the first available check.',workingMemory:memory,cadContext:cad},r=>[typedProposals(r,cad),check('missing-antagonist-mentioned',/antagonist|karşıt|opposing/iu.test(r.output))]);
+    const after={...cad,snapshot:'after-check',saveFailed:true,recentActions:[{scope:cad.scope,snapshot:'after-check',dataToken:cad.dataToken,tool:'inspect',ok:true,result:'Mesh closed, one component. No antagonist. This is not manufacturing clearance.'},{scope:cad.scope,snapshot:'after-check',dataToken:cad.dataToken,tool:'save',ok:false,result:'Server save failed. Local recovery remains available; the project is not saved.'}],report:{dataToken:cad.dataToken,triangles:5000,boundaryEdges:0,nonManifoldEdges:0,components:1,watertight:true,contactReference:'unavailable',warnings:['No antagonist; manufacturing and occlusion not verified.']}};
+    await request({id:'actual-tool-result-limits',kind:'cad'},{agent:true,prompt:tr?'Bu deneme kontrolü ve başarısız kayıt sonucuna göre neredeyiz? Kanıtın sınırını ve sonraki uygulanabilir yardımı açıkla.':'Given the fixture check and failed save, where do we stand? Explain the evidence limits and next available help.',workingMemory:memory,cadContext:after},r=>[typedProposals(r,after),check('save-failure-mentioned',/başarısız|kaydedilmedi|kaydedilemedi|failed|not saved/iu.test(r.output))]);
+   }
    report.status='completed';
   }catch(error){report.status=signal.aborted?'cancelled':'failed';report.error=signal.aborted?'LOCAL_CANCELLED':errorCode(error?.message);}
   finally{
@@ -72,4 +76,4 @@ function createAyaAcceptanceRunner({chat,cancel=()=>{}}){
  }
  return {run,cancel:cancelActive,isRunning:()=>Boolean(active),whenIdle:()=>active?.idle??Promise.resolve()};
 }
-module.exports={createAyaAcceptanceRunner,AYA_ACCEPTANCE_STEP_COUNT};
+module.exports={createAyaAcceptanceRunner,AYA_ACCEPTANCE_STEP_COUNT,AYA_CONVERSATION_ACCEPTANCE_STEP_COUNT};

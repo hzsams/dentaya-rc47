@@ -10,6 +10,8 @@ import WorkspaceLauncher from "@/app/WorkspaceLauncher";
 import { useRouter } from "next/navigation";
 import EmptyStateCard from "@/app/EmptyStateCard";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import ScanModelViewer from "./ScanModelViewer";
 import ScanCompareViewer from "./ScanCompareViewer";
@@ -18,11 +20,13 @@ type ScanSubject = {
     label: string;
     reference: string | null;
     demo_mode: boolean;
+    caseIds?: string[];
 };
 type Org = {
     id: string;
     name: string;
     org_type: "clinic" | "laboratory" | "courier";
+    role: string;
 };
 type CaseSubject = {
     id: string;
@@ -69,6 +73,7 @@ export default function ScansPage() {
     const [origin, setOrigin] = useState("all");
     const [viewerScan, setViewerScan] = useState<Scan | null>(null);
     const [compareOpen, setCompareOpen] = useState(false);
+    const canDesign = org ? canAccessWorkspaceRoute({ type: org.org_type, role: org.role }, "/design") : false;
     useEffect(() => {
         let active = true;
         async function init() {
@@ -78,7 +83,8 @@ export default function ScansPage() {
                 router.replace("/workspace");
                 return;
             }
-            const { data: m } = await supabase.from("memberships").select("organization_id").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle();
+            const { data: m } = await getActiveMembership(user.id);
+            if (!active) return;
             if (!m) {
                 setNotice("Aktif kurum bulunamadı.");
                 setLoading(false);
@@ -90,11 +96,11 @@ export default function ScansPage() {
                 setLoading(false);
                 return;
             }
-            const current = o as Org;
+            const current = { ...o, role: m.role } as Org;
             if (!active)
                 return;
             setOrg(current);
-            if (current.org_type === "courier") {
+            if (current.org_type !== "clinic" && current.org_type !== "laboratory") {
                 setNotice("Tarama Merkezi klinik ve laboratuvar çalışma alanları içindir.");
                 setLoading(false);
                 return;
@@ -123,13 +129,16 @@ export default function ScansPage() {
                     return;
                 }
                 const caseRows = (data ?? []) as CaseSubject[];
-                const seen = new Set<string>();
-                rows = caseRows.filter(c => {
-                    if (seen.has(c.patient_id))
-                        return false;
-                    seen.add(c.patient_id);
-                    return true;
-                }).map(c => ({ id: c.patient_id, label: c.patient_reference, reference: `${c.case_number} · ${c.title}`, demo_mode: false }));
+                const byPatient = new Map<string, ScanSubject>();
+                for (const record of caseRows) {
+                    const subject = byPatient.get(record.patient_id);
+                    if (subject) subject.caseIds?.push(record.id);
+                    else byPatient.set(record.patient_id, {
+                        id: record.patient_id, label: record.patient_reference, reference: `${record.case_number} · ${record.title}`,
+                        demo_mode: false, caseIds: [record.id],
+                    });
+                }
+                rows = [...byPatient.values()];
             }
             if (!active)
                 return;
@@ -141,22 +150,23 @@ export default function ScansPage() {
         void init();
         return () => { active = false; };
     }, [router]);
-    useEffect(() => {
-        if (!selectedPatient) {
-            setScans([]);
-            return;
-        }
-        void loadScans(selectedPatient);
-    }, [selectedPatient]);
-    async function loadScans(patientId: string) {
-        const { data, error } = await supabase.from("scan_sessions").select("id,scan_ref,patient_id,case_id,scan_type,arch,scanner_brand,scanner_model,captured_at,file_name,mesh_points,triangle_count,completeness_score,occlusion_rms_mm,shade_reference,metrics,notes,demo_mode,storage_bucket,storage_path,scan_origin,scan_purpose").eq("patient_id", patientId).order("captured_at", { ascending: false }).limit(500);
-        if (error) {
-            setNotice(error.message);
-            return;
-        }
-        setScans((data ?? []) as Scan[]);
-    }
     const subject = subjects.find(x => x.id === selectedPatient) ?? null;
+    useEffect(() => {
+        setScans([]);
+        setViewerScan(null);
+        setCompareOpen(false);
+        if (!subject) return;
+        const controller = new AbortController();
+        const query = supabase.from("scan_sessions").select("id,scan_ref,patient_id,case_id,scan_type,arch,scanner_brand,scanner_model,captured_at,file_name,mesh_points,triangle_count,completeness_score,occlusion_rms_mm,shade_reference,metrics,notes,demo_mode,storage_bucket,storage_path,scan_origin,scan_purpose")
+            .eq("patient_id", subject.id).order("captured_at", { ascending: false }).limit(500).abortSignal(controller.signal);
+        if (subject.caseIds) query.in("case_id", subject.caseIds);
+        void query.then(({data,error}) => {
+            if (controller.signal.aborted) return;
+            if (error) setNotice(error.message);
+            else setScans((data ?? []) as Scan[]);
+        });
+        return () => controller.abort();
+    }, [subject]);
     const filtered = useMemo(() => scans.filter(x => (arch === "all" || x.arch === arch) && (origin === "all" || x.scan_origin === origin)), [scans, arch, origin]);
     const comparison = useMemo(() => {
         if (filtered.length < 2)
@@ -169,7 +179,7 @@ export default function ScansPage() {
     return <UiNode as="main" style={s.page}>
     <WorkspaceLauncher />
     <style>{`*{box-sizing:border-box}@keyframes scanIn{from{opacity:0;transform:translateY(var(--dy-motion-distance,8px))}to{opacity:1;transform:none}}.scan-card{animation:scanIn var(--dy-motion-normal,240ms) ease both;transition:transform var(--dy-motion-fast,150ms) ease,border-color var(--dy-motion-fast,150ms) ease}.scan-card:hover{transform:translateY(-2px);border-color:var(--dy-accent,#6de2cf)!important}@media(max-width:950px){.scan-layout{grid-template-columns:1fr!important}.scan-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}} @media(max-width:780px){.scan-toolbar{grid-template-columns:1fr!important}} @media(max-width:560px){.scan-stats{grid-template-columns:1fr!important}.scan-card{padding:12px!important}}`}</style>
-    <UiNode as="header" style={s.header}><UiNode as="div"><Link href={org?.org_type === "laboratory" ? "/lab" : "/clinic"} style={s.back}>← {org?.org_type === "laboratory" ? "Laboratuvar Merkezi" : "Klinik Merkezi"}</Link><UiNode as="p" style={s.eyebrow}>3D TARAMA VERİLERİ</UiNode><UiNode as="h1" style={s.title}>Tarama Merkezi</UiNode><UiNode as="p" style={s.sub}>{org?.org_type === "laboratory" ? "Klinikten gelen ve laboratuvarda üretilen ana model, karşıt çene, kapanış, preparasyon ve referans taramalarını aynı vaka zincirinde görüntüle." : "Ağız içi taramaları zaman içinde karşılaştır; klinik ve laboratuvar kaynaklarını ve 3D modelleri tek ekranda izle."}</UiNode></UiNode><UiNode as="div" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link href="/scan-studio" style={s.primaryScan}>+ Yeni Tarama</Link>{org?.org_type === "laboratory" ? <Link href="/design" style={s.secondary}>DentAYA Design</Link> : <Link href="/patients" style={s.secondary}>{uiText("Hastalar")}</Link>}</UiNode></UiNode>
+    <UiNode as="header" style={s.header}><UiNode as="div"><Link href={org?.org_type === "laboratory" ? "/lab" : "/clinic"} style={s.back}>← {org?.org_type === "laboratory" ? "Laboratuvar Merkezi" : "Klinik Merkezi"}</Link><UiNode as="p" style={s.eyebrow}>3D TARAMA VERİLERİ</UiNode><UiNode as="h1" style={s.title}>Tarama Merkezi</UiNode><UiNode as="p" style={s.sub}>{org?.org_type === "laboratory" ? "Klinikten gelen ve laboratuvarda üretilen ana model, karşıt çene, kapanış, preparasyon ve referans taramalarını aynı vaka zincirinde görüntüle." : "Ağız içi taramaları zaman içinde karşılaştır; klinik ve laboratuvar kaynaklarını ve 3D modelleri tek ekranda izle."}</UiNode></UiNode><UiNode as="div" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link href="/scan-studio" style={s.primaryScan}>+ Yeni Tarama</Link>{canDesign ? <Link href="/design" style={s.secondary}>DentAYA Design</Link> : org?.org_type === "clinic" && <Link href="/patients" style={s.secondary}>{uiText("Hastalar")}</Link>}</UiNode></UiNode>
     {notice && <UiNode as="div" style={s.notice}>{notice}</UiNode>}
     <UiNode as="section" className="scan-toolbar" style={s.toolbar}><UiNode as="label"><UiNode as="span" style={s.label}>{org?.org_type === "laboratory" ? "Vaka / Hasta Ref" : uiText("Hasta")}</UiNode><UiNode as="select" value={selectedPatient} onChange={e => setSelectedPatient(e.target.value)} style={s.input}>{subjects.map(p => <UiNode as="option" key={p.id} value={p.id}><UserText>{p.label}</UserText>{p.demo_mode ? " · Demo" : ""}</UiNode>)}</UiNode></UiNode><UiNode as="label"><UiNode as="span" style={s.label}>Ark / Bölge</UiNode><UiNode as="select" value={arch} onChange={e => setArch(e.target.value)} style={s.input}><UiNode as="option" value="all">Tüm bölgeler</UiNode><UiNode as="option" value="upper">Üst ark</UiNode><UiNode as="option" value="lower">Alt ark</UiNode><UiNode as="option" value="full">Tam ark</UiNode><UiNode as="option" value="bite">Kapanış</UiNode><UiNode as="option" value="tooth">Tek diş</UiNode></UiNode></UiNode><UiNode as="label"><UiNode as="span" style={s.label}>Kaynak</UiNode><UiNode as="select" value={origin} onChange={e => setOrigin(e.target.value)} style={s.input}><UiNode as="option" value="all">Klinik + Laboratuvar</UiNode><UiNode as="option" value="clinic">{uiText("Klinik")}</UiNode><UiNode as="option" value="laboratory">{uiText("Laboratuvar")}</UiNode></UiNode></UiNode><UiNode as="div" style={s.patientTag}><UiNode as="span">Aktif bağlam</UiNode><UiNode as="strong"><UserText>{subject?.label ?? "—"}</UserText></UiNode><UiNode as="small"><UserText>{subject?.reference ?? ""}</UserText></UiNode></UiNode></UiNode>
 
@@ -189,7 +199,7 @@ export default function ScansPage() {
         {filtered.map((scan, i) => <UiNode as="article" key={scan.id} className="scan-card" style={{ ...s.card, animationDelay: `${i * 35}ms` }}>
           <UiNode as="div" style={s.cardTop}><UiNode as="div"><UiNode as="div" style={s.badges}><UiNode as="span" style={s.archBadge}>{archLabel(scan.arch)}</UiNode><UiNode as="span" style={scan.scan_origin === "laboratory" ? s.labOrigin : s.clinicOrigin}>{scan.scan_origin === "laboratory" ? "LAB TARAMASI" : "KLİNİK TARAMASI"}</UiNode>{scan.scan_purpose && <UiNode as="span" style={s.purpose}>{purposeLabel(scan.scan_purpose)}</UiNode>}{scan.demo_mode && <UiNode as="span" style={s.demo}>SENTETİK DEMO</UiNode>}</UiNode><UiNode as="h3" style={s.scanTitle}><UserText>{scan.scan_ref}</UserText></UiNode><UiNode as="div" style={s.meta}>{fmt(scan.captured_at, intlLocale())} · {[scan.scanner_brand, scan.scanner_model].filter(Boolean).join(" ") || "Tarayıcı belirtilmedi"}</UiNode></UiNode><UiNode as="div" style={s.quality}><UiNode as="strong">{scan.completeness_score != null ? <UiMessage source="%{0}" values={[scan.completeness_score]} userValues={[]}/> : "—"}</UiNode><UiNode as="span">bütünlük</UiNode></UiNode></UiNode>
           <UiNode as="div" className="scan-stats" style={s.metrics}><Metric label="RMS" value={scan.occlusion_rms_mm != null ? `${scan.occlusion_rms_mm} mm` : "—"}/><Metric label="Mesh" value={scan.mesh_points ? number(scan.mesh_points, intlLocale()) : "—"}/><Metric label="Üçgen" value={scan.triangle_count ? number(scan.triangle_count, intlLocale()) : "—"}/><Metric label={uiText("Renk")} value={scan.shade_reference ?? "—"}/></UiNode>
-          {scan.file_name && <UiNode as="div" style={s.fileRow}><UiNode as="div" style={s.file}>◫ <UserText>{scan.file_name}</UserText></UiNode><UiNode as="div" style={s.fileActions}>{scan.storage_path && <UiNode as="button" type="button" onClick={() => setViewerScan(scan)} style={s.viewerButton}>3D Aç</UiNode>}{org?.org_type === "laboratory" && scan.case_id && <Link href={`/design?case=${scan.case_id}`} style={s.designLink}>CAD ile Aç</Link>}</UiNode></UiNode>}
+          {scan.file_name && <UiNode as="div" style={s.fileRow}><UiNode as="div" style={s.file}>◫ <UserText>{scan.file_name}</UserText></UiNode><UiNode as="div" style={s.fileActions}>{scan.storage_path && <UiNode as="button" type="button" onClick={() => setViewerScan(scan)} style={s.viewerButton}>3D Aç</UiNode>}{canDesign && scan.case_id && <Link href={`/design?case=${scan.case_id}`} style={s.designLink}>CAD ile Aç</Link>}</UiNode></UiNode>}
           <MetricJson metrics={scan.metrics}/>
           {scan.notes && <UiNode as="p" style={s.notes}><UserText>{scan.notes}</UserText></UiNode>}
         </UiNode>)}

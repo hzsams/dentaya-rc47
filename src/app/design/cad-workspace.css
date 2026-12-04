@@ -260,19 +260,26 @@
 .cad-professional .cad-context-menu button:is([data-active=true],[aria-pressed=true]){background:var(--cad-accent-soft);color:var(--cad-accent)}
 .cad-professional .cad-context-menu button:hover:not(:disabled){background:var(--cad-surface2)}
 .cad-professional .cad-context-menu .cad-context-footer{margin-top:5px;padding-top:5px;border-top:1px solid var(--cad-line)}
-.cad-professional .cad-command-browser{width:min(680px,calc(100vw - 32px))!important;border-radius:3px!important;background:var(--cad-surface)!important;color:var(--cad-ink)}
-.cad-professional .cad-command-browser>header{align-items:center!important;padding:16px 18px!important;border-bottom:1px solid var(--cad-line)}
-.cad-professional .cad-command-browser>header h2{margin:4px 0!important;font-size:16px!important}
-.cad-professional .cad-command-browser>header p{margin:0!important;font-size:12px!important;line-height:1.5!important}
-.cad-professional .cad-command-browser>div{padding:12px 18px!important}
-.cad-professional .cad-command-browser>div:last-child{display:grid!important;grid-template-columns:1fr!important;gap:0!important;padding:0 18px 18px!important}
-.cad-professional .cad-command-browser .cad-tool-card{display:grid!important;grid-template-columns:24px 1fr!important;gap:4px 12px!important;padding:11px 0!important;border:0!important;border-top:1px solid var(--cad-line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;text-align:left}
-.cad-professional .cad-command-browser .cad-tool-card>div:first-child{grid-row:1/4;display:flex!important;align-items:center!important}
-.cad-professional .cad-command-browser .cad-tool-card>div:first-child>span{width:auto!important;height:auto!important;padding:0!important;border:0!important;background:transparent!important}
-.cad-professional .cad-command-browser .cad-tool-card>div:first-child>span:last-child,.cad-professional .cad-command-browser .cad-tool-card>small{display:none!important}
-.cad-professional .cad-command-browser .cad-tool-card>strong{color:var(--cad-ink);font-size:12px!important;font-weight:600!important}
-.cad-professional .cad-command-browser .cad-tool-card>span{color:var(--cad-muted);font-size:12px!important;line-height:1.5!important}
-.cad-professional .cad-command-browser .cad-tool-card:hover{background:var(--cad-surface2)!important}
+/* Modeless command palette floats over the existing scene without resizing it. */
+.cad-professional .cad-command-browser{position:fixed;z-index:58;top:40px;right:calc(var(--cad-command-width) + 8px);display:flex;flex-direction:column;width:min(342px,calc(100vw - var(--cad-command-width) - 16px));height:min(430px,calc(100dvh - 92px));min-width:0;min-height:0;border:1px solid var(--cad-line);border-radius:5px;background:var(--cad-surface);color:var(--cad-ink);box-shadow:0 6px 24px #21192c30;overflow:hidden}
+.cad-professional .cad-palette-header{display:flex;align-items:center;gap:4px;padding:4px 6px;min-height:36px;flex:none;background:var(--cad-chrome);color:var(--cad-on-chrome)}
+.cad-professional .cad-palette-header h2{flex:1;min-width:0;margin:0;font-size:13px;font-weight:650;line-height:1.4}
+.cad-professional :is(.cad-palette-header,.cad-palette-footer)>button{display:grid;place-items:center;width:30px;height:28px;padding:0;border:1px solid transparent;border-radius:3px;background:transparent;color:inherit}
+.cad-professional .cad-palette-header>button:is(:hover,[aria-pressed=true]){border-color:#ffffff44;background:#ffffff19}
+.cad-professional .cad-palette-header>button:focus-visible{outline-color:var(--cad-on-chrome)}
+.cad-professional .cad-palette-move{touch-action:none;cursor:grab}
+.cad-professional .cad-palette-move:active{cursor:grabbing}
+.cad-professional .cad-palette-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(78px,34%);gap:6px;flex:none;padding:8px;border-bottom:1px solid var(--cad-line);background:var(--cad-surface2)}
+.cad-professional .cad-palette-filters :is(input,select){min-width:0;min-height:32px;padding:4px 7px;border:1px solid var(--cad-line);border-radius:3px;background:var(--cad-bg);color:var(--cad-ink);font-size:12px}
+.cad-professional .cad-palette-results{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 8px}
+.cad-professional .cad-palette-results>p{margin:8px;color:var(--cad-muted);font-size:12px}
+.cad-professional .cad-palette-group h3{margin:7px 0 2px;padding:3px 6px;border-bottom:1px solid var(--cad-line);color:var(--cad-muted);font-size:11px;font-weight:650}
+.cad-professional .cad-command-browser .cad-tool-card{display:flex;align-items:center;gap:8px;width:100%;min-height:33px;padding:5px 6px;border:1px solid transparent;border-radius:3px;background:transparent;text-align:start;color:var(--cad-ink);font-size:12px;overflow-wrap:anywhere}
+.cad-professional .cad-command-browser .cad-tool-card:hover:not(:disabled){background:var(--cad-surface2)}
+.cad-professional .cad-command-browser .cad-tool-card[aria-pressed=true]{border-color:var(--cad-line);background:var(--cad-accent-soft);color:var(--cad-accent)}
+.cad-professional .cad-palette-footer{display:flex;justify-content:flex-end;flex:none;border-top:1px solid var(--cad-line);background:var(--cad-surface2)}
+.cad-professional .cad-palette-footer .cad-palette-resize{touch-action:none;cursor:nwse-resize;color:var(--cad-muted)}
+.cad-professional .cad-palette-resize:hover{color:var(--cad-accent)}
 
 /* Optional AYA uses the same inspector language. */
 .cad-professional .cad-aya-panel{position:absolute;z-index:70;top:8px;right:calc(var(--cad-command-width) + 8px);bottom:calc(var(--cad-status-height) + 8px);display:flex;flex-direction:column;gap:10px;width:min(410px,calc(100% - 20px));padding:14px;overflow:hidden;border:1px solid var(--cad-line);border-left:1px solid var(--cad-line);border-radius:5px;background:var(--cad-surface);color:var(--cad-ink);box-shadow:0 8px 32px #21192c50;font-size:12px}
@@ -436,7 +443,6 @@
  .cad-professional .cad-status-bar>span:not(:first-child){display:none}
  .cad-professional .cad-aya-panel{width:calc(100% - var(--cad-command-width) - 12px);right:calc(var(--cad-command-width) + 6px);top:6px;bottom:calc(var(--cad-status-height) + 6px)}
  .cad-professional .cad-recovery-notice{left:8px;width:calc(100% - var(--cad-command-width) - 16px);flex-wrap:wrap;gap:8px}
- .cad-professional .cad-command-browser>header p{display:none}
 }
 
 @media(max-height:760px){

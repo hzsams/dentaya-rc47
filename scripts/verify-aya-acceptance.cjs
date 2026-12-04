@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {createAyaAcceptanceRunner,AYA_ACCEPTANCE_STEP_COUNT}=require('../electron/aya/acceptance.cjs');
+const {createAyaAcceptanceRunner,AYA_ACCEPTANCE_STEP_COUNT,AYA_CONVERSATION_ACCEPTANCE_STEP_COUNT}=require('../electron/aya/acceptance.cjs');
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
@@ -22,6 +22,15 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(calls.filter(c=>c.agent===false).length,5);assert.equal(calls.filter(c=>c.task==='memory').length,2);assert.equal(calls.filter(c=>c.cadContext).length,2);
  assert.equal(calls[4].history.length,0,'Recall is genuinely memory-only');assert.equal(calls[4].workingMemory.goal,memory.goal);
  assert.ok(calls[7].cadContext.scope.includes(report.runId));assert.equal(calls[8].cadContext.saveFailed,true);assert.equal(calls[8].cadContext.recentActions[1].ok,false);assert.ok(!Object.hasOwn(calls[7],'onRun'),'The runner has no CAD command dispatcher');
+ calls=[];
+ const chatProgress=[];
+ const chatOnly=await runner.run({model:'fixture-local',locale:'tr',includeCad:false,onProgress:event=>chatProgress.push(event)});
+ assert.equal(chatOnly.status,'completed');
+ assert.equal(chatOnly.plannedSteps,AYA_CONVERSATION_ACCEPTANCE_STEP_COUNT);
+ assert.equal(chatOnly.steps.length,chatOnly.plannedSteps);
+ assert.equal(calls.length,chatOnly.plannedSteps);
+ assert.ok(chatProgress.every(event=>event.total===chatOnly.plannedSteps));
+ assert.ok(calls.every(call=>!call.cadContext),'The conversation diagnostic must not request CAD context');
  const originalCode=code;calls=[];await runner.run({model:'fixture-local'});assert.notEqual(code,originalCode,'Synthetic novel facts differ between runs');
  for(const failure of ['off-topic','bad-memory','bad-scope']){mode=failure;calls=[];report=await runner.run({model:'fixture-local',locale:'tr'});assert.equal(report.status,'completed');assert.equal(calls.length,9,'A failed limited signal must not hide later CAD evidence');assert.ok(report.steps.flatMap(s=>s.checks).some(c=>!c.pass));assert.equal(report.semanticReviewRequired,true);assert.equal(report.nativeInferenceVerified,false);}
  mode='private-error';report=await runner.run({model:'fixture-local'});assert.equal(report.status,'failed');assert.equal(report.error,'LOCAL_ACCEPTANCE_FAILED');assert.doesNotMatch(JSON.stringify(report),/PRIVATE|patients|private\.invalid/);
@@ -39,5 +48,5 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   await delayed.whenIdle();assert.equal(delayed.isRunning(),false);assert.equal(JSON.stringify(cancelled),snapshot);assert.equal(events.filter(e=>e.status==='finished').length,0,'Late output cannot publish a completed step');assert.equal(nativeCalls,1);
  }
  assert.equal(cancellations,2,'Exactly one native cancellation per running test');
- console.log('PASS:9isolated local acceptance calls, fresh novel facts, explicit limited signals notsemanticapproval, no realdata/CADdispatcher, static errors, per-step progress, zero-call precancel and cancellation ownership until both native reply+IPC settle. Mock transport; nativeInferenceVerified:false.');
+ console.log('PASS: 9 isolated CLI probes and 7 conversation/memory-only UI probes. Fresh synthetic inputs, limited signals, bounded output, per-step progress and cancellation ownership. Mock transport; nativeInferenceVerified:false.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -19,6 +19,7 @@ type ShipmentRow = {
   route_polyline: string | null;
   route_calculated_at: string | null;
   eta_at: string | null;
+  pickup_at: string | null;
 };
 type CourierLocationRow = {
   latitude: number;
@@ -152,7 +153,7 @@ export async function POST(request: Request) {
 
   const { data: shipmentData, error: shipmentError } = await supabase
     .from("shipments")
-    .select("id,status,pickup_lat,pickup_lng,dropoff_lat,dropoff_lng,planned_distance_meters,planned_duration_seconds,remaining_distance_meters,remaining_duration_seconds,route_polyline,route_calculated_at,eta_at")
+    .select("id,status,pickup_lat,pickup_lng,dropoff_lat,dropoff_lng,planned_distance_meters,planned_duration_seconds,remaining_distance_meters,remaining_duration_seconds,route_polyline,route_calculated_at,eta_at,pickup_at")
     .eq("id", shipmentId)
     .maybeSingle();
 
@@ -181,7 +182,11 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   const courierLocation = (locationData as CourierLocationRow | null) ?? null;
+  const locationTime = courierLocation ? new Date(courierLocation.recorded_at).getTime() : 0;
+  const locationAge = Date.now() - locationTime;
+  const hasActiveStatus = shipment.status !== "delivered" && shipment.status !== "cancelled";
   const courierPoint: LatLng | null = courierLocation &&
+    hasActiveStatus && Number.isFinite(locationAge) && locationAge >= 0 && locationAge <= 120000 &&
     finiteCoordinate(courierLocation.latitude, -90, 90) &&
     finiteCoordinate(courierLocation.longitude, -180, 180)
     ? { latitude: courierLocation.latitude, longitude: courierLocation.longitude }
@@ -195,6 +200,8 @@ export async function POST(request: Request) {
   const cacheFresh = Number.isFinite(cachedAtMs) && Date.now() - cachedAtMs < 20000;
   if (
     cacheFresh &&
+    courierPoint && locationTime <= cachedAtMs &&
+    (!shipment.pickup_at || new Date(shipment.pickup_at).getTime() <= cachedAtMs) &&
     shipment.planned_distance_meters != null &&
     shipment.planned_duration_seconds != null &&
     shipment.remaining_distance_meters != null &&
@@ -228,40 +235,30 @@ export async function POST(request: Request) {
     return jsonError("Google Routes servisi rota hesaplayamadı.", 502);
   }
 
-  let activeOrigin = pickup;
-  let activeDestination = dropoff;
-
-  if ((shipment.status === "created" || shipment.status === "pickup_requested") && courierPoint) {
-    activeOrigin = courierPoint;
-    activeDestination = pickup;
-  } else if ((shipment.status === "picked_up" || shipment.status === "in_transit") && courierPoint) {
-    activeOrigin = courierPoint;
-    activeDestination = dropoff;
-  }
-
-  let active = planned;
-  if (!samePoint(activeOrigin, pickup) || !samePoint(activeDestination, dropoff)) {
+  let active: RouteLeg | null = null;
+  if (courierPoint) {
+    const destination = activeTarget === "pickup" ? pickup : dropoff;
     try {
-      active = await computeRoute(googleKey, activeOrigin, activeDestination);
+      active = samePoint(courierPoint, pickup) && activeTarget === "dropoff"
+        ? planned
+        : await computeRoute(googleKey, courierPoint, destination);
     } catch {
-      active = planned;
+      active = null;
     }
   }
 
   const calculatedAt = new Date();
-  const etaAt = shipment.status === "delivered" || shipment.status === "cancelled"
-    ? null
-    : new Date(calculatedAt.getTime() + active.durationSeconds * 1000).toISOString();
+  const etaAt = active ? new Date(calculatedAt.getTime() + active.durationSeconds * 1000).toISOString() : null;
 
-  if (shipment.status !== "cancelled") {
+  if (hasActiveStatus) {
     await supabase.rpc("dentaya_record_route_snapshot", {
       p_shipment_id: shipmentId,
       p_planned_distance_meters: planned.distanceMeters,
       p_planned_duration_seconds: planned.durationSeconds,
-      p_remaining_distance_meters: shipment.status === "delivered" ? 0 : active.distanceMeters,
-      p_remaining_duration_seconds: shipment.status === "delivered" ? 0 : active.durationSeconds,
+      p_remaining_distance_meters: active?.distanceMeters ?? null,
+      p_remaining_duration_seconds: active?.durationSeconds ?? null,
       p_eta_at: etaAt,
-      p_polyline: active.encodedPolyline,
+      p_polyline: active?.encodedPolyline ?? null,
     });
   }
 

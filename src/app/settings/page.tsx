@@ -1,5 +1,7 @@
 "use client";
 import "./settings.css";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import {memberRoleLabel} from '@/lib/display-labels';
 import UserText from "@/lib/i18n/UserText";
@@ -10,6 +12,7 @@ import Link from "@/lib/i18n/UiLink";
 import GuestLocalSettings from './GuestLocalSettings';
 import ExperienceSettings from "@/app/ExperienceSettings";
 import AyaPreferencesPanel from "@/app/ai/AyaPreferencesPanel";
+import AyaModelCenterSettings from "@/app/ai/AyaModelCenterSettings";
 import LanguageSettings from "../LanguageSettings";
 import ToothAppearanceSettings from '@/app/ToothAppearanceSettings';
 import LogoPicker from "@/app/LogoPicker";
@@ -21,12 +24,13 @@ import DentayaIcon, { type DentayaIconName } from "@/app/DentayaIcon";
 import { dentayaError, isReasonablePhone, isValidEmail } from "@/lib/dentaya-errors";
 import { DEFAULT_NOTIFICATION_PREFERENCES, loadNotificationPreferences, saveNotificationPreferences, type NotificationPreferences } from "@/lib/notification-preferences";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership, workspacePolicy } from "@/lib/workspace-membership";
 import { DEFAULT_WORKSPACE_PERSONALIZATION, WORKSPACE_PRESETS, loadWorkspacePersonalization, saveWorkspacePersonalization, type WorkspaceCardStyle, type WorkspaceDensity, type WorkspaceHeaderScale, type WorkspacePersonalization, } from "@/lib/dentaya-workspace-personalization";
 import { applyDentayaPreferences, DENTAYA_DEFAULT_PREFERENCES, dy, loadDentayaPreferences, saveDentayaPreferences, type DentayaPreferences, type FontScale, type MotionLevel, type SurfaceStyle, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
 type Org = {
     id: string;
     name: string;
-    org_type: "clinic" | "laboratory" | "courier";
+    org_type: "clinic" | "laboratory" | "academic" | "courier";
     directory_visible: boolean;
     demo_mode: boolean;
     address_line1: string | null;
@@ -97,6 +101,9 @@ const emptyLab: LabForm = {
     pickup: false,
 };
 export default function SettingsPage() {
+    const { workspace } = useWorkspaceSession();
+    const allows = (route: string) => canAccessWorkspaceRoute(workspace, route);
+    const shortcuts = quickLinks(workspace?.type).filter(item => allows(item.href));
     const { t: uiText } = useTranslation();
     useDentayaThemeRuntime();
     const [loading, setLoading] = useState(true);
@@ -184,13 +191,7 @@ export default function SettingsPage() {
                         "",
                 });
             }
-            const { data: membershipData, error: membershipError, } = await supabase
-                .from("memberships")
-                .select("organization_id,role")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membershipData, error: membershipError, } = await getActiveMembership(user.id);
             if (membershipError ||
                 !membershipData) {
                 setMessage(dentayaError(membershipError, "Aktif kurum bulunamadı."));
@@ -596,7 +597,7 @@ export default function SettingsPage() {
         }
     }
     if (loading) return <LoadingExperience title="Ayarlar yükleniyor…"/>;
-    if (!userId) return <GuestLocalSettings/>;
+    if (!userId || !workspace) return <GuestLocalSettings/>;
     return (<UiNode as="main" className="settings-studio" style={s.page}>
       <ConnectionStatus />
       <UiNode as="header" className="settings-titlebar" style={s.header}>
@@ -604,7 +605,7 @@ export default function SettingsPage() {
           <DentayaIcon name="settings" size={18}/>
           <UiNode as="h1" style={s.title}>{uiText(" Ayarlar ")}</UiNode>
         </UiNode>
-        <Link href="/" style={s.back}>← Ana panel</Link>
+        <Link href={workspacePolicy[workspace.type].home} style={s.back}>← Ana panel</Link>
       </UiNode>
       <UiNode as="div" className="settings-toolbar">
         <UiNode as="div" className="settings-toolbar-context">
@@ -731,8 +732,9 @@ export default function SettingsPage() {
               <Panel eyebrow="KİŞİSEL STÜDYO" title="Renkler ve görünüm" right={<UiNode as="span" style={s.tag}>Otomatik kaydedilir</UiNode>}>
                 <CustomizationPanel />
               </Panel>
-              <Panel eyebrow="ETKİLEŞİM" title="Geçişler ve çalışma sesleri"><ExperienceSettings /></Panel><Panel eyebrow="YEREL ASİSTAN" title="AYA çalışma tercihleri"><AyaPreferencesPanel /></Panel>
-              <LanguageSettings /><Panel eyebrow={uiText("DİŞ SEÇİMİ")} title={uiText("Anatomik görünüm")} right={<UiNode as="span" style={s.tag}>Otomatik kaydedilir</UiNode>}><ToothAppearanceSettings /></Panel>
+              <Panel eyebrow="ETKİLEŞİM" title="Geçişler ve çalışma sesleri"><ExperienceSettings /></Panel><Panel eyebrow="YEREL ASİSTAN" title="AYA çalışma tercihleri"><AyaPreferencesPanel /><AyaModelCenterSettings /></Panel>
+              <LanguageSettings />
+              {allows("/design") && <Panel eyebrow={uiText("DİŞ SEÇİMİ")} title={uiText("Anatomik görünüm")} right={<UiNode as="span" style={s.tag}>Otomatik kaydedilir</UiNode>}><ToothAppearanceSettings /></Panel>}
               <Panel eyebrow="DENTAYA KİMLİĞİ" title="Logo seçimi" right={<UiNode as="span" style={s.tag}>Seçim bu cihazda saklanır</UiNode>}>
                 <LogoPicker />
               </Panel>
@@ -766,46 +768,7 @@ export default function SettingsPage() {
                   </UiNode>
                 </Panel>
 
-                <Panel eyebrow="CANLI ÖNİZLEME" title={uiText("Çalışma alanı")}>
-                  <UiNode as="div" style={s.previewCard}>
-                    <UiNode as="div" style={s.previewTop}>
-                      <UiNode as="div" style={s.fakeAvatar}>
-                        DY
-                      </UiNode>
 
-                      <UiNode data-dy-copy-stack as="div">
-                        <UiNode as="strong">
-                          DentAYA
-                          Workspace
-                        </UiNode>
-
-                        <UiNode as="span">
-                          <UserText>{org?.name}</UserText>
-                        </UiNode>
-                      </UiNode>
-                    </UiNode>
-
-                    <UiNode as="div" style={s.previewMetric}>
-                      <UiNode as="span">
-                        {uiText(" Aktif vaka ")}</UiNode>
-                      <UiNode as="strong">
-                        12
-                      </UiNode>
-                    </UiNode>
-
-                    <UiNode as="div" style={s.previewMetric}>
-                      <UiNode as="span">
-                        {uiText(" Onay ")}</UiNode>
-                      <UiNode as="strong">
-                        3
-                      </UiNode>
-                    </UiNode>
-
-                    <UiNode as="span" className="settings-preview-action" style={s.primary}>
-                      Örnek aksiyon
-                    </UiNode>
-                  </UiNode>
-                </Panel>
               </UiNode>
 
               <Panel eyebrow="ERİŞİLEBİLİRLİK" title="Hareket & okunabilirlik">
@@ -939,22 +902,11 @@ export default function SettingsPage() {
                 </UiNode>
               </Panel>
 
-              <Panel eyebrow={uiText("ROL")} title="Aktif çalışma alanı">
-                <UiNode as="div" className="choice-grid" style={s.roleGrid}>
-                  <WorkspaceCard active={org?.org_type ===
-                "clinic"} title={uiText("Klinik")} detail="Hasta, Dental Twin, tarama, vaka ve laboratuvar koordinasyonu." href="/clinic"/>
 
-                  <WorkspaceCard active={org?.org_type ===
-                "laboratory"} title={uiText("Laboratuvar")} detail="Lab scan, CAD, onay, üretim, QC ve teslimat." href="/lab"/>
 
-                  <WorkspaceCard active={org?.org_type ===
-                "courier"} title="Kurye" detail="Aktif teslimatlar ve canlı lojistik." href="/logistics"/>
-                </UiNode>
-              </Panel>
-
-              <Panel eyebrow="HIZLI ERİŞİM" title="Sık kullanılan alanlar">
+              {shortcuts.length > 0 && <Panel eyebrow="HIZLI ERİŞİM" title="Sık kullanılan alanlar">
                 <UiNode as="div" style={s.quickLinks}>
-                  {quickLinks(org?.org_type).map((item) => (<Link key={item.href} href={item.href} style={s.quickLink}>
+                  {shortcuts.map((item) => (<Link key={item.href} href={item.href} style={s.quickLink}>
                         <UiNode as="span">
                           {item.eyebrow}
                         </UiNode>
@@ -964,7 +916,7 @@ export default function SettingsPage() {
                         </UiNode>
                       </Link>))}
                 </UiNode>
-              </Panel>
+              </Panel>}
             </>)}
 
           {activeSection ===
@@ -983,25 +935,25 @@ export default function SettingsPage() {
                 </UiNode>
 
                 <UiNode as="div" style={s.systemRows}>
-                  <NotificationToggle title="Vaka hareketleri" detail="Yeni vaka, kabul, üretim, QC ve teslimata hazır." value={notificationPrefs.case_enabled} onChange={(value) => setNotificationPrefs((current) => ({
+                  {allows("/cases") && <NotificationToggle title="Vaka hareketleri" detail="Yeni vaka, kabul, üretim, QC ve teslimata hazır." value={notificationPrefs.case_enabled} onChange={(value) => setNotificationPrefs((current) => ({
                 ...current,
                 case_enabled: value,
-            }))}/>
+            }))}/>}
 
-                  <NotificationToggle title="CAD & tasarım" detail="Klinik onayı, tasarım onayı ve revizyon." value={notificationPrefs.design_enabled} onChange={(value) => setNotificationPrefs((current) => ({
+                  {allows("/design") && <NotificationToggle title="CAD & tasarım" detail="Klinik onayı, tasarım onayı ve revizyon." value={notificationPrefs.design_enabled} onChange={(value) => setNotificationPrefs((current) => ({
                 ...current,
                 design_enabled: value,
-            }))}/>
+            }))}/>}
 
-                  <NotificationToggle title="Fiyat & ödeme" detail="Lab fiyatı ve klinik ödeme takibi." value={notificationPrefs.finance_enabled} onChange={(value) => setNotificationPrefs((current) => ({
+                  {allows("/finance") && <NotificationToggle title="Fiyat & ödeme" detail="Lab fiyatı ve klinik ödeme takibi." value={notificationPrefs.finance_enabled} onChange={(value) => setNotificationPrefs((current) => ({
                 ...current,
                 finance_enabled: value,
-            }))}/>
+            }))}/>}
 
-                  <NotificationToggle title="Kurye & teslimat" detail="Alım, yolda, teslim ve iptal hareketleri." value={notificationPrefs.delivery_enabled} onChange={(value) => setNotificationPrefs((current) => ({
+                  {allows("/logistics") && <NotificationToggle title="Kurye & teslimat" detail="Alım, yolda, teslim ve iptal hareketleri." value={notificationPrefs.delivery_enabled} onChange={(value) => setNotificationPrefs((current) => ({
                 ...current,
                 delivery_enabled: value,
-            }))}/>
+            }))}/>}
 
                   <NotificationToggle title={uiText("Mesajlar")} detail="Hekim ↔ teknisyen ve kurum mesajları." value={notificationPrefs.message_enabled} onChange={(value) => setNotificationPrefs((current) => ({
                 ...current,
@@ -1191,21 +1143,7 @@ export default function SettingsPage() {
                   </UiNode>
                 </Panel>)}
 
-              {org?.org_type !==
-                "laboratory" && (<Panel eyebrow="ROL AYRIMI" title={org?.org_type ===
-                    "clinic"
-                    ? "Klinik alanı"
-                    : "Kurye alanı"}>
-                  <UiNode as="p" style={s.panelText}>
-                    Bu hesapta
-                    laboratuvar CAD
-                    profili gösterilmez.
-                    DentAYA rol ayrımını
-                    korur ve yalnızca bu
-                    kuruma uygun modülleri
-                    açar.
-                  </UiNode>
-                </Panel>)}
+
             </>)}
 
           {activeSection ===
@@ -1244,21 +1182,21 @@ export default function SettingsPage() {
                       {uiText(" Mesajlar ")}</UiNode>
                   </Link>
 
-                  <Link href="/scans" style={s.quickLink}>
+                  {allows("/scans") && <Link href="/scans" style={s.quickLink}>
                     <UiNode as="span">
                       3D
                     </UiNode>
                     <UiNode as="strong">
                       {uiText(" Taramalar ")}</UiNode>
-                  </Link>
+                  </Link>}
 
-                  <Link href="/cases" style={s.quickLink}>
+                  {allows("/cases") && <Link href="/cases" style={s.quickLink}>
                     <UiNode as="span">
                       İŞ AKIŞI
                     </UiNode>
                     <UiNode as="strong">
                       {uiText(" Vakalar ")}</UiNode>
-                  </Link>
+                  </Link>}
 
                   <Link href="/ai" style={s.quickLink}>
                     <UiNode as="span">
@@ -1269,32 +1207,32 @@ export default function SettingsPage() {
                     </UiNode>
                   </Link>
 
-                  <Link href="/release-check" style={s.quickLink}>
+                  {allows("/release-check") && <Link href="/release-check" style={s.quickLink}>
                     <UiNode as="span">
                       RELEASE
                     </UiNode>
                     <UiNode as="strong">
                       RC Kontrolü
                     </UiNode>
-                  </Link>
+                  </Link>}
 
-                  <Link href="/pilot-check" style={s.quickLink}>
+                  {allows("/pilot-check") && <Link href="/pilot-check" style={s.quickLink}>
                     <UiNode as="span">
                       PİLOT
                     </UiNode>
                     <UiNode as="strong">
                       Sistem Kontrolü
                     </UiNode>
-                  </Link>
+                  </Link>}
 
-                  <Link href="/pilot-flow" style={s.quickLink}>
+                  {allows("/pilot-flow") && <Link href="/pilot-flow" style={s.quickLink}>
                     <UiNode as="span">
                       UÇTAN UCA
                     </UiNode>
                     <UiNode as="strong">
                       Pilot Akışı
                     </UiNode>
-                  </Link>
+                  </Link>}
 
                   {(membership?.role ===
                 "owner" ||
@@ -1435,37 +1373,6 @@ function SettingBlock({ title, description, children, }: {
       {children}
     </UiNode>);
 }
-function WorkspaceCard({ active, title, detail, href, }: {
-    active: boolean;
-    title: string;
-    detail: string;
-    href: string;
-}) {
-    const { t: uiText } = useTranslation();
-    return (<Link href={href} style={{
-            ...s.workspaceCard,
-            opacity: active
-                ? 1
-                : 0.58,
-            borderColor: active
-                ? dy.accent
-                : dy.border,
-        }}>
-      <UiNode as="span">
-        {active
-            ? uiText("AKTİF")
-            : "DİĞER ROL"}
-      </UiNode>
-
-      <UiNode as="strong">
-        {title}
-      </UiNode>
-
-      <UiNode as="small">
-        {detail}
-      </UiNode>
-    </Link>);
-}
 function Identity({ label, value, }: {
     label: string;
     value: string;
@@ -1578,6 +1485,9 @@ function orgTypeLabel(type: Org["org_type"] | undefined) {
     if (type === "courier") {
         return "Kurye";
     }
+    if (type === "academic") {
+        return "Akademik";
+    }
     return "—";
 }
 function quickLinks(type: Org["org_type"] | undefined) {
@@ -1639,13 +1549,7 @@ function quickLinks(type: Org["org_type"] | undefined) {
             },
         ];
     }
-    return [
-        {
-            eyebrow: "CANLI",
-            title: "Canlı Takip",
-            href: "/logistics",
-        },
-    ];
+    return [];
 }
 const s: Record<string, CSSProperties> = {
     page: {

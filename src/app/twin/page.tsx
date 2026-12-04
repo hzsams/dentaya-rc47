@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type CSSProperties, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import { dy, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
 type Patient = {
     id: string;
@@ -65,13 +66,7 @@ export default function DentalTwinPage() {
                 router.replace("/workspace");
                 return;
             }
-            const { data: membership, error: membershipError, } = await supabase
-                .from("memberships")
-                .select("organization_id")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership, error: membershipError, } = await getActiveMembership(user.id);
             if (membershipError ||
                 !membership) {
                 if (active) {

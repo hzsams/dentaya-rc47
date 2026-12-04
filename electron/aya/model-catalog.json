@@ -1,0 +1,26 @@
+{
+  "managed": {
+    "id": "aya-local:qwen3-1.7b-q8",
+    "name": "Qwen3-1.7B-Q8_0.gguf",
+    "label": "AYA Local · Qwen3 1.7B",
+    "publisher": "Qwen Team",
+    "repository": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF",
+    "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+    "license": "Apache-2.0",
+    "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf",
+    "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+    "bytes": 1834426016
+  },
+  "experimental": {
+    "id": "aya-local:qwen35-4b-q4-k-m",
+    "name": "Qwen3.5-4B-Q4_K_M.gguf",
+    "label": "Qwen3.5 4B Q4_K_M",
+    "publisher": "Unsloth",
+    "repository": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF",
+    "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+    "license": "Apache-2.0",
+    "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+    "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "bytes": 2740937888
+  }
+}

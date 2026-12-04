@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, } from "react
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import NotificationCenter from "@/app/NotificationCenter";
 import EmptyStateCard from "@/app/EmptyStateCard";
 import { dentayaError, isFutureDate } from "@/lib/dentaya-errors";
@@ -19,6 +20,7 @@ import { requestIdentity, type RequestIdentity } from "@/lib/workflow-safety";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 type OrgType = "clinic" | "laboratory" | "courier";
 type Organization = {
+    demo_mode: boolean;
     id: string;
     name: string;
     org_type: OrgType;
@@ -124,13 +126,7 @@ export default function CasesPage() {
                 router.replace("/workspace");
                 return;
             }
-            const { data: membership, error: membershipError, } = await supabase
-                .from("memberships")
-                .select("organization_id")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership, error: membershipError, } = await getActiveMembership(user.id);
             if (membershipError ||
                 !membership) {
                 setMessage(dentayaError(membershipError, "Aktif kurum bulunamadı."));
@@ -139,7 +135,7 @@ export default function CasesPage() {
             }
             const { data: orgData, error: orgError, } = await supabase
                 .from("organizations")
-                .select("id,name,org_type")
+                .select("id,name,org_type,demo_mode")
                 .eq("id", membership.organization_id)
                 .maybeSingle();
             if (orgError ||
@@ -162,7 +158,7 @@ export default function CasesPage() {
             if (currentOrg.org_type ===
                 "clinic") {
                 await Promise.all([
-                    loadPatients(currentOrg.id),
+                    loadPatients(currentOrg),
                     loadLabs(),
                 ]);
             }
@@ -191,7 +187,7 @@ export default function CasesPage() {
                         table: "patients",
                         filter: `owning_org_id=eq.${currentOrg.id}`,
                     }, () => {
-                        loadPatients(currentOrg.id);
+                        loadPatients(currentOrg);
                     })
                         .subscribe();
             }
@@ -220,7 +216,7 @@ export default function CasesPage() {
             void loadCases(organization);
             if (organization.org_type ===
                 "clinic") {
-                void loadPatients(organization.id);
+                void loadPatients(organization);
                 void loadLabs();
             }
         }
@@ -247,6 +243,7 @@ export default function CasesPage() {
           shade,
           updated_at
           `)
+            .eq("demo_mode", org.demo_mode === true)
             .order("updated_at", {
             ascending: false,
         });
@@ -293,7 +290,7 @@ export default function CasesPage() {
             setClinicFinances([]);
         }
     }
-    async function loadPatients(organizationId: string) {
+    async function loadPatients(org: Organization) {
         const { data, error, } = await supabase
             .from("patients")
             .select(`
@@ -302,7 +299,7 @@ export default function CasesPage() {
         first_name,
         last_name
         `)
-            .eq("owning_org_id", organizationId)
+            .eq("owning_org_id", org.id).eq("demo_mode", org.demo_mode === true)
             .order("created_at", {
             ascending: false,
         });

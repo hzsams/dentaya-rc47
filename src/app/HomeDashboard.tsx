@@ -6,9 +6,8 @@ import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import Link from "@/lib/i18n/UiLink";
-import { uniqueModuleDestinations } from '@/lib/workspace-navigation';
 import { memberRoleLabel } from '@/lib/display-labels';
-import DentayaIcon, { type DentayaIconName } from './DentayaIcon';
+import DentayaIcon from './DentayaIcon';
 import HomeNotifications from './HomeNotifications';
 import LabManagerPanel from './LabManagerPanel';
 import {homeLabCases,type HomeLabQueue} from '@/lib/lab-workspace';
@@ -16,10 +15,9 @@ import OnboardingGuide from './OnboardingGuide';
 import { dueLabel, homeCaseFlag, homeStatus, isActiveCase, localDay, prioritizedCases, type HomeCase, type HomeCounts, type HomeOrgType, type HomeShipment } from '@/lib/home-dashboard';
 import './workspace-desktop.css';
 
-type Module = { title: string; href: string; icon: DentayaIconName };
 type Props = {
     organization: { id: string; name: string; org_type: HomeOrgType; demo_mode: boolean };
-    userId: string; name: string; role: string; modules: Module[];
+    userId: string; name: string; role: string;
     cases: HomeCase[]; shipments: HomeShipment[]; counts: HomeCounts | null;
     loading: boolean; error: string; updatedAt: string | null;
     onRefresh: () => void; onSignOut: () => void;
@@ -46,23 +44,6 @@ export default function HomeDashboard(p: Props) {
     const rowButtons = useRef(new Map<string, HTMLButtonElement>());
     const courier = p.organization.org_type === 'courier';
     const today = localDay();
-    const shared: Module[] = [
-        { title: 'Topluluk', href: '/community', icon: 'team' },
-        { title: 'Mesajlar', href: '/messages', icon: 'message' },
-        { title: 'Bildirimler', href: '/notifications', icon: 'notification' },
-    ];
-    if (p.role === 'owner' || p.role === 'admin') shared.push({ title: 'Ekip', href: '/team', icon: 'team' });
-    const workflows = p.modules.filter(m => m.href !== '/ai' && !shared.some(s => s.href === m.href));
-    if (p.organization.org_type === 'clinic') {
-        workflows.unshift({ title: 'Klinik merkezi', href: '/clinic', icon: 'clinic' }, { title: 'Randevular', href: '/appointments', icon: 'calendar' });
-        workflows.push({ title: '3D tarama arşivi', href: '/scans', icon: 'scan' }, { title: 'Laboratuvarlar', href: '/labs', icon: 'lab' });
-    }
-    if (p.organization.org_type === 'laboratory') workflows.push({ title: 'Teslimatlar', href: '/logistics', icon: 'logistics' });
-    const modules = uniqueModuleDestinations([...workflows, ...shared, { title: 'AYA asistan', href: '/ai', icon: 'ai' as const }]);
-    const order = courier ? ['/logistics','/operations','/messages','/ai'] : p.organization.org_type === 'clinic'
-        ? ['/cases','/scan-studio','/patients','/appointments','/ai'] : ['/design','/scan-studio','/cases','/cad-library','/ai'];
-    const commands = order.map(href => modules.find(m => m.href === href)).filter((m): m is Module => Boolean(m));
-    const moreCommands = modules.filter(m => !commands.some(command => command.href === m.href));
     const priority = prioritizedCases(p.cases, today);
     const queue = queueTab === 'today'
         ? p.cases.filter(c => isActiveCase(c) && c.due_date === today).sort((a,b) => (homeCaseFlag(a,today)?.rank ?? 9) - (homeCaseFlag(b,today)?.rank ?? 9))
@@ -101,10 +82,6 @@ export default function HomeDashboard(p: Props) {
                 <UiNode as="button" type="button" className="desktop-home-button" onClick={p.onRefresh} disabled={p.loading}><DentayaIcon name="calendar" size={17}/>{p.loading?'Güncelleniyor…':uiText('Yenile')}</UiNode>
                 <UiNode as="details" className="desktop-home-account-menu"><UiNode as="summary" aria-label={copy.account}><DentayaIcon name="team" size={18}/><UserText>{p.name||p.organization.name}</UserText></UiNode><UiNode as="div"><UiNode as="strong"><UserText>{p.name||p.organization.name}</UserText></UiNode><UiNode as="small">{uiText('Rol')}: {memberRoleLabel(p.role)}</UiNode><Link href="/settings?section=workspace"><DentayaIcon name="settings" size={16}/>Çalışma alanı ayarları</Link><UiNode as="button" type="button" onClick={p.onSignOut}>Çıkış yap</UiNode></UiNode></UiNode>
             </UiNode>
-        </UiNode>
-        <UiNode as="nav" className="desktop-home-command-ribbon" aria-label={copy.tools}>
-            {commands.map(m=><Link data-module-destination={m.href} className="desktop-home-command" key={m.href} href={m.href}><UiNode as="span" className="desktop-home-command-icon"><DentayaIcon name={m.icon} size={29}/></UiNode><UiNode as="span">{uiText(m.title)}</UiNode></Link>)}
-            {moreCommands.length>0&&<UiNode as="details" className="desktop-home-more-commands"><UiNode as="summary"><UiNode as="span" className="desktop-home-command-icon"><DentayaIcon name="home" size={27}/></UiNode><UiNode as="span" translateChildren={false}>{copy.more}</UiNode></UiNode><UiNode as="div">{moreCommands.map(m=><Link data-module-destination={m.href} key={m.href} href={m.href}><DentayaIcon name={m.icon} size={21}/>{uiText(m.title)}</Link>)}</UiNode></UiNode>}
         </UiNode>
         {p.error&&<UiNode as="div" className="desktop-home-error" role="alert"><DentayaIcon name="notification" size={19}/><UiNode as="div"><UiNode as="strong">Veriler güncellenemedi.</UiNode><UiNode as="span">{p.updatedAt?'Son başarılı güncellemedeki bilgiler gösteriliyor.':'Özet verileri şu anda alınamıyor.'} <UserText>{p.error}</UserText></UiNode></UiNode><UiNode as="button" type="button" onClick={p.onRefresh} disabled={p.loading}>Tekrar dene</UiNode></UiNode>}
         <UiNode as="div" className={"desktop-home-workbench"+(p.organization.org_type==='laboratory'?' desktop-home-workbench--laboratory':'')}>

@@ -1,6 +1,7 @@
 const tr = {
     tooLarge: 'Tarama dosyası 50 MB sınırını aşıyor.', emptyFile: 'Seçilen tarama dosyası boş.',
     stages: 'Tarama aşamaları', navigation: 'Tarama geçişleri', tools: 'Tarama araçları',
+    caseActions: 'Vaka işlemleri',
     fileSource: 'Dosyadan aktarım', formats: 'STL / PLY', fileSpec: 'STL / PLY · 50 MB',
     open: 'Dosya aç', replace: 'Dosyayı değiştir', record: 'Kayıt bilgileri', quality: 'Geometri kontrolü',
     remove: 'Dosyayı kaldır', preview: '3B tarama önizlemesi', saved: 'Tarama kaydedildi', empty: 'Tarama dosyası aç',
@@ -13,6 +14,7 @@ const tr = {
 const en: typeof tr = {
     tooLarge: 'The scan file exceeds 50 MB.', emptyFile: 'The selected scan file is empty.',
     stages: 'Scan stages', navigation: 'Scan navigation', tools: 'Scan tools',
+    caseActions: 'Case actions',
     fileSource: 'File import', formats: 'STL / PLY', fileSpec: 'STL / PLY · 50 MB',
     open: 'Open file', replace: 'Replace file', record: 'Record details', quality: 'Geometry check',
     remove: 'Remove file', preview: '3D scan preview', saved: 'Scan saved', empty: 'Open a scan file',

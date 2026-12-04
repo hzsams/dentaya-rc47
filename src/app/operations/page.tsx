@@ -13,6 +13,9 @@ import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { buildOperationsAttention, buildOperationsMetrics, defaultOperationsSettings, type OperationsAttention, type OperationsCase, type OperationsOrgType, type OperationsReview, type OperationsSettings, type OperationsShipment, } from "@/lib/operations-center";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 type Organization = {
     id: string;
     name: string;
@@ -27,6 +30,7 @@ const CASE_SELECT = "id,case_number,title,status,priority,due_date,created_at,up
 const REVIEW_SELECT = "case_id,version_number,status,submitted_at,reviewed_at,updated_at";
 const SHIPMENT_SELECT = "id,case_id,tracking_code,status,eta_at,remaining_duration_seconds,delivered_at,updated_at";
 export default function OperationsPage() {
+    const { workspace } = useWorkspaceSession();
     const { t: uiText, intlLocale, locale } = useTranslation();
     useDentayaThemeRuntime();
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
@@ -74,12 +78,14 @@ export default function OperationsPage() {
                     ? Promise.resolve({ data: [], error: null })
                     : supabase
                         .from("case_design_reviews")
-                        .select(REVIEW_SELECT)
+                        .select(REVIEW_SELECT + ",cases!inner(clinic_org_id,lab_org_id)")
+                        .eq(org.org_type === "clinic" ? "cases.clinic_org_id" : "cases.lab_org_id", org.id)
                         .order("updated_at", { ascending: false })
                         .limit(700),
                 supabase
                     .from("shipments")
                     .select(SHIPMENT_SELECT)
+                    .or(`from_org_id.eq.${org.id},to_org_id.eq.${org.id},courier_org_id.eq.${org.id}`)
                     .order("updated_at", { ascending: false })
                     .limit(500),
                 supabase
@@ -127,13 +133,7 @@ export default function OperationsPage() {
                     return;
                 }
                 setUserId(user.id);
-                const { data: membershipData, error: membershipError } = await supabase
-                    .from("memberships")
-                    .select("organization_id,role")
-                    .eq("user_id", user.id)
-                    .eq("status", "active")
-                    .limit(1)
-                    .maybeSingle();
+                const { data: membershipData, error: membershipError } = await getActiveMembership(user.id);
                 if (membershipError)
                     throw membershipError;
                 if (!membershipData)
@@ -333,9 +333,9 @@ export default function OperationsPage() {
 
       <UiNode as="section" className="quick-grid" style={ui.quickGrid}>
         <QuickLink icon="case" title={uiText("Vakalar")} detail="Vaka listesi ve detay akışı" href="/cases"/>
-        <QuickLink icon="design" title="DentAYA Design" detail="CAD ve revizyon kuyruğu" href="/design"/>
+        {canAccessWorkspaceRoute(workspace, "/design") && <QuickLink icon="design" title="DentAYA Design" detail="CAD ve revizyon kuyruğu" href="/design"/>}
         <QuickLink icon="logistics" title={uiText("Lojistik")} detail="Canlı kurye, rota ve teslimat" href="/logistics"/>
-        <QuickLink icon="shield" title={uiText("Operasyon Sağlığı")} detail="Hata ve pilot telemetry" href="/ops-health"/>
+        {canAccessWorkspaceRoute(workspace, "/ops-health") && <QuickLink icon="shield" title={uiText("Operasyon Sağlığı")} detail="Hata ve pilot telemetry" href="/ops-health"/>}
       </UiNode>
     </UiNode>);
 }

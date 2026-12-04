@@ -1,42 +1,24 @@
 "use client";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "@/lib/i18n/UiLink";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { BrandLogo } from "./BrandLogo";
-import ModuleWorkcard from "./ModuleWorkcard";
 import ModuleNavigation from "./ModuleNavigation";
-import DentayaIcon, { type DentayaIconName } from "./DentayaIcon";
-import LanguageSettings from "./LanguageSettings";
+import DentayaIcon from "./DentayaIcon";
+import LanguageSettings, { LanguageSelect } from "./LanguageSettings";
 import ExperienceSettings from "./ExperienceSettings";
 import AyaPreferencesPanel from "./ai/AyaPreferencesPanel";
 import LogoPicker from "./LogoPicker";
 import CustomizationPanel from "./CustomizationPanel";
-import { professionalShellText } from '@/lib/i18n/professional-shell';
 import { desktopShellText } from '@/lib/i18n/desktop-shell';
 import { DENTAYA_RELEASE } from '@/lib/release';
 import { ayaHrefFromPathname } from '@/lib/aya-module-navigation';
+import { isCurrentModule, moduleDestinationLabel, moduleDestinations, workspaceModuleTree, type ModuleDestination, type ModuleNode } from '@/lib/module-navigation';
+import { workspaceText } from '@/lib/i18n/workspace-rc64';
+import { isStandaloneWorkspacePage, useWorkspaceSession } from './WorkspaceSession';
 import './desktop-shell.css';
-const MODULES: Record<string, [
-    string,
-    string
-]> = {
-    "pilot-flow": ["Pilot Akış Merkezi", "Doğrulama kayıtları"],
-    "pilot-check": ["Sistem Kontrolü", "Pilot kontrolü"],
-    "ops-health": ["Operasyon Sağlığı", "Olay akışı"],
-    "release-check": ["RC Kontrolü", "Ürün sürümü"],
-    training: ["Demo ve eğitim", "Gerçek taramalar ve kurgusal hasta senaryoları"],
-    twin: ["Dijital model", "Hasta modelleri ve sürümleri"],
-    community: ["Topluluk", "Meslektaşlar, forum ve makaleler"],
-    cases: ["Vakalar", "Vaka kayıtları ve süreç takibi"], patients: ["Hastalar", "Hasta kayıtları ve vaka geçmişi"],
-    scans: ["Taramalar", "Dijital modeller ve tarama kayıtları"], "scan-studio": ["Tarama stüdyosu", "Model inceleme ve tarama kontrolleri"],
-    appointments: ["Randevular", "Takvim ve günlük plan"], finance: ["Finans", "Teklifler ve ödeme takibi"],
-    messages: ["Mesajlar", "Ekip ve vaka görüşmeleri"], notifications: ["Bildirimler", "Güncellemeler ve bekleyen işler"],
-    team: ["Ekip", "Üyeler ve çalışma alanı erişimi"], labs: ["Laboratuvar", "Laboratuvar bağlantıları"],
-    logistics: ["Lojistik", "Teslimat ve sevkiyat takibi"], operations: ["İş takibi", "Günlük iş akışı"],
-    settings: ["Ayarlar", "Çalışma alanını kişiselleştir"], clinic: ["Klinik", "Klinik çalışma alanı"], lab: ["Laboratuvar", "Laboratuvar çalışma alanı"],
-};
 type Preferences = {
     compact: boolean;
     navigation: boolean;
@@ -58,29 +40,26 @@ export default function WorkspaceChrome({ children }: {
     children: ReactNode;
 }) {
     const { t: uiText, locale } = useTranslation();
-    const copy = professionalShellText(locale), desktopCopy=desktopShellText(locale);
+    const desktopCopy = desktopShellText(locale);
+    const copy = workspaceText(locale);
     const pathname = usePathname();
-    const currentModule = MODULES[pathname.split("/")[1]];
-    const isCad=pathname==='/design'||pathname==='/cad';
-    const isScan=pathname==='/scan-studio';
-    const isWorkbench=isCad||isScan;
-    const isWorkspace=pathname==='/workspace',isAya=pathname==='/ai';
-    const isLibrary=pathname==='/cad-library';
-    const isDesktop=Boolean(currentModule)||isCad||isWorkspace||isAya||isLibrary;
-    const available=isDesktop||pathname==='/';
-    const moduleKey=pathname.split('/')[1];
-    const ayaHref=ayaHrefFromPathname(pathname);
-    const moduleLabel=currentModule?uiText(currentModule[0]):isCad?'DentAYA Design':isAya?'AYA':isLibrary?uiText('Form kütüphanesi'):desktopCopy.workManager;
+    const { workspace, workspaces } = useWorkspaceSession();
+    const isCad = pathname === '/design' || pathname === '/cad';
+    const isScan = pathname === '/scan-studio';
+    const isWorkbench = isCad || isScan;
+    const isWorkspace = pathname === '/workspace', isAya = pathname === '/ai';
+    const isDesktop = !isStandaloneWorkspacePage(pathname);
+    const moduleKey = pathname.split('/')[1];
+    const menuNodes = useMemo(() => workspaceModuleTree(workspace), [workspace]);
+    const railItems = useMemo(() => menuNodes.filter((node): node is ModuleDestination => node.kind === 'module'), [menuNodes]);
     const [preferences, setPreferences] = useState(defaults);
     const [tab, setTab] = useState("appearance");
     const [message, setMessage] = useState("");
     const [online,setOnline]=useState(true);
     const moduleMenu=useRef<HTMLDialogElement>(null);
     const moduleMenuTrigger=useRef<HTMLElement|null>(null);
-    const menuButton=useRef<HTMLButtonElement>(null);
     const dialog = useRef<HTMLDialogElement>(null);
     const preferencesTrigger=useRef<HTMLElement|null>(null);
-    const preferencesButton=useRef<HTMLButtonElement>(null);
     useEffect(() => { dialog.current?.close();moduleMenu.current?.close(); }, [pathname]);
     useEffect(()=>{
         const network=()=>setOnline(navigator.onLine);
@@ -88,20 +67,25 @@ export default function WorkspaceChrome({ children }: {
         return()=>{window.removeEventListener('online',network);window.removeEventListener('offline',network);};
     },[]);
     function openModuleMenu(){
-        if(document.querySelector('dialog[open]'))return;
+        if (!moduleMenu.current || document.querySelector('dialog[open]')) return;
         moduleMenuTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
         moduleMenu.current?.showModal();
         moduleMenu.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     }
     function restoreModuleMenuFocus(){
-        const trigger=moduleMenuTrigger.current??menuButton.current;
+        const trigger=moduleMenuTrigger.current;
         const active=document.activeElement;
         // Native close restores focus before its queued close event; preserve any newer focus choice.
         const needsFocus=!active||!active.isConnected||active===document.body||active===document.documentElement||moduleMenu.current?.contains(active);
         if(needsFocus&&!document.querySelector('dialog[open]')&&trigger?.isConnected)trigger.focus();
     }
     useEffect(()=>{
-        const keyboard=(event:KeyboardEvent)=>{if(isDesktop&&event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key.toLowerCase()==='m'){event.preventDefault();openModuleMenu();}};
+        const keyboard = (event: KeyboardEvent) => {
+            const key = event.key.toLowerCase();
+            const shortcut = event.altKey && !event.ctrlKey && !event.metaKey && key === 'm';
+            const search = !event.altKey && (event.ctrlKey || event.metaKey) && key === 'k';
+            if (isDesktop && (shortcut || search)) { event.preventDefault(); openModuleMenu(); }
+        };
         window.addEventListener('keydown',keyboard);window.addEventListener('dentaya:open-modules',openModuleMenu);return()=>{window.removeEventListener('keydown',keyboard);window.removeEventListener('dentaya:open-modules',openModuleMenu);};
     },[isDesktop]);
     function openPreferences() {
@@ -110,7 +94,7 @@ export default function WorkspaceChrome({ children }: {
         dialog.current?.showModal();
     }
     function restorePreferencesFocus(){
-        const trigger=preferencesTrigger.current??preferencesButton.current;
+        const trigger=preferencesTrigger.current;
         const active=document.activeElement;
         const needsFocus=!active||!active.isConnected||active===document.body||active===document.documentElement||dialog.current?.contains(active);
         if(needsFocus&&!document.querySelector('dialog[open]')&&trigger?.isConnected)trigger.focus();
@@ -139,16 +123,16 @@ export default function WorkspaceChrome({ children }: {
         document.documentElement.dataset.workspaceReducedMotion = String(preferences.reducedMotion);
     }, [preferences]);
     useEffect(() => {
-        const open = () => { if (available) openPreferences(); };
-        const keyboard = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+        const open = () => { if (isDesktop) openPreferences(); };
+        const keyboard = (event: KeyboardEvent) => { if (isDesktop && (event.ctrlKey || event.metaKey) && event.key === ",") {
             event.preventDefault();
             open();
         } };
         window.addEventListener("keydown", keyboard);
         window.addEventListener("dentaya:open-preferences", open);
-        const unsubscribe = window.dentayaDesktop?.onOpenPreferences(open);
+        const unsubscribe = window.dentayaDesktop?.onOpenPreferences?.(open);
         return () => { window.removeEventListener("keydown", keyboard); window.removeEventListener("dentaya:open-preferences", open); unsubscribe?.(); };
-    }, [available]);
+    }, [isDesktop]);
     function update(patch: Partial<Preferences>) {
         const next = { ...preferences, ...patch };
         setPreferences(next);
@@ -161,55 +145,85 @@ export default function WorkspaceChrome({ children }: {
         }
     }
     return <>
-    {isDesktop ? <UiNode as="div" className={`desktop-shell professional-chrome ${isCad?'desktop-shell--cad':isScan?'desktop-shell--scan':''}`} data-desktop-module={moduleKey}>
-      {!isWorkbench&&<UiNode as="header" className="desktop-titlebar" translateChildren={false}>
+    {isDesktop ? <UiNode as="div" className={`desktop-shell professional-chrome ${isCad ? 'desktop-shell--cad' : isScan ? 'desktop-shell--scan' : ''}`} data-desktop-module={moduleKey} data-workspace-type={workspace?.type ?? 'local'}>
+      {!isWorkbench && <UiNode as="header" className="desktop-titlebar" translateChildren={false}>
         <UiNode as="div" className="desktop-brand-area">
-          <UiNode as="button" ref={menuButton} type="button" onClick={openModuleMenu} title={desktopCopy.menuHint} aria-haspopup="dialog" aria-controls="desktop-module-menu" className="desktop-modules-button"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><UiNode as="span">{desktopCopy.modules}</UiNode><UiNode as="kbd" translateChildren={false}>{desktopCopy.menuHint}</UiNode></UiNode>
-          <Link href="/workspace" className="desktop-brand" aria-label="DentAYA"><BrandLogo width={124} height={28} priority/></Link>
+          <UiNode as="button" type="button" className="workspace-mobile-search desktop-icon-button" aria-label={copy.moduleSearch} title={desktopCopy.menuHint} aria-haspopup="dialog" aria-controls="desktop-module-menu" onClick={openModuleMenu}><DentayaIcon name="search" size={17}/></UiNode>
+          <UiNode as="span" className="desktop-brand"><BrandLogo width={124} height={28} priority/></UiNode>
         </UiNode>
-        <UiNode as="nav" className="desktop-document-tabs" aria-label={desktopCopy.workspaces} translateChildren={false}>
-          <Link href="/workspace" aria-current={isWorkspace?'page':undefined}><DentayaIcon name="case" size={15}/><UiNode as="span">{desktopCopy.workManager}</UiNode></Link>
-          <Link href="/design" aria-current={isCad?'page':undefined}><DentayaIcon name="design" size={15}/><UiNode as="span">{desktopCopy.design}</UiNode></Link>
-          <Link href={ayaHref} aria-current={isAya?'page':undefined}><DentayaIcon name="ai" size={15}/><UiNode as="span">{desktopCopy.assistant}</UiNode></Link>
-          {!isWorkspace&&!isCad&&!isAya&&<Link href={pathname} aria-current="page"><UiNode as="span">{moduleLabel}</UiNode></Link>}
+        <UiNode as="div" className="workspace-title" title={workspace?.name ?? copy.localStart}>
+          <UiNode as="strong">{workspace?.name ?? copy.localStart}</UiNode>
+          {workspace && <UiNode as="span">{copy[workspace.type]}</UiNode>}
         </UiNode>
         <UiNode as="div" className="desktop-titlebar-actions">
-          <UiNode as="button" ref={preferencesButton} type="button" onClick={openPreferences} aria-label={desktopCopy.preferences} title={copy.appearance}><DentayaIcon name="settings" size={17}/></UiNode>
+          <LanguageSelect compact/>
+          {workspaces.length > 1 && <Link href="/workspace-entry?choose=1" title={copy.switch} aria-label={copy.switch}><DentayaIcon name="switch" size={17}/></Link>}
         </UiNode>
       </UiNode>}
-      <UiNode as="div" className={`desktop-workspace module-workspace ${isWorkbench||!preferences.navigation?'module-workspace--wide':''}`}>
-        {!isWorkbench&&preferences.navigation&&<UiNode as="aside" className="module-navigation desktop-module-navigation" aria-label={desktopCopy.modules} translateChildren={false}>
-          <UiNode as="nav" className="studio-activity-dock" aria-label={desktopCopy.workspaces}>
-            {([['/workspace', desktopCopy.workManager, 'case'], ['/design', desktopCopy.design, 'design'], ['/patients', uiText('Hastalar'), 'patient'], ['/scans', uiText('Taramalar'), 'scan'], ['/messages', uiText('Mesajlar'), 'message'], ['/finance', uiText('Finans'), 'finance'], ['/ai', 'AYA', 'ai']] as [string, string, DentayaIconName][]).map(([href,label,icon]) => <Link href={href==='/ai'?ayaHref:href} key={href} aria-current={pathname===href||pathname.startsWith(href+'/')?'page':undefined} title={label}><UiNode as="span" className="studio-dock-icon" data-icon={icon}><DentayaIcon name={icon} size={25}/></UiNode><UiNode as="span">{label}</UiNode></Link>)}
+      <UiNode as="div" className={`desktop-workspace module-workspace ${isWorkbench ? 'module-workspace--wide' : ''} ${!preferences.navigation ? 'module-workspace--collapsed' : ''}`}>
+        {!isWorkbench && <UiNode as="aside" className="module-navigation desktop-module-navigation" translateChildren={false}>
+          <UiNode as="div" className="workspace-navigation-controls">
+            <UiNode as="button" type="button" title={`${copy.moduleSearch} · ${desktopCopy.menuHint}`} aria-label={copy.moduleSearch} aria-haspopup="dialog" aria-controls="desktop-module-menu" onClick={openModuleMenu}><DentayaIcon name="search" size={17}/><UiNode as="span">{copy.moduleSearch}</UiNode></UiNode>
+            <UiNode as="button" type="button" aria-label={desktopCopy.toggleNavigation} title={desktopCopy.toggleNavigation} aria-controls="workspace-module-links" aria-pressed={preferences.navigation} onClick={() => update({ navigation: !preferences.navigation })}><DentayaIcon name="sidebar" size={17}/></UiNode>
           </UiNode>
-          <UiNode as="div" className="studio-dock-bottom"><Link href="/settings" title={uiText('Ayarlar')} aria-label={uiText('Ayarlar')}><DentayaIcon name="settings" size={23}/></Link></UiNode>
+          <Suspense fallback={null}><WorkspaceRail items={railItems} pathname={pathname} compact={!preferences.navigation}/></Suspense>
         </UiNode>}
         <UiNode as="div" className="module-body desktop-document">
           <UiNode as="div" className={`module-content desktop-content ${isWorkspace?'desktop-content--manager':''} ${isCad?'desktop-content--cad':isScan?'desktop-content--scan':''} ${isAya?'desktop-content--aya':''}`}>
             {children}
-            {currentModule&&!isScan&&<ModuleWorkcard key={moduleKey} module={moduleKey}/>}
           </UiNode>
         </UiNode>
       </UiNode>
       {!isWorkbench&&<UiNode as="footer" className="desktop-statusbar" translateChildren={false}>
-        <UiNode as="span" className="desktop-status-module"><DentayaIcon name="shield" size={12}/>{moduleLabel}</UiNode>
+        <Suspense fallback={null}><WorkspaceStatusModule pathname={pathname} nodes={menuNodes}/></Suspense>
         <UiNode as="span" className="desktop-network-status"><UiNode as="i" data-online={online} aria-hidden="true"/>{online?desktopCopy.networkAvailable:desktopCopy.offline}</UiNode>
         <UiNode as="code">{DENTAYA_RELEASE.version.replace('1.0.0-rc.','RC')}</UiNode>
       </UiNode>}
-      <UiNode as="dialog" ref={moduleMenu} id="desktop-module-menu" className="desktop-module-menu" aria-label={desktopCopy.modules} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();moduleMenu.current?.close();}}} onClick={event=>{if(event.target===moduleMenu.current)moduleMenu.current?.close();}} onClose={restoreModuleMenuFocus}>
-        <UiNode as="header" translateChildren={false}><UiNode as="strong">{desktopCopy.modules}</UiNode><UiNode as="button" type="button" aria-label={desktopCopy.closeMenu} onClick={()=>moduleMenu.current?.close()}>✕</UiNode></UiNode>
-        <UiNode as="div" onClick={event=>{if((event.target as HTMLElement).closest('a'))moduleMenu.current?.close();}}><ModuleNavigation pathname={pathname}/></UiNode>
+      <UiNode as="dialog" ref={moduleMenu} id="desktop-module-menu" className="desktop-module-menu" aria-label={copy.moduleSearch} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();moduleMenu.current?.close();}}} onClick={event=>{if(event.target===moduleMenu.current)moduleMenu.current?.close();}} onClose={restoreModuleMenuFocus}>
+        <UiNode as="header" translateChildren={false}><UiNode as="strong">{copy.moduleSearch}</UiNode><UiNode as="button" type="button" aria-label={desktopCopy.closeMenu} onClick={()=>moduleMenu.current?.close()}>✕</UiNode></UiNode>
+        <UiNode as="div" onClick={event=>{if((event.target as HTMLElement).closest('a'))moduleMenu.current?.close();}}><Suspense fallback={null}><WorkspaceModuleMenu pathname={pathname} nodes={menuNodes}/></Suspense></UiNode>
       </UiNode>
     </UiNode> : children}
-    {available && !isDesktop && <UiNode as="button" ref={preferencesButton} className="workspace-settings-trigger" title="Hızlı ayarlar · Ctrl+," onClick={openPreferences}><DentayaIcon name="settings" size={16}/> {uiText(" Görünüm")}</UiNode>}
-    {available && <UiNode as="dialog" ref={dialog} className="workspace-settings" aria-labelledby="workspace-settings-title" onClose={restorePreferencesFocus} onClick={event => { if (event.target === dialog.current)
+    {isDesktop && <UiNode as="dialog" ref={dialog} className="workspace-settings" aria-labelledby="workspace-settings-title" onClose={restorePreferencesFocus} onClick={event => { if (event.target === dialog.current)
             dialog.current?.close(); }}>
-      <UiNode as="div" className="workspace-settings-inner"><UiNode as="header"><UiNode as="div"><UiNode as="small">ÇALIŞMA ALANIN</UiNode><UiNode as="h2" id="workspace-settings-title">{uiText("Sana göre DentAYA")}</UiNode><UiNode as="p">{uiText("Ekrandan ayrılmadan düzenle.")}</UiNode></UiNode><UiNode as="button" autoFocus aria-label={uiText("Ayarları kapat")} onClick={() => dialog.current?.close()}>✕</UiNode></UiNode>
+      <UiNode as="div" className="workspace-settings-inner"><UiNode as="header"><UiNode as="div"><UiNode as="h2" id="workspace-settings-title" translateChildren={false}>{desktopCopy.preferences}</UiNode></UiNode><UiNode as="button" autoFocus aria-label={uiText("Ayarları kapat")} onClick={() => dialog.current?.close()}>✕</UiNode></UiNode>
       <UiNode as="nav" role="tablist" aria-label={uiText("Ayar kategorileri")} onKeyDown={navigatePreferenceTabs}>{PREFERENCE_TABS.map(([id, label]) => <UiNode as="button" type="button" role="tab" key={id} id={`workspace-preference-tab-${id}`} aria-selected={tab===id} aria-controls={`workspace-preference-panel-${id}`} tabIndex={tab===id?0:-1} onClick={() => setTab(id)}>{uiText(label)}</UiNode>)}</UiNode>
-      <UiNode as="div" role="tabpanel" id={`workspace-preference-panel-${tab}`} aria-labelledby={`workspace-preference-tab-${tab}`} tabIndex={0} className="workspace-settings-content">{tab === "language" ? <LanguageSettings /> : tab === "appearance" ? <CustomizationPanel /> : tab === "brand" ? <LogoPicker /> : tab === "experience" ? <ExperienceSettings /> : tab === "aya" ? <AyaPreferencesPanel /> : <UiNode as="div" className="workspace-options"><UiNode as="h3">Daha rahat bir çalışma alanı</UiNode><UiNode as="p">Tercihler bu cihazdaki modül ekranlarında uygulanır.</UiNode>
+      <UiNode as="div" role="tabpanel" id={`workspace-preference-panel-${tab}`} aria-labelledby={`workspace-preference-tab-${tab}`} tabIndex={0} className="workspace-settings-content">{tab === "language" ? <LanguageSettings /> : tab === "appearance" ? <CustomizationPanel /> : tab === "brand" ? <LogoPicker /> : tab === "experience" ? <ExperienceSettings /> : tab === "aya" ? <AyaPreferencesPanel /> : <UiNode as="div" className="workspace-options">
         {([["navigation", desktopCopy.activityRail, desktopCopy.activityRailDetail], ["compact", "Sıkı yerleşim", "Modül çerçevesindeki boşlukları azalt."], ["reducedMotion", "Hareketi azalt", "Animasyon ve geçişleri azalt."]] as const).map(([id, label, detail]) => <UiNode as="label" key={id}><UiNode data-dy-copy-stack as="span"><UiNode as="strong">{uiText(label)}</UiNode><UiNode as="small">{uiText(detail)}</UiNode></UiNode><UiNode as="input" type="checkbox" checked={preferences[id]} onChange={e => update({ [id]: e.target.checked })}/></UiNode>)}
         <UiNode as="p">{uiText("Hızlı ayarlar: ")}<UiNode as="kbd">Ctrl</UiNode> + <UiNode as="kbd">,</UiNode> · Kapat: <UiNode as="kbd">Esc</UiNode></UiNode><Link href="/settings" onClick={() => dialog.current?.close()}>Tüm ayarlara git →</Link><UiNode as="p" role="status">{message}</UiNode>
       </UiNode>}</UiNode></UiNode>
     </UiNode>}
   </>;
+}
+
+function WorkspaceRail({ items, pathname, compact }: { items: ModuleDestination[]; pathname: string; compact: boolean }) {
+    const { t, locale } = useTranslation();
+    const path = useWorkspaceLocation(pathname);
+    return <UiNode as="nav" aria-label={workspaceText(locale).navigation} className="workspace-module-links" id="workspace-module-links" translateChildren={false}>
+        {items.map(item => {
+            const label = moduleDestinationLabel(item, locale, t);
+            return <Link key={item.href} href={item.href === '/ai' ? ayaHrefFromPathname(pathname) : item.href} aria-current={isCurrentModule(path, item.href) ? 'page' : undefined} className="workspace-module-link" title={label} aria-label={compact ? label : undefined} translateChildren={false}>
+                <DentayaIcon name={item.icon} size={17}/><UiNode as="span">{label}</UiNode>
+            </Link>;
+        })}
+    </UiNode>;
+}
+
+function WorkspaceModuleMenu({ pathname, nodes }: { pathname: string; nodes: ModuleNode[] }) {
+    return <ModuleNavigation pathname={useWorkspaceLocation(pathname)} nodes={nodes}/>;
+}
+
+function useWorkspaceLocation(pathname: string) {
+    const view = useSearchParams().get('view');
+    return pathname === '/logistics' && view ? pathname + '?' + new URLSearchParams({ view }) : pathname;
+}
+
+function WorkspaceStatusModule({ pathname, nodes }: { pathname: string; nodes: ModuleNode[] }) {
+    const { t, locale } = useTranslation();
+    const path = useWorkspaceLocation(pathname);
+    const selected = moduleDestinations(nodes).find(node => isCurrentModule(path, node.href));
+    const label = selected ? moduleDestinationLabel(selected, locale, t) : desktopShellText(locale).workspace;
+    return <UiNode as="span" className="desktop-status-module" translateChildren={false}>
+        <DentayaIcon name={selected?.icon ?? 'home'} size={12}/>{label}
+    </UiNode>;
 }

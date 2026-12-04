@@ -11,6 +11,7 @@ import NotificationCenter from "@/app/NotificationCenter";
 import EmptyStateCard from "@/app/EmptyStateCard";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { cents, moneyInput, paymentStateError } from "@/lib/workflow-safety";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -108,13 +109,7 @@ export default function FinancePage() {
                 return;
             }
             setUserId(user.id);
-            const { data: membership } = await supabase
-                .from("memberships")
-                .select("organization_id,role")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership } = await getActiveMembership(user.id);
             if (!membership) {
                 setMessage("Aktif kurum bulunamadı.");
                 setLoading(false);

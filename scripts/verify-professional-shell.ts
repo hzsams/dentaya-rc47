@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolvePublicConnection } from '../src/lib/public-connection';
 import { createLauncherRegistry } from '../src/lib/launcher-ownership';
 import { needsOrganizationConnection } from '../src/lib/i18n/professional-shell';
-import { filterModuleTree, isCurrentModule, MODULE_TREE, moduleAncestorIds, moduleDestinations, moduleFolderIds, normalizeModuleQuery, type ModuleNode } from '../src/lib/module-navigation';
+import { filterModuleTree, isCurrentModule, MODULE_TREE, moduleAncestorIds, moduleDestinations, moduleFolderIds, normalizeModuleQuery, workspaceModuleTree, type ModuleNode } from '../src/lib/module-navigation';
 import { moduleNavigationText } from '../src/lib/i18n/module-navigation';
 import { ayaHrefFromPathname, ayaModuleFromParam } from '../src/lib/aya-module-navigation';
 
@@ -50,4 +50,29 @@ assert.deepEqual(moduleDestinations(filterModuleTree(MODULE_TREE, 'İletişim', 
 assert.deepEqual(filterModuleTree(MODULE_TREE, 'no-such-module-rc58', label), [], 'Unmatched searches have no unrelated leaves');
 assert.equal(filterModuleTree(MODULE_TREE, '  ', label), MODULE_TREE, 'Clearing search restores the complete catalog');
 assert.equal(enCopy.folders.management, 'Management', 'New folder text has English fallback outside Turkish');
-console.log('PASS: public connection, local tools, launcher ownership, preserved module destinations, active folder paths, and nested multilingual module search.');
+const routes = (workspace: Parameters<typeof workspaceModuleTree>[0]) => moduleDestinations(workspaceModuleTree(workspace)).map(node => node.href);
+assert.deepEqual(routes(null), ['/demo', '/ai', '/settings']);
+const clinicRoutes = routes({ type: 'clinic', role: 'owner' });
+assert.ok(clinicRoutes.includes('/appointments') && clinicRoutes.includes('/scan-studio'));
+assert.ok(!clinicRoutes.includes('/design') && !clinicRoutes.includes('/cad-library'));
+const labRoutes = routes({ type: 'laboratory', role: 'technician' });
+assert.ok(labRoutes.includes('/design') && labRoutes.includes('/cad-library'));
+assert.ok(!labRoutes.includes('/patients') && !labRoutes.includes('/appointments'));
+assert.ok(!routes({ type: 'laboratory', role: 'viewer' }).includes('/design'));
+const academicRoutes = routes({ type: 'academic', role: 'viewer' });
+assert.ok(academicRoutes.includes('/academic') && academicRoutes.includes('/training'));
+assert.ok(!academicRoutes.includes('/patients'));
+const courierRoutes = routes({ type: 'courier', role: 'courier' });
+assert.deepEqual(courierRoutes, [
+  '/logistics', '/logistics?view=tasks', '/logistics?view=pickups', '/logistics?view=deliveries', '/logistics?view=map', '/logistics?view=history',
+  '/messages', '/notifications', '/ai', '/settings',
+]);
+assert.ok(routes({ type: 'courier', role: 'admin' }).includes('/logistics?view=dispatch'));
+assert.equal(isCurrentModule('/logistics?view=tasks', '/logistics'), false);
+assert.equal(isCurrentModule('/logistics?view=home', '/logistics'), true);
+assert.equal(isCurrentModule('/logistics?view=tasks', '/logistics?view=tasks'), true);
+assert.equal(isCurrentModule('/logistics?view=tasks', '/logistics?view=pickups'), false);
+for (const targets of [clinicRoutes, labRoutes, academicRoutes, courierRoutes]) {
+  assert.equal(new Set(targets).size, targets.length, 'A workspace destination appears once');
+}
+console.log('PASS: public connection, launcher ownership, multilingual search, and role-scoped workspace destinations.');

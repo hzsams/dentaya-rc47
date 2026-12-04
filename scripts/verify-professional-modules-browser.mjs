@@ -19,22 +19,37 @@ const organizations = [{ id: ids.clinic, name: 'Synthetic Clinic', org_type: 'cl
 const conversations = [ids.conversationA, ids.conversationB].map((conversationId, index) => ({ id: conversationId, clinic_org_id: ids.clinic, lab_org_id: index ? ids.labB : ids.labA, status: 'active', last_message_at: version, clinic_last_read_at: null, lab_last_read_at: null, created_at: version }));
 const message = (conversationId, index, body) => ({ id: id(1000 + index), conversation_id: conversationId, sender_user_id: ids.user, sender_org_id: ids.labA, sender_name: 'Synthetic Technician', sender_role: 'technician', body, context_case_id: null, demo_mode: false, created_at: new Date(Date.parse(version) + index * 1000).toISOString() });
 const threadA = Array.from({ length: 120 }, (_, index) => message(ids.conversationA, index, `A_HISTORY_${String(index).padStart(3, '0')}`));
+const today = new Date();
+today.setHours(15, 30, 0, 0);
+const todayAppointment = {
+  id: id(12), organization_id: ids.clinic, patient_id: ids.patient, appointment_type: 'Kontrol',
+  scheduled_at: today.toISOString(), duration_minutes: 30, status: 'confirmed', notes: null, created_at: version, updated_at: version,
+};
+const labProduction = { ...cases[0], case_number: 'CASE-PRODUCTION', title: 'Üretimde restorasyon', status: 'production' };
+const labDispatch = { ...cases[0], id: id(13), case_number: 'CASE-DISPATCH', title: 'Teslime hazır kron', status: 'ready' };
 const threadB = [message(ids.conversationB, 200, 'B_CURRENT')];
 let finance = { id: id(10), case_id: ids.caseA, patient_price: 1000.50, discount_amount: 0, paid_amount: 0, currency: 'EUR', payment_status: 'pending', overhead_pct: 20, target_margin_pct: 35, notes: null, updated_at: version };
 const quotes = [{ id: id(11), case_id: ids.caseA, amount: 100.25, currency: 'EUR', status: 'sent', notes: null, basis: {}, updated_at: version }];
 const fixture = { financeReadFailure: false, holdFinance: null, releaseFinance: null, financeWrite: 'conflict', writes: [], role: 'owner', holdA: null, releaseA: null, sendMode: 'invalid-duplicate', messageWrites: [], holdSend: null, releaseSend: null, caseMode: 'error', caseWrites: [], holdCase: null, releaseCase: null, appointmentMode: 'error', appointmentWrites: [], holdAppointment: null, releaseAppointment: null };
 const errors = [];
 let server, browser, log = '', serverExit = null;
-async function installBackend(page) {
+async function installBackend(page, organization = ids.clinic) {
   await page.route('http://127.0.0.1:54321/**', async route => {
     const req = route.request(), url = new URL(req.url()), table = url.pathname.split('/').at(-1), method = req.method();
     let status = 200, result = [];
     if (method === 'OPTIONS') result = {};
     else if (url.pathname.startsWith('/auth/')) result = { user };
-    else if (table === 'memberships') result = [{ organization_id: ids.clinic, user_id: ids.user, role: fixture.role, status: 'active' }];
+    else if (table === 'memberships') result = [{ organization_id: organization, user_id: ids.user, role: fixture.role, status: 'active' }];
     else if (table === 'profiles') result = [{ id: ids.user, full_name: 'Synthetic Dentist' }];
     else if (table === 'organizations') result = organizations.filter(row => !url.searchParams.get('id')?.startsWith('eq.') || url.searchParams.get('id') === `eq.${row.id}`);
-    else if (table === 'cases') { if (fixture.holdFinance) await fixture.holdFinance; result = cases.filter(row => !url.searchParams.get('lab_org_id') || url.searchParams.get('lab_org_id') === `eq.${row.lab_org_id}`); }
+    else if (table === 'cases') { if (fixture.holdFinance) await fixture.holdFinance; result = (organization === ids.labA ? [labProduction, labDispatch] : cases)
+      .filter(row => !url.searchParams.get('lab_org_id') || url.searchParams.get('lab_org_id') === `eq.${row.lab_org_id}`)
+      .filter(row => {
+        const status = url.searchParams.get('status');
+        if (status?.startsWith('eq.')) return row.status === status.slice(3);
+        if (status?.startsWith('in.(')) return status.slice(4, -1).split(',').includes(row.status);
+        return true;
+      }); }
     else if (table === 'patients') result = [{ id: ids.patient, external_ref: 'SYNTHETIC', first_name: 'Test', last_name: 'Patient' }];
     else if (table === 'create_case_from_patient' && method === 'POST') {
       fixture.caseWrites.push(req.postDataJSON());
@@ -47,7 +62,14 @@ async function installBackend(page) {
       if (fixture.appointmentMode === 'error') { status = 503; result = { message: 'Synthetic appointment network failure', code: 'NETWORK_TEST' }; }
       else result = [];
     }
-    else if (table === 'lab_case_quotes') {
+    else if (table === 'appointments') {
+      const range = url.searchParams.getAll('scheduled_at');
+      result = [todayAppointment].filter(row => range.every(bound => {
+        const [operator, ...chunks] = bound.split('.');
+        const edge = Date.parse(chunks.join('.'));
+        return operator === 'gte' ? Date.parse(row.scheduled_at) >= edge : Date.parse(row.scheduled_at) < edge;
+      }));
+    } else if (table === 'lab_case_quotes') {
       if (fixture.financeReadFailure) { status = 503; result = { message: 'Synthetic network failure', code: 'NETWORK_TEST' }; }
       else result = quotes;
     } else if (table === 'clinic_case_finance') {
@@ -73,8 +95,9 @@ async function installBackend(page) {
         result = rows.slice(0, Number(url.searchParams.get('limit') || 100));
       }
     }
+    const count = Array.isArray(result) ? result.length : 0;
     if (req.headers().accept?.includes('application/vnd.pgrst.object+json')) result = Array.isArray(result) ? result[0] ?? null : result;
-    await route.fulfill({ status, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' }, body: JSON.stringify(result) });
+    await route.fulfill({ status, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json', 'access-control-expose-headers': 'content-range', 'content-range': count ? `0-${count - 1}/${count}` : '*/0' }, body: method === 'HEAD' ? undefined : JSON.stringify(result) });
   });
   await page.addInitScript(({ user }) => {
     document.addEventListener('DOMContentLoaded', () => {
@@ -217,6 +240,19 @@ try {
 
   const appointmentPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); appointmentPage.setDefaultTimeout(30000); await installBackend(appointmentPage);
   await appointmentPage.goto(`${base}/appointments`);
+  await appointmentPage.getByRole('table', { name: 'Randevular', exact: true }).getByText('Kontrol').waitFor();
+  await appointmentPage.getByRole('searchbox', { name: 'Hasta veya işlem ara' }).fill('bulunmayan hasta');
+  await appointmentPage.getByText('Filtrelere uyan randevu yok.').waitFor();
+  await appointmentPage.getByRole('button', { name: 'Filtreleri temizle', exact: true }).click();
+  const todayDate = await appointmentPage.locator('.apt-period input[type="date"]').inputValue();
+  await appointmentPage.getByRole('button', { name: 'Sonraki gün', exact: true }).click();
+  assert.notEqual(await appointmentPage.locator('.apt-period input[type="date"]').inputValue(), todayDate);
+  await appointmentPage.getByRole('button', { name: 'Bugün', exact: true }).click();
+  if (process.env.DENTAYA_SCREENSHOT_DIR) {
+    await appointmentPage.setViewportSize({ width: 1920, height: 1080 });
+    await settleRenderer(appointmentPage);
+    await appointmentPage.screenshot({ path: path.join(process.env.DENTAYA_SCREENSHOT_DIR, 'rc64-clinic-appointments-1080p.png'), animations: 'disabled' });
+  }
   const addAppointment = appointmentPage.getByRole('button', { name: '+ Randevu Ekle', exact: true }).first();
   await addAppointment.click();
   const appointmentModal = appointmentPage.getByRole('dialog', { name: 'Randevu formu', exact: true });
@@ -287,6 +323,35 @@ try {
   assert.equal(await appointmentModal.getByLabel('Tarih', { exact: true }).inputValue(), futureDay);
   appointmentPage.once('dialog', dialog => dialog.accept()); await cancelAppointment.click(); await appointmentModal.waitFor({ state: 'hidden' });
   await appointmentPage.close();
+
+  for (const [route, organization, title, sample] of [
+    ['/clinic', ids.clinic, 'Klinik', 'Test Patient'],
+    ['/lab-home', ids.labA, 'Laboratuvar', 'Üretimde restorasyon'],
+  ]) {
+    const home = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    home.setDefaultTimeout(30000);
+    await installBackend(home, organization);
+    await home.goto(base + route);
+    const screen = home.locator('.workspace-home-rc64');
+    await screen.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
+    await screen.getByText(sample, { exact: true }).waitFor();
+    assert.equal(await screen.locator('table').count(), 2);
+    assert.equal(await screen.getByRole('link', { name: 'DentAYA Design', exact: true }).count(), 0);
+    if (organization === ids.labA) {
+      await screen.getByText('Teslime hazır kron', { exact: true }).waitFor();
+      assert.equal(await screen.getByRole('link', { name: 'İş Yöneticisi', exact: true }).getAttribute('href'), '/lab');
+    }
+    if (process.env.DENTAYA_SCREENSHOT_DIR) {
+      for (const [width, height] of [[1920, 1080], [3840, 2160]]) {
+        await home.setViewportSize({ width, height });
+        await settleRenderer(home);
+        assert.equal(await home.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Workspace fits ${width}×${height}`);
+        await home.screenshot({ path: path.join(process.env.DENTAYA_SCREENSHOT_DIR, `rc64${route}-${height}p.png`.replace('/', '-')), animations: 'disabled' });
+      }
+    }
+    await home.close();
+  }
+
   console.log('PASS: dirty appointment forms guard Escape/backdrop/close/Cancel/routes, pristine close has no prompt, and pending writes lock fields and trap focus.');
 
   const chat = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); chat.setDefaultTimeout(30000); await installBackend(chat);
@@ -361,6 +426,6 @@ try {
   console.log('PASS: desktop composer and Send fit 1366×768 / 1440×1000, long histories scroll internally without body growth, and mobile remains accessible without horizontal overflow.');
   console.log('PASS: newest message paging, stale thread isolation, per-recipient drafts, verified duplicate recovery and send-in-flight editing.');
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ status: 'pass', backend: 'synthetic intercepted Supabase HTTP', liveBackendVerified: false, finance: true, cases: true, casePendingCommitGuard: true, caseRetryIdentity: true, unmountedCaseResponseCannotNavigate: true, appointments: true, appointmentDirtyCloseGuards: true, appointmentPendingFocusTrap: true, messaging: true, imeEnterNeverPosts: true }));
+  console.log(JSON.stringify({ status: 'pass', backend: 'synthetic intercepted Supabase HTTP', liveBackendVerified: false, finance: true, cases: true, casePendingCommitGuard: true, caseRetryIdentity: true, unmountedCaseResponseCannotNavigate: true, appointments: true, appointmentSearchAndDateControls: true, clinicAndLaboratoryHome: true, appointmentDirtyCloseGuards: true, appointmentPendingFocusTrap: true, messaging: true, imeEnterNeverPosts: true }));
 } catch (error) { console.error(log); throw error; }
 finally { fixture.releaseFinance?.(); fixture.releaseA?.(); fixture.releaseSend?.(); fixture.releaseCase?.(); fixture.releaseAppointment?.(); if (browser) await browser.close(); if (server) { server.kill('SIGTERM'); await Promise.race([new Promise(resolve => server.once('exit', resolve)), new Promise(resolve => setTimeout(resolve, 3000))]); } }

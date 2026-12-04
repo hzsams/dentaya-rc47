@@ -4,6 +4,7 @@ import { useTranslation } from '@/lib/i18n';
 import { useEffect, useMemo, useState, type CSSProperties, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import { dy } from "@/app/dentaya-theme";
 type Org = {
     id: string;
@@ -55,13 +56,7 @@ export default function OnboardingGuide({ variant = "compact", }: Props) {
                 return;
             }
             setUserId(user.id);
-            const { data: membershipData, } = await supabase
-                .from("memberships")
-                .select("organization_id,role")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membershipData, } = await getActiveMembership(user.id);
             if (!membershipData) {
                 setLoading(false);
                 return;

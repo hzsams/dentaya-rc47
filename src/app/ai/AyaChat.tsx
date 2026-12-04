@@ -6,7 +6,7 @@ import {resolveAyaReply} from '@/lib/aya-conversation';
 import {createAyaStatusRefreshGate,selectAyaModel} from '@/lib/aya-ui-state';
 import {ayaSetupError} from '@/lib/aya-setup-status';
 import {ayaExperienceText} from '@/lib/i18n/aya-experience';
-import {ayaChatWorkspace, type AyaChatWorkspace} from '@/lib/aya-chat-workspace';
+import {getAyaChatWorkspace, type AyaChatWorkspace} from '@/lib/aya-chat-workspace';
 import {ayaChatWorkspaceText} from '@/lib/i18n/aya-chat-workspace';
 import './aya-catalog.css';
 import {readAyaKnowledge} from '@/lib/aya-knowledge';
@@ -16,17 +16,22 @@ import AyaWorkingMemoryPanel from './AyaWorkingMemoryPanel';
 import AyaSources from './AyaSources';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import DentayaIcon from '@/app/DentayaIcon';
+import { useWorkspaceSession } from '@/app/WorkspaceSession';
+import { workspaceText } from '@/lib/i18n/workspace-rc64';
+import { workspacePolicy } from '@/lib/workspace-membership';
+import { canProposeWorkspaceAction } from '../../../electron/workspace-policy.cjs';
 import Link from "@/lib/i18n/UiLink";
 import { useTranslation } from '@/lib/i18n';
 import AyaPreferencesPanel from './AyaPreferencesPanel';
 import { useAyaState, readAyaState, ayaSessionRevision, saveAyaSessionIfCurrent, deleteAyaSession, type AyaMessage } from '@/lib/aya-local-state';
 import { playExperienceCue } from '@/lib/experience-audio';
 import { approveAyaAppointmentDraft } from '@/lib/aya-appointment-draft';
-import { ayaModuleActionDestination, type ayaModuleFromParam } from '@/lib/aya-module-navigation';
+import { ayaModuleActionDestination, ayaModuleFromParam } from '@/lib/aya-module-navigation';
 type Message = AyaMessage;
-type ModuleAction={reply:Message;destination:ReturnType<typeof ayaModuleActionDestination>};
+type ModuleAction={id:Parameters<typeof ayaModuleActionDestination>[0];reply:Message;destination:ReturnType<typeof ayaModuleActionDestination>};
 type MemoryWork={turn:string;sessionId:string;baseline:string;version:number;prompt:string;answer:string;memory:ReturnType<typeof normalizeMemory>};
 type PendingMemory={requestId:string;cancelled:boolean;promise:Promise<void>};
 type LocalStatus = Awaited<ReturnType<NonNullable<NonNullable<Window['dentayaDesktop']>['localAyaStatus']>>>;
@@ -34,7 +39,11 @@ const empty: LocalStatus = { ok: false, models: [], progress: { running: false, 
 const RUNTIME_ERROR='LOCAL_RUNTIME_MISSING';
 const ERROR: Record<string, string> = { LOCAL_RUNTIME_MISSING: 'Yerel motor kontrol edilemedi.', LOCAL_BUSY: 'Model şu anda başka bir işlemde. İşlemin bitmesini bekleyin.', MODEL_MISSING: 'Seçilen model bu bilgisayarda bulunamadı. Listeyi yenileyin veya modeli indirin.', LOCAL_MODEL_REQUIRED: 'Bu model yerel metin sohbeti için uygun değil. Yerel bir metin modeli seçin.', LOCAL_CANCELLED: 'Yanıt durduruldu. Sorunuz korundu.', LOCAL_TIMEOUT: 'Model zaman aşımına uğradı. Daha küçük bir model deneyin.', LOCAL_EMPTY_RESPONSE: 'Model boş yanıt verdi. Sorunuz korundu.' };
 function OpenArrow() { return <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg>; }
-export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<typeof ayaModuleFromParam>}) {
+export default function AyaChat({sourceModule: requestedModule=null}:{sourceModule?:ReturnType<typeof ayaModuleFromParam>}) {
+    const {workspace} = useWorkspaceSession();
+    const ayaChatWorkspace = useMemo(getAyaChatWorkspace, []);
+    const contextModule = requestedModule ?? (workspace?.type === 'courier' ? ayaModuleFromParam('logistics') : null);
+    const sourceModule = canProposeWorkspaceAction(workspace, contextModule?.id) ? contextModule : null;
     const { t, locale, intlLocale } = useTranslation();
     const router=useRouter();
     const { options, sessions } = useAyaState();
@@ -67,7 +76,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
     const persistedSession=useRef<{id:string;revision:string|null}>({id:'',revision:null});
     const acceptanceLock=useRef(false);
     function rememberWorkspace(patch:Partial<AyaChatWorkspace>={}) {
-        if(!activeSession.current)return;
+        if(!ayaChatWorkspace.isCurrent()||!activeSession.current)return;
         const work:AyaChatWorkspace={id:activeSession.current,messages,workingMemory:currentMemory.current,draft,pendingQuestion,revision:persistedSession.current.revision,updatedAt:Date.now(),...patch};
         ayaChatWorkspace.remember(work,readAyaState().options.saveHistory);
     }
@@ -97,6 +106,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
         }
     }
     useEffect(() => {
+        if(!ayaChatWorkspace.isCurrent())return;
         const statusGate=statusRequests.current;
         live.current = true;
         const state=readAyaState();
@@ -137,7 +147,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
             if(pending)void window.dentayaDesktop?.localAyaCancel?.(pending).catch(()=>{});
             if(memoryRequest)void window.dentayaDesktop?.localAyaCancel?.(memoryRequest.requestId).catch(()=>{});
         };
-    }, []);
+    }, [ayaChatWorkspace]);
     useEffect(() => {
         if (!status.progress.running&&!status.ollama?.progress.running&&status.error!=='LOCAL_BUSY')
             return;
@@ -149,7 +159,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
     useEffect(() => {
         const edit=memoryEdit.current;
         memoryEdit.current=null;
-        if (!loaded)return;
+        if (!loaded||!ayaChatWorkspace.isCurrent())return;
         if(!options.saveHistory){persistedSession.current={id:sessionId,revision:ayaSessionRevision(readAyaState().sessions.find(session=>session.id===sessionId))};setSaveConflict(null);return;}
         if (messages.length||workingMemory.goal||workingMemory.decisions.length||workingMemory.openQuestions.length) {
             const expected=persistedSession.current.id===sessionId?persistedSession.current.revision:null;
@@ -168,10 +178,10 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
                 else {persistedSession.current={id:sessionId,revision:null};setSaveConflict(null);}
             }
         }
-    }, [loaded, sessionId, messages, workingMemory, options.saveHistory, copy.storageError, copy.newChat]);
+    }, [loaded, sessionId, messages, workingMemory, options.saveHistory, copy.storageError, copy.newChat, ayaChatWorkspace]);
     useEffect(()=>{
         if(loaded)ayaChatWorkspace.remember({id:sessionId,messages,workingMemory,draft,pendingQuestion,revision:persistedSession.current.revision,updatedAt:Date.now()},readAyaState().options.saveHistory);
-    },[loaded,sessionId,messages,workingMemory,draft,pendingQuestion,options.saveHistory]);
+    },[loaded,sessionId,messages,workingMemory,draft,pendingQuestion,options.saveHistory,ayaChatWorkspace]);
     useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [messages, diagnosticResult, streamingReply, busy]);
     function choose(value: string) {
         if(lock.current||acceptanceLock.current)return;
@@ -232,19 +242,20 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
     }
     function extractMemory(work:MemoryWork) {
         const api=window.dentayaDesktop;
-        if(!api?.localAyaChat||!live.current||latestTurn.current!==work.turn||activeSession.current!==work.sessionId||work.answer.length>12000)return;
+        if(!ayaChatWorkspace.isCurrent()||!api?.localAyaChat||!live.current||latestTurn.current!==work.turn||activeSession.current!==work.sessionId||work.answer.length>12000)return;
         const pending:PendingMemory={requestId:crypto.randomUUID(),cancelled:false,promise:Promise.resolve()};
         pendingMemory.current=pending;
         pending.promise=(async()=>{
             try {
                 const result=await api.localAyaChat!({task:'memory',agent:true,assistantReply:work.answer,requestId:pending.requestId,prompt:work.prompt,model,locale,detail:'concise',history:[],workingMemory:work.memory});
-                if(!result.ok||!result.workingMemory||pending.cancelled||!live.current||pendingMemory.current!==pending||latestTurn.current!==work.turn||activeSession.current!==work.sessionId||memoryVersion.current!==work.version||JSON.stringify(currentMemory.current)!==work.baseline)return;
+                if(!ayaChatWorkspace.isCurrent()||!result.ok||!result.workingMemory||pending.cancelled||!live.current||pendingMemory.current!==pending||latestTurn.current!==work.turn||activeSession.current!==work.sessionId||memoryVersion.current!==work.version||JSON.stringify(currentMemory.current)!==work.baseline)return;
                 updateMemory(result.workingMemory);
             } catch { /* Optional extraction never replaces a completed answer. */ }
             finally {if(pendingMemory.current===pending)pendingMemory.current=null;}
         })();
     }
     async function send(text = draft, forceModel = false, preserveDraft = false) {
+        if(!ayaChatWorkspace.isCurrent())return;
         const prompt = text.trim(), api = window.dentayaDesktop;
         if (!prompt || prompt.length>8000 || lock.current||acceptanceLock.current)
             return;
@@ -291,7 +302,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
             // after it has settled. The native bridge rechecks ownership/readiness.
             const canRequestModel=modelReady||status.error==='LOCAL_BUSY'&&desktop&&status.models.some(item=>item.name===model)&&!status.progress.running&&!status.ollama?.progress.running;
             const moduleContext = !preserveDraft && sourceModule ? {moduleId:sourceModule.id} : {};
-            const allowModuleActions=!preserveDraft&&!forceModel;
+            const allowModuleActions=Boolean(workspace)&&!preserveDraft&&!forceModel;
             const result = await resolveAyaReply({prompt,knowledge,history:modelHistory,workingMemory:requestMemory,options:{...requestOptions,style:detailed?'explained':requestOptions.style},locale,forceModel,allowModuleActions},{t,callModel:canRequestModel&&api?.localAyaChat?()=>Promise.race([api.localAyaChat!({ agent:false,...moduleContext,...(allowModuleActions?{allowModuleActions}:{}),workingMemory:requestMemory,requestId:id,knowledge,useMemory:!preserveDraft&&notebook.enabled,prompt, model, locale, detail: requestOptions.style === 'concise' && !detailed ? 'concise' : 'detailed', options:requestOptions, history:modelHistory }),aborted]):undefined});
             if (!live.current || requestId.current!==id)
                 return;
@@ -308,7 +319,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
             else {
                 const next:Message[]=[...previous, { role: 'user', content: prompt }, reply];
                 setMessages(next);setPendingQuestion('');setRecoveredQuestion(false);
-                if(result.openModuleId)setModuleAction({reply,destination:ayaModuleActionDestination(result.openModuleId)});
+                if(result.openModuleId&&canProposeWorkspaceAction(workspace,result.openModuleId))setModuleAction({id:result.openModuleId,reply,destination:ayaModuleActionDestination(result.openModuleId)});
                 if(result.kind==='control'&&result.workingMemory)updateMemory(result.workingMemory);
                 rememberWorkspace({messages:next,draft:'',pendingQuestion:''});
                 if(result.engine==='model')memoryWork={turn:id,sessionId,baseline:JSON.stringify(currentMemory.current),version:memoryVersion.current,prompt,answer:result.output,memory:normalizeMemory(currentMemory.current)};
@@ -346,7 +357,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
     const usingModel = modelReady || runtimeBusy;
     const interactionBusy=busy||acceptanceBusy;
     function openModule(action:ModuleAction) {
-        if(lock.current||acceptanceLock.current||moduleAction!==action||messages.at(-1)!==action.reply)return;
+        if(!ayaChatWorkspace.isCurrent()||lock.current||acceptanceLock.current||moduleAction!==action||messages.at(-1)!==action.reply||!canProposeWorkspaceAction(workspace,action.id))return;
         const {href}=action.destination;
         if(!window.dispatchEvent(new CustomEvent('dentaya:before-navigation',{cancelable:true,detail:{href}})))return;
         setModuleAction(null);
@@ -374,7 +385,7 @@ export default function AyaChat({sourceModule=null}:{sourceModule?:ReturnType<ty
     function closeSettings() { setSettingsOpen(false); settingsButton.current?.focus(); }
     return <UiNode as="section" className={`aya-chat aya-conversation-shell${settingsOpen?' aya-conversation-shell--settings':''}`} aria-label={copy.conversation} translateChildren={false}>
         <UiNode as="header" className="aya-chat-header" translateChildren={false}>
-            <UiNode as="div" translateChildren={false}><Link href={sourceModule?.href ?? '/workspace'} translateChildren={false}>← {sourceModule ? t(sourceModule.label) : copy.back}</Link><UiNode as="div" className="aya-title-row" translateChildren={false}><UiNode as="span" className="aya-core-emblem" aria-hidden="true"><UserText>A</UserText></UiNode><UiNode as="div" translateChildren={false}><UiNode as="h1">{copy.title}</UiNode><UiNode as="p">{sourceModule ? `${workspaceCopy.moduleContext} · ${t(sourceModule.label)}` : copy.subtitle}</UiNode></UiNode></UiNode></UiNode>
+            <UiNode as="div" translateChildren={false}><Link href={sourceModule?.href ?? (workspace ? workspacePolicy[workspace.type].home : '/demo')} translateChildren={false}>← {sourceModule ? t(sourceModule.label) : copy.back}</Link><UiNode as="div" className="aya-title-row" translateChildren={false}><UiNode as="span" className="aya-core-emblem" aria-hidden="true"><DentayaIcon name="ai" size={23}/></UiNode><UiNode as="div" translateChildren={false}><UiNode as="h1">{workspace?.type==='courier' ? workspaceText(locale).logisticsAya : copy.title}</UiNode><UiNode as="p">{sourceModule ? `${workspaceCopy.moduleContext} · ${t(sourceModule.label)}` : copy.subtitle}</UiNode></UiNode></UiNode></UiNode>
             <UiNode as="div" className="aya-header-actions" translateChildren={false}>
                 {sourceModule && <Link href="/ai" translateChildren={false}>{workspaceCopy.general}</Link>}
                 <UiNode as="button" type="button" disabled={interactionBusy||(!draft&&!pendingQuestion&&!diagnosticResult&&!messages.length&&!workingMemory.goal&&!workingMemory.decisions.length&&!workingMemory.openQuestions.length)} onClick={newConversation}>{copy.newChat}</UiNode>

@@ -5,9 +5,10 @@ import DentalBreakRuntime from './loading-play/DentalBreakRuntime';
 import LoadingReadingRuntime from './loading-play/LoadingReadingRuntime';
 import LanguagePackRuntime from "./LanguagePackRuntime";
 import LanguageRuntime from "./LanguageRuntime";
-import { LanguageSelect } from "./LanguageSettings";
 import ExperienceRuntime from "./ExperienceRuntime";
 import WorkspaceChrome from "./WorkspaceChrome";
+import { WorkspaceSessionProvider, WorkspaceAccess, isStandaloneWorkspacePage } from "./WorkspaceSession";
+import "./workspace-rc64.css";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { useCustomizationRuntime } from "./customization";
@@ -25,6 +26,7 @@ export default function AppRuntime({ children }: {
     useCustomizationRuntime();
     const pathname = usePathname();
     useBrandIconRuntime(pathname);
+    const standalone = isStandaloneWorkspacePage(pathname);
     const [online, setOnline] = useState(true);
     const [reconnected, setReconnected] = useState(false);
     const notices = useRef<HTMLDivElement>(null);
@@ -106,9 +108,9 @@ export default function AppRuntime({ children }: {
         };
     }, []);
     return (<>
-      <LanguageRuntime /><LanguagePackRuntime /><LanguageSelect compact/><ExperienceRuntime />
+      <LanguageRuntime /><LanguagePackRuntime /><ExperienceRuntime />
       <UiNode as="div" ref={notices} className="runtime-notices">
-      {!supabaseConfiguration.isConfigured && needsOrganizationConnection(pathname) ? (<UiNode as="div" translateChildren={false} className="runtime-notice runtime-notice--setup" role="status">
+      {!standalone && !supabaseConfiguration.isConfigured && needsOrganizationConnection(pathname) ? (<UiNode as="div" translateChildren={false} className="runtime-notice runtime-notice--setup" role="status">
           <UiNode as="strong">{supabaseConfiguration.status === 'invalid' ? copy.invalidTitle : copy.setupTitle}</UiNode>
           <UiNode as="span">{supabaseConfiguration.status === 'invalid' ? copy.invalidDescription : copy.setupDescription}</UiNode>
           <UiNode as="details"><UiNode as="summary">{copy.setupDetails}</UiNode><UiNode as="p">{copy.setupTechnical}</UiNode></UiNode>
@@ -123,9 +125,8 @@ export default function AppRuntime({ children }: {
         </UiNode>) : null}
       </UiNode>
       <UiNode as="div" id="main-content" className="app-content" tabIndex={-1} style={{ '--desktop-notice-height': `${noticeHeight}px` } as CSSProperties}>
-        <WorkspaceChrome>{children}</WorkspaceChrome>
-        <LoadingReadingRuntime/>
-        <DentalBreakRuntime/>
+        <WorkspaceSessionProvider><WorkspaceAccess><WorkspaceChrome>{children}</WorkspaceChrome></WorkspaceAccess></WorkspaceSessionProvider>
+        {!standalone && <><LoadingReadingRuntime/><DentalBreakRuntime/></>}
       </UiNode>
     </>);
 }

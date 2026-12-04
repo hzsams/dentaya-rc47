@@ -9,6 +9,7 @@ import ConnectionStatus from "@/app/ConnectionStatus";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import ValidationCenter from "./ValidationCenter";
 import "./validation-center.css";
 type OrgType = "clinic" | "laboratory" | "courier";
@@ -104,13 +105,7 @@ export default function PilotFlowPage() {
                 router.replace("/workspace");
                 return;
             }
-            const { data: membershipData, error: membershipError, } = await supabase
-                .from("memberships")
-                .select("organization_id,role")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membershipData, error: membershipError, } = await getActiveMembership(user.id);
             if (membershipError ||
                 !membershipData) {
                 setMessage(dentayaError(membershipError, "Aktif kurum üyeliği bulunamadı."));

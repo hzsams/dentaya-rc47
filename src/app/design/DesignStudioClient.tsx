@@ -21,6 +21,7 @@ import CadWorkbench from "./CadWorkbench";
 import CadSceneControls from "./CadSceneControls";
 import {allCadVisible,viewDefaults,workingJaw,EMPTY_CAD_SCENE,type CadSceneState} from '@/lib/cad-view-state';
 import CadFloatingPanel from "./CadFloatingPanel";
+import CadCommandPalette from "./CadCommandPalette";
 import CadContextMenu from "./CadContextMenu";
 import CadBrushPresets from "./CadBrushPresets";
 import CadIcon, { type CadIconName } from "./CadIcon";
@@ -41,9 +42,11 @@ import { dentayaError } from "@/lib/dentaya-errors";
 import { acknowledgeCadRecoveryDraft, deleteCadRecoveryDraft, isCadRecoveryDraftAcknowledged, loadCadRecoveryDraft, makeCadRecoveryKey, pruneCadRecoveryDrafts, saveCadRecoveryDraft, type CadRecoveryDraft, } from "@/lib/cad-recovery";
 import {encodeCadWorkspace,sameCadJson} from '@/lib/cad-project-state';
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import { dy, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
 import ConnectionStatus from "@/app/ConnectionStatus";
-import { DENTAYA_CAD_TOOL_MATRIX, cadAvailabilityLabel, cadInspectionCatalogCopy, type CadToolMatrixItem, } from "@/lib/dentaya-cad-tool-matrix";
+import { DENTAYA_CAD_TOOL_MATRIX, cadInspectionCatalogCopy, type CadToolMatrixItem, } from "@/lib/dentaya-cad-tool-matrix";
 import CadJobSetupPanel from "./CadJobSetupPanel";
 import CadLibraryDialog from "../cad-library/CadLibraryDialog";
 import type {CadLibraryForm} from "@/lib/cad-form-library";
@@ -58,6 +61,7 @@ type CaseRow = {
     id: string;
     case_number: string;
     patient_id: string;
+    clinic_org_id: string;
     patient_reference: string;
     title: string;
     case_type: string;
@@ -337,13 +341,12 @@ export default function DesignStudioClient() {
         return () => window.removeEventListener('keydown', key);
     }, []);
     const [toolLibraryOpen, setToolLibraryOpen] = useState(false);
+    const closeToolPalette = useCallback(() => setToolLibraryOpen(false), []);
     const [inspectionOpen,setInspectionOpen] = useState(false);
     const [inspectionTab,setInspectionTab] = useState<'light'|'surface'|'section'|'camera'>('light');
     const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
     const [shortcutEditOpen, setShortcutEditOpen] = useState(false);
     const [shortcutBindings, setShortcutBindings] = useState<CadShortcutBindings>(DEFAULT_CAD_SHORTCUT_BINDINGS);
-    const [toolSearch, setToolSearch] = useState("");
-    const [toolCategory, setToolCategory] = useState("Tümü");
     const [loading, setLoading] = useState(true);
     const [contextLoading, setContextLoading] = useState(false);
     const [contextLoadError,setContextLoadError]=useState('');
@@ -518,16 +521,6 @@ export default function DesignStudioClient() {
         const step = item.activation?.startsWith('stage:') ? STEPS.find(step => step.id === item.activation?.slice(6)) : null;
         return step ? { ...item, label: step.label, description: step.description } : item;
     }).filter(item => cadActivationAllowed(item.activation, activeStep.id, workspaceMode, hasBridge, panelTab)&&(!item.activation?.startsWith('view:')||activeViews.includes(item.activation.slice(5) as CadViewMode))), [activeStep.id, workspaceMode, hasBridge, panelTab,activeViews,locale]);
-    const filteredToolMatrix = useMemo(() => {
-        const query = toolSearch.trim().toLocaleLowerCase(intlLocale());
-        return availableCommands.filter((item) => {
-            const categoryOk = toolCategory === "Tümü" || item.category === toolCategory;
-            const queryOk = !query || `${uiText(item.label)} ${uiText(item.description)} ${uiText(item.group)} ${uiText(item.category)} ${item.label} ${item.description}`
-                .toLocaleLowerCase(intlLocale())
-                .includes(query);
-            return categoryOk && queryOk && item.availability === "live" && Boolean(item.activation);
-        });
-    }, [availableCommands, toolCategory, toolSearch, uiText, intlLocale]);
     useEffect(() => {
         // A delayed save acknowledgement may contain the previous task.
         // Keep the panel on the current editable task while that save completes.
@@ -585,13 +578,7 @@ export default function DesignStudioClient() {
                 return;
             }
             setUser(current=>current?.id===currentUser.id?current:currentUser);
-            const { data: membership, error: membershipError } = await supabase
-                .from("memberships")
-                .select("organization_id")
-                .eq("user_id", currentUser.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership, error: membershipError } = await getActiveMembership(currentUser.id);
             if(!active)return;
             if (membershipError || !membership) {
                 setBlocked(dentayaError(membershipError, "Aktif kurum bulunamadı."));
@@ -611,14 +598,14 @@ export default function DesignStudioClient() {
             }
             const currentOrg = orgData as Org;
             setOrg(current=>current&&sameCadJson(current,currentOrg)?current:currentOrg);
-            if (currentOrg.org_type !== "laboratory") {
+            if (!canAccessWorkspaceRoute({type:currentOrg.org_type,role:membership.role}, "/design")) {
                 setBlocked("DentAYA CAD çalışma alanı laboratuvar CAD kullanıcılarına aittir. Klinik tasarımı vaka ekranından inceler, onaylar veya revizyon ister.");
                 setLoading(false);
                 return;
             }
             const { data: caseData, error: caseError } = await supabase
                 .from("cases")
-                .select("id,case_number,patient_id,patient_reference,title,case_type,status,priority,due_date,tooth_codes,material,shade,clinical_notes")
+                .select("id,case_number,patient_id,clinic_org_id,patient_reference,title,case_type,status,priority,due_date,tooth_codes,material,shade,clinical_notes")
                 .eq("lab_org_id", currentOrg.id)
                 .neq("status", "cancelled")
                 .order("updated_at", { ascending: false });
@@ -663,6 +650,7 @@ export default function DesignStudioClient() {
                 .from("scan_sessions")
                 .select("id,scan_ref,patient_id,case_id,arch,captured_at,file_name,storage_bucket,storage_path,scanner_brand,scanner_model,scan_origin,scan_purpose")
                 .eq("patient_id", activeCase.patient_id)
+                .or(`case_id.eq.${activeCase.id},and(case_id.is.null,captured_by_org_id.eq.${activeCase.clinic_org_id}),captured_by_org_id.eq.${activeOrg.id}`)
                 .order("captured_at", { ascending: false }),
             supabase
                 .from("attachments")
@@ -673,6 +661,7 @@ export default function DesignStudioClient() {
                 .from("design_projects")
                 .select("id,case_id,lab_org_id,source_scan_id,title,restoration_type,tooth_codes,material,shade,workflow_stage,status,settings,margin_points,measurements,updated_at")
                 .eq("case_id", activeCase.id)
+                .eq("lab_org_id", activeOrg.id)
                 .maybeSingle(),
         ]);
         if(sequence!==contextSequence.current.value)return;
@@ -902,7 +891,7 @@ export default function DesignStudioClient() {
         function isTypingTarget(target: EventTarget | null) {
             const element = target as HTMLElement | null;
             return Boolean(element &&
-                (["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) || element.isContentEditable));
+                (["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) || element.isContentEditable || element.closest?.('.cad-command-browser')));
         }
         function selectToolFromShortcut(nextTool: CadTool, label: string) {
             if (!cadReady) { setStatus("Modelin yüklenmesini bekleyin."); return; }
@@ -929,7 +918,7 @@ export default function DesignStudioClient() {
             });
         }
         function onKeyDown(event: KeyboardEvent) {
-            if (exiting || submitting || isTypingTarget(event.target) || event.altKey || event.defaultPrevented || setupOpen || toolLibraryOpen || contextPoint || document.querySelector('dialog[open]'))
+            if (exiting || submitting || isTypingTarget(event.target) || event.altKey || event.defaultPrevented || setupOpen || contextPoint || document.querySelector('dialog[open]'))
                 return;
             const key = event.key.toLowerCase();
             const mod = event.ctrlKey || event.metaKey;
@@ -1100,7 +1089,7 @@ export default function DesignStudioClient() {
         };
         // Shortcut handlers intentionally track active tool/workflow state.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeStepIndex, activeTools, activeViews, activeStepId, panelTab, workspaceMode, stagePolicy.tabs, hasBridge, jobSetup.complete, gates.source, gates.margin, project?.workflow_stage, shortcutBindings, tool, setupOpen, toolLibraryOpen, contextPoint, cadReady, exiting]);
+    }, [activeStepIndex, activeTools, activeViews, activeStepId, panelTab, workspaceMode, stagePolicy.tabs, hasBridge, jobSetup.complete, gates.source, gates.margin, project?.workflow_stage, shortcutBindings, tool, setupOpen, contextPoint, cadReady, exiting]);
     async function saveProject(showMessage = true):Promise<boolean> {
         const requestedProject=project?.id;if(!requestedProject)return false;
         const task=async()=>{
@@ -1568,7 +1557,7 @@ export default function DesignStudioClient() {
             setStatus(`${item.label}: bu araç tam geometri çekirdeği gerektiriyor. Tool Suite içinde şartname olarak hazır.`);
             return;
         }
-        if(activation==='command:export-stl'){downloadWorkingStl();setToolLibraryOpen(false);return;}
+        if(activation==='command:export-stl'){downloadWorkingStl();return;}
         if(activation.startsWith('inspection:')){
             if(workspaceMode!=='expert')return;
             const command=activation.slice(11);
@@ -1581,89 +1570,73 @@ export default function DesignStudioClient() {
                 const toggles={flashlight:'inspection_flashlight',edges:'inspection_edges',normals:'inspection_normals',faceted:'inspection_faceted',interior:'inspection_interior'} as const;
                 if(command in toggles){const key=toggles[command as keyof typeof toggles];setSettings(current=>({...current,[key]:!current[key]}));}
             }
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:job-setup") {
             setSetupOpen(true);
-            setToolLibraryOpen(false);
             setStatus("İş Tanımı açıldı · restorasyon, kron formu ve attachment seçimini düzenle.");
             return;
         }
         if (activation.startsWith("tool:")) {
             selectManualTool(activation.slice(5) as CadTool);
-            setToolLibraryOpen(false);
             setStatus(`${item.label} aktif.`);
             return;
         }
         if (activation.startsWith("view:")) {
             if(!selectViewMode(activation.slice(5) as CadViewMode))return;
-            setToolLibraryOpen(false);
             setStatus(`${item.label} görünümü açıldı.`);
             return;
         }
         if (activation.startsWith("stage:")) {
             const stage = activation.slice(6) as Exclude<WorkflowStage, "approved">;
             void setStage(stage);
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:set-axis") {
             viewportRef.current?.setInsertionFromView();
             setViewMode("undercut");
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:undo") {
             viewportRef.current?.undo();
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:redo") {
             viewportRef.current?.redo();
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:fit") {
             viewportRef.current?.fit();
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:clear-margin") {
             changeMargin([]);
-            setToolLibraryOpen(false);
             setStatus("Marjin temizlendi.");
             return;
         }
         if (activation === "command:smooth-margin") {
             viewportRef.current?.smoothMargin();
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:project-margin") {
             viewportRef.current?.projectMargin();
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:margin-up") {
             viewportRef.current?.offsetMargin(0.05);
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:margin-down") {
             viewportRef.current?.offsetMargin(-0.05);
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:internal-fit") {
             viewportRef.current?.applyInternalFit();
             setViewMode("thickness");
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:blockout") {
             setBlockoutPreview(Boolean(viewportRef.current?.toggleBlockoutPreview()));
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:crown-shell") {
@@ -1671,34 +1644,28 @@ export default function DesignStudioClient() {
             if (report) {
                 setKernelReport(viewportRef.current?.runKernelQc() ?? null);
             }
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:repair-shell") {
             viewportRef.current?.repairCrownShell();
             setKernelReport(viewportRef.current?.runKernelQc() ?? null);
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:kernel-qc") {
             const report = viewportRef.current?.runKernelQc() ?? null;
             setKernelReport(report);
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:clear-connectors") {
             viewportRef.current?.clearConnectors();
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:save") {
             void saveProject(true);
-            setToolLibraryOpen(false);
             return;
         }
         if (activation === "command:reset-design") {
             viewportRef.current?.resetDesign();
-            setToolLibraryOpen(false);
             return;
         }
         if (activation.startsWith("setting:")) {
@@ -1849,7 +1816,7 @@ export default function DesignStudioClient() {
       <UiNode as="header" className="cad-main-header" data-rail-pinned={commandRailPinned} data-rail-overlay={toolLibraryOpen||libraryTarget!==null||ayaOpen||workspaceMode==='expert'&&inspectionOpen}>
         <UiNode as="button" type="button" className="cad-rail-toggle" aria-label={commandRailLabel} title={commandRailLabel} aria-pressed={commandRailPinned} onClick={()=>setCommandRailPinned(pinned=>!pinned)}><CadIcon name={commandRailPinned?'next':'back'} size={16}/></UiNode>
         <UiNode as="button" type="button" className="cad-button cad-button--primary" aria-label={saving ? 'Kaydediliyor…' : 'Kaydet'} title="Kaydet" disabled={saving || !project} onClick={() => void saveProject(true)}><CadIcon name="save" size={18}/><UiNode as="span">{saving ? 'Kaydediliyor…' : 'Kaydet'}</UiNode></UiNode>
-        <UiNode as="button" type="button" className="cad-button cad-tool-command" aria-label="Araç kataloğu" title="Araç kataloğu" onClick={() => setToolLibraryOpen(true)}><CadIcon name="tools" size={27}/><UiNode as="span">Araçlar</UiNode></UiNode>
+        <UiNode as="button" type="button" className="cad-button cad-tool-command" data-cad-open-palette aria-label="Araç kataloğu" title="Araç kataloğu" aria-expanded={toolLibraryOpen} aria-controls={toolLibraryOpen?'cad-command-palette':undefined} onClick={() => setToolLibraryOpen(open=>!open)}><CadIcon name="tools" size={27}/><UiNode as="span">Araçlar</UiNode></UiNode>
         <UiNode as="button" type="button" className="cad-hub-link" title="DentAYA Hub" disabled={saving||exiting} onClick={()=>void saveAndExit()}><CadIcon name="back" size={19}/></UiNode>
         <UiNode as="div" className="cad-product"><BrandLogo width={122} height={27}/><UiNode as="strong">CAD</UiNode></UiNode>
       <UiNode as="details" name="cad-chrome" className="cad-chrome-menu cad-workflow" data-cad-menu="workflow"><UiNode as="summary" aria-label="Tasarım adımları" title="Tasarım adımları"><CadIcon name="design" size={27}/><UiNode as="span">Tasarım adımları</UiNode></UiNode><UiNode as="nav" className="cad-workflow-list" aria-label="Tasarım adımları">{workspaceMode === 'expert' ? STEPS.map(step => <UiNode as="button" type="button" key={step.id} data-cad-stage={step.id} data-complete={step.index - 1 < activeStepIndex} aria-current={step.id === activeStep.id ? 'step' : undefined} disabled={!project || !cadReady} onClick={() => { closeChromeMenus(); void setStage(step.id); }}><UiNode as="span" className="cad-step-index">{step.index - 1 < activeStepIndex ? <CadIcon name="check" size={13}/> : step.index}</UiNode><CadIcon name={step.id} size={18}/><UiNode as="span">{step.label}</UiNode></UiNode>) : CAD_GUIDED_TASKS.map((task, index) => <UiNode as="button" type="button" key={task.tab} data-cad-task-step={task.tab} data-complete={index < activeTaskIndex} aria-current={task.tab === panelTab ? 'step' : undefined} disabled={!project || index > activeTaskIndex + 1 || (!cadReady && index > activeTaskIndex)} onClick={() => { closeChromeMenus(); void setStage(task.stage, task.tab); }}><UiNode as="span" className="cad-step-index">{index < activeTaskIndex ? <CadIcon name="check" size={13}/> : index + 1}</UiNode><UiNode as="span">{cadTaskLabel(task.tab)}</UiNode></UiNode>)}<UiNode as="span" className="cad-workflow-progress">{workspaceMode === 'wizard' ? `${activeTaskIndex + 1} / ${CAD_GUIDED_TASKS.length}` : `${progress}%`}</UiNode></UiNode></UiNode>
@@ -1859,7 +1826,7 @@ export default function DesignStudioClient() {
           <UiNode as="div" className="cad-menu-content">
             <UiNode as="div" className="cad-mode-switch"><UiNode as="button" type="button" aria-pressed={workspaceMode === 'wizard'} onClick={() => { setWorkspaceMode('wizard'); setPanelTab(cadTaskForStage(activeStep.id, settings.guided_task)); closeChromeMenus(); }}>Adım adım</UiNode><UiNode as="button" type="button" aria-pressed={workspaceMode === 'expert'} onClick={() => { setWorkspaceMode('expert'); closeChromeMenus(); }}>Uzman</UiNode></UiNode>
             <UiNode as="button" type="button" onClick={() => { closeChromeMenus(); window.dispatchEvent(new Event('dentaya:open-preferences')); }}><CadIcon name="settings" size={17}/><UiNode as="span">Görünüm ve ses ayarları</UiNode></UiNode>
-            <UiNode as="button" type="button" onClick={() => { closeChromeMenus(); setToolLibraryOpen(true); }}><CadIcon name="tools" size={17}/><UiNode as="span">Araç kataloğu</UiNode></UiNode>
+            <UiNode as="button" type="button" data-cad-open-palette onClick={() => { closeChromeMenus(); setToolLibraryOpen(true); }}><CadIcon name="tools" size={17}/><UiNode as="span">Araç kataloğu</UiNode></UiNode>
             <UiNode as="button" type="button" onClick={() => { closeChromeMenus(); setShortcutHelpOpen(v => !v); }}><CadIcon name="help" size={17}/><UiNode as="span">Kısayollar</UiNode></UiNode>
             <UiNode as="button" type="button" onClick={() => { closeChromeMenus(); setToolPanelVisible(true); setFocusMode(false); window.dispatchEvent(new Event('dentaya:reset-cad-panel')); }}><CadIcon name="reset" size={17}/><UiNode as="span">Panel konumunu sıfırla</UiNode></UiNode>
             <UiNode as="button" type="button" aria-pressed={focusMode} onClick={() => { closeChromeMenus(); setFocusMode(v => !v); }}><CadIcon name="expand" size={17}/><UiNode as="span">Odak görünümü</UiNode></UiNode>
@@ -2336,61 +2303,7 @@ export default function DesignStudioClient() {
         <UiNode as="footer" className="cad-status-bar"><UiNode as="span" role="status">{contextLoading ? 'Vaka yükleniyor…' : status}</UiNode><UiNode as="span">{activeSource?.source.fileName ? <UserText>{activeSource.source.fileName}</UserText> : 'Kaynak seçilmedi'} · mm</UiNode><UiNode as="span" title={performanceInfo ? `${performanceInfo.sourceTriangles} kaynak / ${performanceInfo.renderTriangles} görünüm / ${performanceInfo.kernelTriangles} analiz üçgeni` : undefined}>{performanceInfo ? <UiMessage source="{0} üçgen" values={[performanceInfo.renderTriangles.toLocaleString(intlLocale())]} userValues={[]}/> : ''}{localRecoverySavedAt && !recoveryDecisionPending ? <UiMessage source=" · Yerel {0}" values={[formatRecoveryTime(localRecoverySavedAt, intlLocale())]} userValues={[]}/> : ''}</UiNode></UiNode>
 
       </UiNode>
-            {toolLibraryOpen && (<UiNode as="div" style={ui.toolLibraryBackdrop} onMouseDown={() => setToolLibraryOpen(false)}>
-          <UiNode as="section" className="cad-command-browser" role="dialog" aria-modal="true" aria-label="Tasarım Araçları" style={ui.toolLibraryPanel} onMouseDown={(event) => event.stopPropagation()}>
-            <UiNode as="header" style={ui.toolLibraryHeader}>
-              <UiNode as="div">
-                <UiNode as="p" style={ui.inspectorOverline}>DENTAYA DESIGN · ARAÇ KÜTÜPHANESİ</UiNode>
-                <UiNode as="h2" style={ui.toolLibraryTitle}>Tasarım Araçları</UiNode>
-                <UiNode as="p" style={ui.toolLibraryIntro}>
-                  Aracı seçin, parametrelerini ayarlayın ve model üzerinde uygulayın.
-                </UiNode>
-              </UiNode>
-              <UiNode as="button" type="button" className="cad-action" style={ui.secondaryButton} onClick={() => setToolLibraryOpen(false)}>Kapat ×</UiNode>
-            </UiNode>
-
-            <UiNode as="div" style={ui.toolLibraryControls}>
-              <UiNode as="input" value={toolSearch} onChange={(event) => setToolSearch(event.target.value)} aria-label="CAD aracı ara" placeholder="Araç ara: marjin, ölçüm, bağlantı…" style={ui.toolLibrarySearch}/>
-              <UiNode as="div" style={ui.toolCategoryRow}>
-                {["Tümü", ...Array.from(new Set(availableCommands.map(item=>item.category)))].map((category) => (<UiNode as="button" key={category} type="button" className="cad-action" onClick={() => setToolCategory(category)} style={{
-                    ...ui.categoryButton,
-                    ...(toolCategory === category ? ui.categoryButtonActive : {}),
-                }}>
-                    {category}
-                  </UiNode>))}
-              </UiNode>
-            </UiNode>
-
-            <UiNode as="div" style={ui.toolLibraryStats}>
-              <UiNode as="span"><UiNode as="strong">{availableCommands.length}</UiNode> {uiText(" aktif")}</UiNode>
-
-            </UiNode>
-
-            <UiNode as="div" style={ui.toolLibraryGrid}>
-              {!filteredToolMatrix.length && <UiNode as="p">Bu filtreyle eşleşen araç yok.</UiNode>}
-              {filteredToolMatrix.map((item) => (<UiNode as="button" key={item.activation} type="button" className="cad-tool-card" data-cad-activation={item.activation} disabled={!cadReady && !["command:job-setup", "command:save"].includes(item.activation ?? "")} onClick={() => activateMatrixTool(item)} style={ui.toolLibraryCard}>
-                  <UiNode as="div" style={ui.toolLibraryCardTop}>
-                    <UiNode as="span" style={ui.toolLibraryIcon}><CadIcon name={matrixIcon(item.category)} size={24}/></UiNode>
-                    <UiNode as="span" style={{
-                    ...ui.availabilityBadge,
-                    ...(item.availability === "live"
-                        ? ui.availabilityLive
-                        : item.availability === "preview"
-                            ? ui.availabilityPreview
-                            : item.availability === "kernel"
-                                ? ui.availabilityKernel
-                                : ui.availabilityRoadmap),
-                }}>
-                      {cadAvailabilityLabel(item.availability)}
-                    </UiNode>
-                  </UiNode>
-                  <UiNode as="small" style={ui.toolLibraryMeta}>{item.category} · {item.group}</UiNode>
-                  <UiNode as="strong" style={ui.toolLibraryCardTitle}>{item.label}</UiNode>
-                  <UiNode as="span" style={ui.toolLibraryCardText}>{item.description}</UiNode>
-                </UiNode>))}
-            </UiNode>
-          </UiNode>
-        </UiNode>)}
+      <CadCommandPalette open={toolLibraryOpen} ready={cadReady} items={availableCommands} tool={tool} view={viewMode} onActivate={activateMatrixTool} onClose={closeToolPalette}/>
 
     </UiNode>);
 }
@@ -2416,9 +2329,6 @@ function cadTaskLabel(tab: CadPanelTab) {
 }
 function cameraLabel(view: string) {
     return ({ iso: 'İzometrik', top: 'Üstten', bottom: 'Alttan', front: 'Önden', back: 'Arkadan', left: 'Soldan', right: 'Sağdan' } as Record<string, string>)[view] ?? view;
-}
-function matrixIcon(category: string): CadIconName {
-    return ({ 'Serbest biçim': 'add', 'Marjin': 'margin', 'Analiz': 'measure', 'Görünüm': 'eye', 'Anatomi': 'design', 'Connector': 'connector', 'İç yüzey': 'undercut', 'Dosya': 'file' } as Record<string, CadIconName>)[category] ?? 'tools';
 }
 function miniIcon(label: string): CadIconName {
     const value = label.toLocaleLowerCase('tr');
@@ -2707,17 +2617,6 @@ const ui: Record<string, CSSProperties> = {
         textDecoration: "none",
         fontWeight: 850,
     },
-    secondaryButton: {
-        minHeight: 38,
-        padding: "0 13px",
-        borderRadius: 9,
-        border: `1px solid ${dy.border}`,
-        background: dy.surface2,
-        color: dy.text,
-        fontSize: 13,
-        fontWeight: 850,
-        cursor: "pointer",
-    },
     statusBadge: {
         alignSelf: "flex-start",
         padding: "5px 7px",
@@ -2865,13 +2764,6 @@ const ui: Record<string, CSSProperties> = {
         fontWeight: 950,
         textAlign: "center",
         outline: "none",
-    },
-    inspectorOverline: {
-        margin: 0,
-        color: dy.accent,
-        fontSize: 13,
-        fontWeight: 900,
-        letterSpacing: ".12em",
     },
     infoRow: {
         display: "flex",
@@ -3081,176 +2973,6 @@ const ui: Record<string, CSSProperties> = {
         gap: 10,
         color: dy.text,
         fontSize: 11,
-    },
-    toolLibraryBackdrop: {
-        position: "fixed",
-        inset: 0,
-        zIndex: 120,
-        display: "grid",
-        placeItems: "center",
-        padding: 22,
-        background: "rgba(1,7,12,.78)",
-        backdropFilter: "blur(14px)",
-    },
-    toolLibraryPanel: {
-        width: "min(1500px,96vw)",
-        maxHeight: "92vh",
-        overflow: "auto",
-        padding: 20,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 20,
-        background: `linear-gradient(180deg,${dy.surface},${dy.bg})`,
-        boxShadow: `0 34px 100px ${dy.shadow}`,
-    },
-    toolLibraryHeader: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-start",
-        gap: 18,
-        marginBottom: 14,
-    },
-    toolLibraryTitle: {
-        margin: "3px 0 6px",
-        color: dy.text,
-        fontSize: 28,
-        lineHeight: 1.12,
-        letterSpacing: "-.025em",
-    },
-    toolLibraryIntro: {
-        maxWidth: 920,
-        margin: 0,
-        color: dy.muted,
-        fontSize: 13,
-        lineHeight: 1.6,
-    },
-    toolLibraryControls: {
-        position: "sticky",
-        top: -20,
-        zIndex: 4,
-        display: "grid",
-        gap: 9,
-        padding: "14px 0 10px",
-        background: `linear-gradient(180deg,${dy.surface} 76%,transparent)`,
-    },
-    toolLibrarySearch: {
-        width: "100%",
-        minHeight: 46,
-        padding: "0 14px",
-        borderRadius: 11,
-        border: `1px solid ${dy.border}`,
-        background: dy.input,
-        color: dy.text,
-        outline: "none",
-    },
-    toolCategoryRow: {
-        display: "flex",
-        gap: 6,
-        overflowX: "auto",
-        paddingBottom: 3,
-    },
-    categoryButton: {
-        minHeight: 34,
-        padding: "0 10px",
-        flex: "0 0 auto",
-        borderRadius: 999,
-        border: `1px solid ${dy.border}`,
-        background: dy.surface2,
-        color: dy.muted,
-        fontSize: 12,
-        fontWeight: 850,
-        cursor: "pointer",
-    },
-    categoryButtonActive: {
-        borderColor: dy.accent,
-        background: dy.accentSoft,
-        color: dy.accent,
-    },
-    toolLibraryStats: {
-        display: "flex",
-        gap: 8,
-        flexWrap: "wrap",
-        margin: "3px 0 13px",
-        color: dy.muted,
-        fontSize: 12,
-    },
-    toolLibraryGrid: {
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))",
-        gap: 9,
-    },
-    toolLibraryCard: {
-        minHeight: 162,
-        padding: 13,
-        display: "grid",
-        alignContent: "start",
-        gap: 7,
-        borderRadius: 13,
-        border: `1px solid ${dy.border}`,
-        background: dy.surface2,
-        color: dy.text,
-        textAlign: "left",
-        cursor: "pointer",
-    },
-    toolLibraryCardTop: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 8,
-    },
-    toolLibraryIcon: {
-        width: 32,
-        height: 32,
-        display: "grid",
-        placeItems: "center",
-        borderRadius: 9,
-        background: dy.accentSoft,
-        color: dy.accent,
-        fontSize: 17,
-        fontWeight: 950,
-    },
-    availabilityBadge: {
-        padding: "5px 7px",
-        borderRadius: 999,
-        fontSize: 9,
-        fontWeight: 950,
-        letterSpacing: ".06em",
-        border: "1px solid transparent",
-    },
-    availabilityLive: {
-        color: "#63cc98",
-        borderColor: "rgba(99,204,152,.34)",
-        background: "rgba(99,204,152,.08)",
-    },
-    availabilityPreview: {
-        color: "#72b8ff",
-        borderColor: "rgba(114,184,255,.34)",
-        background: "rgba(114,184,255,.08)",
-    },
-    availabilityKernel: {
-        color: "#e8bd73",
-        borderColor: "rgba(232,189,115,.34)",
-        background: "rgba(232,189,115,.08)",
-    },
-    availabilityRoadmap: {
-        color: dy.muted,
-        borderColor: dy.border,
-        background: dy.input,
-    },
-    toolLibraryMeta: {
-        color: dy.accent,
-        fontSize: 10,
-        fontWeight: 900,
-        letterSpacing: ".06em",
-        textTransform: "uppercase",
-    },
-    toolLibraryCardTitle: {
-        fontSize: 14,
-        lineHeight: 1.25,
-    },
-    toolLibraryCardText: {
-        color: dy.muted,
-        fontSize: 12,
-        lineHeight: 1.5,
     },
     toggleRow: {
         minHeight: 34,

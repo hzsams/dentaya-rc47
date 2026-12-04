@@ -10,12 +10,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import Link from "@/lib/i18n/UiLink";
 import { useParams, useRouter, } from "next/navigation";
 import type { RealtimeChannel, } from "@supabase/supabase-js";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import NotificationCenter from "@/app/NotificationCenter";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { dy, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
 type OrgType = "clinic" | "laboratory" | "courier";
 type Organization = {
+    demo_mode: boolean;
     id: string;
     name: string;
     org_type: OrgType;
@@ -236,12 +238,14 @@ export default function CaseCommandCenterPage() {
             .from("cases")
             .select("id,case_number,patient_id,clinic_org_id,lab_org_id,patient_reference,title,case_type,priority,status,due_date,tooth_codes,material,shade,clinical_notes,lab_notes,created_at,updated_at")
             .eq("id", caseId)
+            .eq(currentOrg.org_type === "clinic" ? "clinic_org_id" : "lab_org_id", currentOrg.id)
+            .eq("demo_mode", currentOrg.demo_mode === true)
             .maybeSingle();
         if (caseError ||
             !currentCase) {
             setMessage(dentayaError(caseError, "Vaka bulunamadı veya bu vakayı görüntüleme yetkin yok."));
             setCaseRow(null);
-            return;
+            return false;
         }
         const current = currentCase as CaseRow;
         setCaseRow(current);
@@ -361,6 +365,7 @@ export default function CaseCommandCenterPage() {
         else {
             setClinicFinance(null);
         }
+        return true;
     }, [caseId]);
     useEffect(() => {
         let active = true;
@@ -377,13 +382,7 @@ export default function CaseCommandCenterPage() {
             }
             setUserId(user.id);
             const [membershipResult, profileResult,] = await Promise.all([
-                supabase
-                    .from("memberships")
-                    .select("organization_id,role")
-                    .eq("user_id", user.id)
-                    .eq("status", "active")
-                    .limit(1)
-                    .maybeSingle(),
+                getActiveMembership(user.id),
                 supabase
                     .from("profiles")
                     .select("full_name")
@@ -398,7 +397,7 @@ export default function CaseCommandCenterPage() {
             const currentMembership = membershipResult.data as Membership;
             const { data: orgData } = await supabase
                 .from("organizations")
-                .select("id,name,org_type")
+                .select("id,name,org_type,demo_mode")
                 .eq("id", currentMembership.organization_id)
                 .maybeSingle();
             if (!orgData) {
@@ -418,9 +417,13 @@ export default function CaseCommandCenterPage() {
             setOrganization(currentOrg);
             setProfile((profileResult.data ??
                 null) as Profile | null);
-            await loadCaseData(currentOrg);
+            const scopedCaseAvailable = await loadCaseData(currentOrg);
             if (!active)
                 return;
+            if (!scopedCaseAvailable) {
+                setLoading(false);
+                return;
+            }
             messageChannel =
                 supabase
                     .channel(`case-command-messages-${caseId}`)

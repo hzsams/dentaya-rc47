@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, } from "react
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, } from "@supabase/supabase-js";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { categoryEnabled, DEFAULT_NOTIFICATION_PREFERENCES, loadNotificationPreferences, type NotificationPreferences } from "@/lib/notification-preferences";
 import { supabase } from "@/lib/supabase";
@@ -44,13 +45,7 @@ export default function NotificationCenter() {
             const user = auth.session?.user;
             if (!user)
                 return;
-            const { data: membership, } = await supabase
-                .from("memberships")
-                .select("organization_id")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership, } = await getActiveMembership(user.id);
             if (!active ||
                 !membership) {
                 return;

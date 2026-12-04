@@ -4,26 +4,26 @@ import { useTranslation } from '@/lib/i18n';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import Link from "@/lib/i18n/UiLink";
 import DentayaIcon from './DentayaIcon';
-import { filterModuleTree, isCurrentModule, MODULE_TREE, moduleAncestorIds, moduleFolderIds, type ModuleNode } from '@/lib/module-navigation';
+import { filterModuleTree, isCurrentModule, moduleAncestorIds, moduleDestinationLabel, moduleFolderIds, type ModuleNode } from '@/lib/module-navigation';
 import { moduleNavigationText } from '@/lib/i18n/module-navigation';
 import { ayaHrefFromPathname } from '@/lib/aya-module-navigation';
 
-export default function ModuleNavigation({ pathname }: { pathname: string }) {
+export default function ModuleNavigation({ pathname, nodes }: { pathname: string; nodes: ModuleNode[] }) {
   const { t: uiText, locale } = useTranslation();
   const copy = moduleNavigationText(locale);
   const tree = useRef<HTMLElement>(null);
   const id = useId();
-  const [expanded, setExpanded] = useState(() => new Set(moduleAncestorIds(MODULE_TREE, pathname)));
+  const [expanded, setExpanded] = useState(() => new Set(moduleAncestorIds(nodes, pathname)));
   const [search, setSearch] = useState({ query: '', collapsed: new Set<string>() });
   useEffect(() => {
     // A new destination reveals its path without discarding other open folders.
     // Closing and reopening the same menu leaves the user's search and folds alone.
-    setExpanded(current => new Set([...current, ...moduleAncestorIds(MODULE_TREE, pathname)]));
+    setExpanded(current => new Set([...current, ...moduleAncestorIds(nodes, pathname)]));
     setSearch({ query: '', collapsed: new Set() });
-  }, [pathname]);
+  }, [nodes, pathname]);
   const searching = Boolean(search.query.trim());
-  const label = (node: ModuleNode) => node.kind === 'folder' ? copy.folders[node.label] : uiText(node.label);
-  const visible = filterModuleTree(MODULE_TREE, search.query, label);
+  const label = (node: ModuleNode) => node.kind === 'folder' ? copy.folders[node.label] : moduleDestinationLabel(node, locale, uiText);
+  const visible = filterModuleTree(nodes, search.query, label);
   const openFolders = searching ? new Set(moduleFolderIds(visible).filter(folder => !search.collapsed.has(folder))) : expanded;
 
   function toggle(folder: string) {
@@ -60,7 +60,7 @@ export default function ModuleNavigation({ pathname }: { pathname: string }) {
   }
   function render(nodes: ModuleNode[], parent?: string) {
     return nodes.map(node => {
-      if (node.kind === 'module') return <UiNode as="li" key={node.href}><Link className="desktop-module-leaf" data-module-control="" data-parent-folder={parent} href={node.href === '/ai' ? ayaHrefFromPathname(pathname) : node.href} aria-current={isCurrentModule(pathname, node.href) ? 'page' : undefined} translateChildren={false}><DentayaIcon name={node.icon} size={17}/><UiNode as="span" translateChildren={false}>{label(node)}</UiNode></Link></UiNode>;
+      if (node.kind === 'module') return <UiNode as="li" key={node.href}><Link className="desktop-module-leaf" data-module-control="" data-parent-folder={parent} href={node.href === '/ai' ? ayaHrefFromPathname(pathname.split('?')[0]) : node.href} aria-current={isCurrentModule(pathname, node.href) ? 'page' : undefined} translateChildren={false}><DentayaIcon name={node.icon} size={17}/><UiNode as="span" translateChildren={false}>{label(node)}</UiNode></Link></UiNode>;
       const open = openFolders.has(node.id), childrenId = `${id}-${node.id.replaceAll('/', '-')}`;
       return <UiNode as="li" key={node.id} className={node.label === 'system' ? 'module-system-tools' : undefined}>
         <UiNode as="button" type="button" className="desktop-module-folder" data-module-control="" data-folder-id={node.id} data-parent-folder={parent} aria-expanded={open} aria-controls={childrenId} onClick={() => toggle(node.id)} translateChildren={false}>

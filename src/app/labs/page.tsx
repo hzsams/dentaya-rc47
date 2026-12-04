@@ -9,6 +9,7 @@ import Link from "@/lib/i18n/UiLink";
 import WorkspaceLauncher from "@/app/WorkspaceLauncher";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { getActiveMembership } from "@/lib/workspace-membership";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 type LabProfile = {
     organization_id: string;
@@ -65,13 +66,7 @@ export default function LabsPage() {
                 return;
             }
             setUserId(user.id);
-            const { data: membership } = await supabase
-                .from("memberships")
-                .select("organization_id")
-                .eq("user_id", user.id)
-                .eq("status", "active")
-                .limit(1)
-                .maybeSingle();
+            const { data: membership } = await getActiveMembership(user.id);
             if (!membership) {
                 setMessage("Aktif kurum bulunamadı.");
                 setLoading(false);

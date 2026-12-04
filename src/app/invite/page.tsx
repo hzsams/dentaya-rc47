@@ -4,13 +4,13 @@ import UiNode from "@/lib/i18n/UiNode";
 import { getLocale, useTranslation } from '@/lib/i18n';
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "@/lib/i18n/UiLink";
-import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
-import { teamInviteToken } from "@/lib/team-invite";
+import { readPendingTeamInvite, rememberPendingTeamInvite, teamInviteToken } from "@/lib/team-invite";
+import { rememberOrganization } from "@/lib/workspace-membership";
 type AcceptResult = {
     organization_id: string;
     organization_name: string;
@@ -21,9 +21,9 @@ export default function InvitePage() {
     const { t: uiText, locale } = useTranslation();
     useDentayaThemeRuntime();
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
-    const router = useRouter();
     const [booting, setBooting] = useState(true);
     const [user, setUser] = useState<User | null>(null);
+    const currentUserId = useRef<string | null>(null);
     const [token, setToken] = useState("");
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
@@ -34,25 +34,30 @@ export default function InvitePage() {
         let active = true;
         async function boot() {
             const raw = new URLSearchParams(window.location.search).get("token")?.trim() ?? "";
-            const value = teamInviteToken(raw) ?? "";
+            const value = raw ? teamInviteToken(raw) : readPendingTeamInvite();
             if (raw && !value) setMessage(workflowText(getLocale(), "Davet bağlantısı geçersiz. Yöneticinizden yeni bir davet kodu isteyin."));
-            setToken(value);
-            try { if (value) {
-                window.localStorage.setItem("dentaya_pending_invite", value);
-            } }
-            catch { }
+            setToken(value ?? "");
+            if (raw && rememberPendingTeamInvite(value)) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("token");
+                window.history.replaceState(window.history.state, "", url);
+            }
             try {
                 const { data, error } = await supabase.auth.getSession();
                 if (!active) return;
                 if (error) setMessage(dentayaError(error));
+                currentUserId.current = data.session?.user.id ?? null;
                 setUser(data.session?.user ?? null);
             } catch (error) { if (active) setMessage(dentayaError(error)); }
             finally { if (active) setBooting(false); }
         }
         void boot();
         const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-            if (active)
-                setUser(session?.user ?? null);
+            if (!active) return;
+            const next = session?.user.id ?? null;
+            if (currentUserId.current !== next) setAccepted(null);
+            currentUserId.current = next;
+            setUser(session?.user ?? null);
         });
         return () => {
             active = false;
@@ -64,7 +69,7 @@ export default function InvitePage() {
         if (!value) { setMessage(copy("48 karakterlik davet kodunu veya tam davet bağlantısını yapıştırın.")); return; }
         setToken(value);
         setMessage("");
-        try { window.localStorage.setItem("dentaya_pending_invite", value); } catch { }
+        rememberPendingTeamInvite(value);
     }
     async function acceptInvite() {
         if (!user || !token || acceptLock.current)
@@ -75,16 +80,22 @@ export default function InvitePage() {
         try {
         const { data, error } = await supabase.rpc("dentaya_accept_team_invite", { p_token: token });
         if (error || !data) {
-            setMessage(dentayaError(error, "Ekip daveti kabul edilemedi."));
+            setMessage(acceptError(error));
             return;
         }
+        if (currentUserId.current !== user.id) return;
         setAccepted(data as AcceptResult);
-        try {
-            window.localStorage.removeItem("dentaya_pending_invite");
-        }
-        catch { }
-        } catch (error) { setMessage(dentayaError(error, "Ekip daveti kabul edilemedi.")); }
+        rememberPendingTeamInvite(null);
+        } catch (error) { setMessage(acceptError(error)); }
         finally { acceptLock.current = false; setBusy(false); }
+    }
+    function acceptError(error: unknown) {
+        const raw = error && typeof error === "object" && "message" in error ? String(error.message) : "";
+        if (/confirmed email address/i.test(raw)) return copy("Davet için önce hesap e-posta adresini doğrula.");
+        if (/membership is inactive/i.test(raw)) return copy("Kurum üyeliğin etkin değil. Kurum yöneticine başvur.");
+        if (/invite is invalid or expired|invite has already been used/i.test(raw)) return copy("Davet bağlantısı geçersiz. Yöneticinizden yeni bir davet kodu isteyin.");
+        if (/invite email does not match/i.test(raw)) return uiText("Bu davet başka bir e-posta adresi için oluşturulmuş. Davet edilen e-postayla giriş yap.");
+        return dentayaError(error, "Ekip daveti kabul edilemedi.");
     }
     if (booting)
         return <UiNode as="main" style={ui.center}>Davet kontrol ediliyor…</UiNode>;
@@ -99,7 +110,11 @@ export default function InvitePage() {
           <UiNode as="strong">{accepted.organization_name}</UiNode>{" çalışma alanına "}
           <UiNode as="strong">{roleLabel(accepted.role)}</UiNode>{" rolüyle erişimin açıldı."}
         </UiNode>
-        <UiNode as="button" type="button" onClick={() => router.replace("/workspace")} style={ui.primaryButton}>
+        <UiNode as="button" type="button" onClick={() => {
+          if (!user) return;
+          const selected = rememberOrganization(user.id, accepted.organization_id);
+          window.location.replace(selected ? "/workspace-entry" : "/workspace-entry?choose=1");
+        }} style={ui.primaryButton}>
           Çalışma Alanını Aç
         </UiNode>
       </> : !token ? <>
@@ -108,14 +123,12 @@ export default function InvitePage() {
         <UiNode as="label" style={ui.text}>{copy("Davet kodu veya bağlantısı")}<UiNode as="input" autoComplete="off" maxLength={2048} value={tokenInput} onChange={event => setTokenInput(event.target.value)} style={{ width: "100%", minHeight: 44, padding: 10, background: dy.input, color: dy.text, border: `1px solid ${dy.border}`, borderRadius: 10 }}/></UiNode>
         {message && <UiNode as="div" role="alert" style={ui.notice}>{message}</UiNode>}
         <UiNode as="button" type="button" disabled={!tokenInput.trim()} onClick={openToken} style={ui.primaryButton}>Daveti Aç</UiNode>
-        <Link href="/" style={ui.secondaryLink}>{uiText("Ana Sayfa")}</Link>
+        <Link href="/workspace-entry" style={ui.secondaryLink} onClick={() => rememberPendingTeamInvite(null)}>{uiText("Ana Sayfa")}</Link>
       </> : !user ? <>
         <UiNode as="h1" style={ui.title}>Önce giriş yap</UiNode>
-        <UiNode as="p" style={ui.text}>
-          Davet bağlantısını kaydettik. Davetin gönderildiği e-posta hesabıyla giriş yap veya hesap oluştur.
-          Girişten sonra ana sayfada “Bekleyen Ekip Daveti” kartı görünecek.
-        </UiNode>
-        <Link href="/" style={ui.primaryLink}>Giriş / Hesap Oluştur</Link>
+        <UiNode as="p" style={ui.text} translateChildren={false}>{copy("Davetin gönderildiği e-posta adresiyle giriş yap. DentAYA bu pencerede davet ekranına geri dönecek.")}</UiNode>
+        <Link href="/login" style={ui.primaryLink}>Giriş / Hesap Oluştur</Link>
+        <Link href="/workspace-entry" style={ui.secondaryLink} onClick={() => rememberPendingTeamInvite(null)}>Vazgeç</Link>
       </> : <>
         <UiNode as="h1" style={ui.title}>Ekip davetini kabul et</UiNode>
         <UiNode as="p" style={ui.text}>
@@ -127,13 +140,13 @@ export default function InvitePage() {
         <UiNode as="button" type="button" disabled={busy} onClick={() => void acceptInvite()} style={ui.primaryButton}>
           {busy ? "Davet Kontrol Ediliyor…" : "Daveti Kabul Et"}
         </UiNode>
-        <Link href="/" style={ui.secondaryLink}>Vazgeç</Link>
+        <Link href="/workspace-entry" style={ui.secondaryLink} onClick={() => rememberPendingTeamInvite(null)}>Vazgeç</Link>
       </>}
     </UiNode>
   </UiNode>;
 }
 function roleLabel(role: string) {
-    return ({ admin: "Yönetici", dentist: "Diş Hekimi", assistant: "Klinik Asistanı",
+    return ({ owner: "Kurum Sahibi", admin: "Yönetici", dentist: "Diş Hekimi", assistant: "Klinik Asistanı",
         technician: "Diş Teknisyeni", courier: "Kurye", viewer: "Salt Okunur" } as Record<string, string>)[role] ?? role;
 }
 const ui: Record<string, CSSProperties> = {

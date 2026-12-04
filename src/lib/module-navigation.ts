@@ -1,12 +1,17 @@
 import type { DentayaIconName } from '../app/DentayaIcon';
+import { canAccessWorkspaceRoute, type WorkspaceAuthority } from '../../electron/workspace-policy.cjs';
+import workspacePolicy from '../../electron/workspace-policy.json';
 
 export type ModuleFolderLabel = 'clinic' | 'records' | 'planning' | 'scans' | 'lab' | 'design' | 'production' | 'delivery' | 'management' | 'work' | 'team' | 'workspace' | 'communication' | 'tools' | 'system';
-export type ModuleDestination = { kind: 'module'; href: string; label: string; icon: DentayaIconName };
+export type ModuleDestination = { kind: 'module'; href: string; label: string; icon: DentayaIconName; english?: string; keywords?: string };
 export type ModuleFolder = { kind: 'folder'; id: string; label: ModuleFolderLabel; children: ModuleNode[] };
 export type ModuleNode = ModuleDestination | ModuleFolder;
 
 const destination = (href: string, label: string, icon: DentayaIconName): ModuleDestination => ({ kind: 'module', href, label, icon });
 const folder = (id: string, label: ModuleFolderLabel, children: ModuleNode[]): ModuleFolder => ({ kind: 'folder', id, label, children });
+const named = (href: string, label: string, english: string, icon: DentayaIconName, keywords?: string): ModuleDestination => ({
+  ...destination(href, label, icon), english, keywords,
+});
 
 // One destination catalog serves the desktop menu and the existing CAD module command.
 export const MODULE_TREE: ModuleFolder[] = [
@@ -36,8 +41,83 @@ export const MODULE_TREE: ModuleFolder[] = [
   ]),
 ];
 
+const established = new Map(moduleDestinations(MODULE_TREE).map(node => [node.href, node]));
+const existing = (href: string) => established.get(href)!;
+const managerTools = folder('workspace/tools/system', 'system', [
+  existing('/pilot-flow'), existing('/pilot-check'), existing('/release-check'),
+]);
+const courierViews = [
+  named('/logistics?view=tasks', 'Görevlerim', 'My tasks', 'case'),
+  named('/logistics?view=pickups', 'Alınacak Paketler', 'Pickups', 'package'),
+  named('/logistics?view=deliveries', 'Teslimatlar', 'Deliveries', 'logistics'),
+  named('/logistics?view=map', 'Rota ve Harita', 'Route and map', 'route'),
+  named('/logistics?view=history', 'Gönderi Geçmişi', 'Shipment history', 'history'),
+];
+
+export function workspaceModuleTree(workspace: WorkspaceAuthority | null): ModuleNode[] {
+  if (!workspace) return [
+    named('/demo', 'Yerel araçlar', 'Local tools', 'home'),
+    named('/ai', 'Yerel AYA', 'Local AYA', 'ai'),
+    existing('/settings'),
+  ];
+  const home = named(workspacePolicy[workspace.type].home, 'Ana Sayfa', 'Home', 'home');
+  const communication = [existing('/messages'), existing('/notifications')];
+  const settings = existing('/settings');
+  if (workspace.type === 'courier') {
+    const manager = workspace.role === 'owner' || workspace.role === 'admin';
+    const views = manager
+      ? [named('/logistics?view=tasks', 'Gönderi Yönetimi', 'Shipment management', 'case'), ...courierViews.slice(1),
+        named('/logistics?view=dispatch', 'Görev Atama', 'Dispatch', 'team'), existing('/team'), existing('/ops-health')]
+      : workspace.role === 'courier' ? courierViews : [];
+    return filterAllowed([home, ...views, ...communication, named('/ai', 'AYA Logistics', 'AYA Logistics', 'ai'), settings], workspace);
+  }
+  const area: Record<Exclude<WorkspaceAuthority['type'], 'courier'>, ModuleDestination[]> = {
+    clinic: [
+      named('/workspace', 'Klinik İş Yöneticisi', 'Clinic Work Manager', 'case'),
+      existing('/patients'), existing('/appointments'), existing('/cases'), existing('/scans'),
+      existing('/scan-studio'), named('/twin', 'Dijital model', 'Digital model', 'scan'),
+      named('/labs', 'Laboratuvar ağı', 'Laboratory network', 'lab'),
+      existing('/operations'), existing('/finance'), named('/logistics', 'Gönderi takibi', 'Shipment tracking', 'logistics'),
+    ],
+    laboratory: [
+      named('/lab', 'İş Yöneticisi', 'Work Manager', 'case'),
+      existing('/cases'), named('/design', 'DentAYA CAD', 'DentAYA CAD', 'design', 'design marjin STL'),
+      existing('/scan-studio'), existing('/scans'), existing('/cad-library'), existing('/labs'),
+      named('/operations', 'Üretim takibi', 'Production tracking', 'shield'),
+      existing('/finance'), named('/logistics', 'Gönderi takibi', 'Shipment tracking', 'logistics'),
+    ],
+    academic: [named('/training', 'Eğitim vakaları', 'Training cases', 'guide')],
+  };
+  return filterAllowed([
+    home,
+    ...area[workspace.type].filter(node => node.href !== home.href),
+    ...communication, named('/community', 'Forum', 'Forum', 'team'), named('/ai', 'AYA AI', 'AYA AI', 'ai'),
+    existing('/team'), existing('/ops-health'), settings, managerTools,
+  ], workspace);
+}
+
+function filterAllowed(nodes: ModuleNode[], workspace: WorkspaceAuthority): ModuleNode[] {
+  return nodes.flatMap<ModuleNode>(node => {
+    if (node.kind === 'module') return canAccessWorkspaceRoute(workspace, node.href) ? [node] : [];
+    const children = filterAllowed(node.children, workspace);
+    return children.length ? [{ ...node, children }] : [];
+  });
+}
+
+export function moduleDestinationLabel(node: ModuleDestination, locale: string, translate: (value: string) => string) {
+  if (locale === 'tr') return node.label;
+  const translated = translate(node.label);
+  return translated !== node.label ? translated : node.english ?? translated;
+}
+
 export function isCurrentModule(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(href + '/') || (href === '/design' && pathname === '/cad');
+  const [path, query] = pathname.split('?');
+  const [target, parameters] = href.split('?');
+  if (target === '/logistics') {
+    const view = new URLSearchParams(query).get('view');
+    return path === target && (parameters ? view === new URLSearchParams(parameters).get('view') : !view || view === 'home');
+  }
+  return path === target || path.startsWith(target + '/') || (target === '/design' && path === '/cad');
 }
 
 export function moduleAncestorIds(nodes: ModuleNode[], pathname: string): string[] {
@@ -65,7 +145,7 @@ export function filterModuleTree(nodes: ModuleNode[], query: string, label: (nod
   const search = normalizeModuleQuery(query);
   if (!search) return nodes;
   return nodes.flatMap(node => {
-    const ownLabel = node.kind === 'module' ? `${label(node)} ${node.label}` : label(node);
+    const ownLabel = node.kind === 'module' ? `${label(node)} ${node.label} ${node.keywords ?? ''}` : label(node);
     if (normalizeModuleQuery(ownLabel).includes(search)) return [node];
     if (node.kind === 'module') return [];
     const children = filterModuleTree(node.children, query, label);
