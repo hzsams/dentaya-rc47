@@ -1,10 +1,10 @@
 {
   "release": "1.0.0-rc.64",
-  "status": "development-candidate-account-connection-fix",
+  "status": "development-candidate-account-diagnostics",
   "date": "2026-12-06",
   "baseRelease": "1.0.0-rc.62",
   "baseCommit": "5dc533b3713faa87c541ef9eccd5b130c4f1cbfc",
-  "branch": "codex/rc64-account-fix",
+  "branch": "codex/rc64-account-diagnostics",
   "handoff": "HANDOFF_RC64.md",
   "windowsBuildEvidence": "verified Windows desktop release workflow for this exact commit",
   "liveOrganizationBackendVerified": false,
@@ -8130,6 +8130,11 @@
       "sha256": "0a7fb28f3592cdc5c8ad2c93b0acf68de52e284b9b2aa87e8f614677b69f98a2"
     },
     {
+      "path": "scripts/verify-auth-transport-browser.mjs",
+      "size": 6510,
+      "sha256": "f6c435fdc555a45cd3c6720c0b3b75b92f1437738aa125c0ab6ea5f0de2ec546"
+    },
+    {
       "path": "scripts/verify-aya-acceptance-browser.mjs",
       "size": 9337,
       "sha256": "a91be4c9d60bb3f4f78e5e357618e625779575f3edf8fa61a90adf0f147b9e91"
@@ -8806,8 +8811,8 @@
     },
     {
       "path": "src/app/LaunchPage.tsx",
-      "size": 10815,
-      "sha256": "60cd49c2b352fb3cd5490cc2264f406f444295a2c41323a33ab5a7d8a5a9d75e"
+      "size": 11217,
+      "sha256": "662e577582b2fa5b051f14dff87b9e21e374cdfde109dd29f1ad4675775e57ab"
     },
     {
       "path": "src/app/LogoPicker.tsx",
@@ -9901,8 +9906,8 @@
     },
     {
       "path": "src/lib/i18n/auth.ts",
-      "size": 3510,
-      "sha256": "da1e264bc29856809e0c1bd752d8ad9c84220e6722b2f0613511d2fc9376b328"
+      "size": 3985,
+      "sha256": "cd15778669a39e43624f2f90c4d3df8a77f21f8f536af2a97af79bc9d54d13ff"
     },
     {
       "path": "src/lib/i18n/aya-acceptance.ts",

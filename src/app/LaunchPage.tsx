@@ -27,7 +27,14 @@ function feedbackFor(error: unknown): Feedback {
   if (code === 'email_not_confirmed') return 'confirmEmail';
   if (code === 'weak_password') return 'weakPassword';
   if (code === 'signup_disabled') return 'signupDisabled';
-  if ('name' in error && error.name === 'AuthRetryableFetchError') return 'networkError';
+  if ('name' in error && error.name === 'AuthRetryableFetchError') {
+    if (!('status' in error) || error.status === 0) return 'networkError';
+    if ('message' in error && typeof error.message === 'string') {
+      if (/^error sending (?:a )?confirmation (?:email|mail)\b/i.test(error.message)) return 'accountMailError';
+      if (/^database error saving new user\b/i.test(error.message)) return 'accountStoreError';
+    }
+    return 'accountServerError';
+  }
   return 'retry';
 }
 
@@ -83,7 +90,7 @@ export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
       setFailed('passwordMismatch');
       return;
     }
-    if (action === 'register' && !name) {
+    if (action === 'register' && [...name].length < 2) {
       setFailed('invalidName');
       return;
     }
@@ -137,7 +144,7 @@ export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
       {complete ? <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(complete)}</UiNode> : canRecover ?
         <UiNode as="form" translateChildren={false} key={action} onSubmit={submit}>
           <UiNode as="fieldset" translateChildren={false} disabled={busy || !configured}>
-            {action === 'register' && <UiNode as="label" translateChildren={false} className="auth-field">{label('name')}<UiNode as="input" translateChildren={false} name="name" autoComplete="name" required maxLength={100}/></UiNode>}
+            {action === 'register' && <UiNode as="label" translateChildren={false} className="auth-field">{label('name')}<UiNode as="input" translateChildren={false} name="name" autoComplete="name" required minLength={2} maxLength={100}/></UiNode>}
             {action !== 'recovery' && <UiNode as="label" translateChildren={false} className="auth-field">{label('email')}<UiNode as="input" translateChildren={false} name="email" type="email" dir="auto" autoComplete="email" required maxLength={254} value={emailDraft} onChange={event => setEmailDraft(event.currentTarget.value)}/></UiNode>}
             {action !== 'request' && <PasswordField name="password" label={label(action === 'recovery' ? 'newPassword' : 'password')}
               show={label('show')} hide={label('hide')} newPassword={action !== 'login'}/>}
