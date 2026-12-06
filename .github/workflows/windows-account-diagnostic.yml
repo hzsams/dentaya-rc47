@@ -1,0 +1,38 @@
+name: DentAYA account diagnostic
+
+on:
+  push:
+    branches:
+      - codex/rc64-account-diagnostics
+    paths:
+      - .github/workflows/windows-account-diagnostic.yml
+      - scripts/support/**
+      - scripts/verify-desktop-account-diagnostic.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.19.0'
+      - name: Test the CMD and Windows PowerShell with loopback responses
+        run: node scripts/verify-desktop-account-diagnostic.mjs
+      - name: Generate the verified diagnostic file
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-artifacts
+          node scripts/support/build-desktop-account-diagnostic.mjs ci-artifacts/DentAYA-Hesap-Tani.cmd
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        with:
+          name: DentAYA-Hesap-Tani
+          path: ci-artifacts/DentAYA-Hesap-Tani.cmd
+          if-no-files-found: error

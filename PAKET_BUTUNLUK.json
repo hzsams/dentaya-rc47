@@ -30,6 +30,11 @@
       "sha256": "e8ee1c26e6ac7e386a6f2137bd8cd380f52011498eb8e8b5c74ffe2fef60d4ed"
     },
     {
+      "path": ".github/workflows/windows-account-diagnostic.yml",
+      "size": 1237,
+      "sha256": "296af8878ff2e9d1b7bfd6f24769808e2d5ad6bb8288ee125f7fd5bd61012ece"
+    },
+    {
       "path": ".github/workflows/windows-release.yml",
       "size": 14323,
       "sha256": "cc4c27e23a778788b61a0d534c18a4a035ae54a5005366f8d5d99357e1ea608c"
@@ -8105,6 +8110,16 @@
       "sha256": "1bbeada067dc14ca005326c9194c575320ab6d67fc584b9cc74a500e0055e93c"
     },
     {
+      "path": "scripts/support/build-desktop-account-diagnostic.mjs",
+      "size": 1283,
+      "sha256": "82e3577f8efef0226ca24fa1b59bd017c1cc6d9543235173b0703da2d0d8a703"
+    },
+    {
+      "path": "scripts/support/diagnose-desktop-account.ps1",
+      "size": 10388,
+      "sha256": "94aa5db2fcf33f6e22a365681ff01cac5f1e92bcbde7b1812bd6e6e4d715d83b"
+    },
+    {
       "path": "scripts/ui-visible-keys.mjs",
       "size": 3999,
       "sha256": "d37518545bd13b2b1fb1918ec358d3a7de1bb19be9832383ee260f3f3f8841be"
@@ -8448,6 +8463,11 @@
       "path": "scripts/verify-desktop-account-build.mjs",
       "size": 3052,
       "sha256": "a44b72e81eb0183817ffd395038d71f344e37c258daa290a964b504f0f50f027"
+    },
+    {
+      "path": "scripts/verify-desktop-account-diagnostic.mjs",
+      "size": 5283,
+      "sha256": "f591093522c038187e9def0b0fbd7c1e71ccb8d8d65b014a827af3fe314e1aeb"
     },
     {
       "path": "scripts/verify-desktop-brand.cjs",
