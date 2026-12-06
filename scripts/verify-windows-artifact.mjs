@@ -177,8 +177,9 @@ async function extractInstaller(project, installer, directory) {
   return {payload, extractionTools: {nsis: {file: '7z.exe', version, sha256: await sha256(path7z)}, embedded: {file: '7za.exe', source: 'app-builder-lib pinned checksum toolset', sha256: await sha256(path7za)}}};
 }
 
-export async function verifyWindowsArtifact({projectDir = process.cwd(), outputDir, commit, tag = null, platform = process.platform} = {}) {
+export async function verifyWindowsArtifact({projectDir = process.cwd(), outputDir, commit, tag = null, platform = process.platform, accountMode = 'offline'} = {}) {
   assert.equal(platform, 'win32', 'Windows artifact acceptance requires a Windows runner.');
+  assert.ok(accountMode === 'offline' || accountMode === 'connected', 'Windows artifact account mode must be offline or connected.');
   assert.match(commit || '', /^[a-f\d]{40}$/i, 'An exact source commit is required.');
   const project = await fs.realpath(projectDir);
   const pkg = await readJson(path.join(project, 'package.json'));
@@ -231,7 +232,7 @@ export async function verifyWindowsArtifact({projectDir = process.cwd(), outputD
     }
     await compareTrees(staged, appNext, 'Actual installer Next application');
     await compareTrees(appNext, path.join(unpacked, 'resources', 'app-next'), 'Builder Next application');
-    const desktopSmoke = {...await smokeWindowsDesktop({executable, platform}), commit, version: pkg.version};
+    const desktopSmoke = {...await smokeWindowsDesktop({executable, platform, accountMode}), commit, version: pkg.version};
     const smokeReportBytes = JSON.stringify(desktopSmoke, null, 2) + '\n';
     const installerHash = await sha256(installer), installerStat = await fs.stat(installer);
     const receipt = {
@@ -241,7 +242,7 @@ export async function verifyWindowsArtifact({projectDir = process.cwd(), outputD
       source: {manifestSha256, releaseSha256: await sha256(path.join(project, 'src/lib/release.ts')), ...source},
       payload: {extractedFromInstaller: true, asarSha256: await sha256(asar), nextBuildId, standaloneFiles, staticFiles, publicFiles},
       extractionTools,
-      desktopSmoke: {pass: true, report: 'desktop-smoke-report.json', sha256: digest(smokeReportBytes), routes: desktopSmoke.routes, freshProfile: true},
+      desktopSmoke: {pass: true, report: 'desktop-smoke-report.json', sha256: digest(smokeReportBytes), routes: desktopSmoke.routes, freshProfile: true, accountAccess: desktopSmoke.accountAccess},
       claims: {windowsInstallerVerified: true, modelInferenceTested: false, liveOrganizationBackendTested: false},
     };
     const output = path.resolve(outputDir || path.join(project, 'ci-artifacts', 'windows-release'));
@@ -257,13 +258,13 @@ export async function verifyWindowsArtifact({projectDir = process.cwd(), outputD
 
 async function main(args) {
   const options = {};
-  const keys = {'--project': 'projectDir', '--output': 'outputDir', '--commit': 'commit', '--tag': 'tag'};
+  const keys = {'--project': 'projectDir', '--output': 'outputDir', '--commit': 'commit', '--tag': 'tag', '--account-mode': 'accountMode'};
   for (let index = 0; index < args.length; index++) {
     assert.ok(Object.hasOwn(keys, args[index]) && args[index + 1] && !args[index + 1].startsWith('--'), `Invalid verifier argument: ${args[index]}`);
     options[keys[args[index]]] = args[++index];
   }
   const receipt = await verifyWindowsArtifact(options);
-  console.log(`PASS: ${receipt.installer.file}; ${receipt.installer.sha256}; exact source ${receipt.commit}; installer-extracted desktop smoke passed.`);
+  console.log(`PASS: ${receipt.installer.file}; ${receipt.installer.sha256}; exact source ${receipt.commit}; installer-extracted desktop smoke passed, account mode ${receipt.desktopSmoke.accountAccess.mode}.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

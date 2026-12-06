@@ -26,6 +26,8 @@ function feedbackFor(error: unknown): Feedback {
   if (code === 'invalid_credentials') return 'invalidCredentials';
   if (code === 'email_not_confirmed') return 'confirmEmail';
   if (code === 'weak_password') return 'weakPassword';
+  if (code === 'signup_disabled') return 'signupDisabled';
+  if ('name' in error && error.name === 'AuthRetryableFetchError') return 'networkError';
   return 'retry';
 }
 
@@ -121,17 +123,20 @@ export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
   }
 
   const canRecover = action !== 'recovery' || recovery === 'ready';
-  return <UiNode as="main" translateChildren={false} className="dentaya-auth" data-auth-mode={action} translate="no">
+  return <UiNode as="main" translateChildren={false} className="dentaya-auth" data-auth-mode={action} data-account-connection={supabaseConfiguration.status} translate="no">
     <UiNode as="header" translateChildren={false} className="auth-window-header">
       <BrandLogo width={154} height={34} priority/>
       <LanguageSelect/>
     </UiNode>
     <UiNode as="section" translateChildren={false} className="auth-surface" aria-labelledby={titleId}>
       <UiNode as="h1" translateChildren={false} id={titleId}>{label(action)}</UiNode>
-      {!configured && <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label('serviceUnavailable')}</UiNode>}
+      {!configured && <UiNode as="div" translateChildren={false} className="auth-feedback" role="status">
+        <UiNode as="strong" translateChildren={false}>{label(supabaseConfiguration.status === 'invalid' ? 'serviceMisconfigured' : 'serviceUnavailable')}</UiNode>
+        <UiNode as="p" translateChildren={false} className="auth-setup-detail">{label('serviceSetup')}</UiNode>
+      </UiNode>}
       {complete ? <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(complete)}</UiNode> : canRecover ?
         <UiNode as="form" translateChildren={false} key={action} onSubmit={submit}>
-          <UiNode as="fieldset" translateChildren={false} disabled={busy}>
+          <UiNode as="fieldset" translateChildren={false} disabled={busy || !configured}>
             {action === 'register' && <UiNode as="label" translateChildren={false} className="auth-field">{label('name')}<UiNode as="input" translateChildren={false} name="name" autoComplete="name" required maxLength={100}/></UiNode>}
             {action !== 'recovery' && <UiNode as="label" translateChildren={false} className="auth-field">{label('email')}<UiNode as="input" translateChildren={false} name="email" type="email" dir="auto" autoComplete="email" required maxLength={254} value={emailDraft} onChange={event => setEmailDraft(event.currentTarget.value)}/></UiNode>}
             {action !== 'request' && <PasswordField name="password" label={label(action === 'recovery' ? 'newPassword' : 'password')}

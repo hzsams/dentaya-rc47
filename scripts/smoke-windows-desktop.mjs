@@ -20,7 +20,7 @@ async function freePort() {
 export function desktopSmokeEnvironment(profile, source = process.env) {
   const env = {...source, APPDATA: path.join(profile, 'appdata'), LOCALAPPDATA: path.join(profile, 'localappdata')};
   for (const key of Object.keys(env)) {
-    if (/^(ELECTRON_RUN_AS_NODE|DENTAYA_URL|AYA_.*|OLLAMA_.*)$/i.test(key)) delete env[key];
+    if (/^(ELECTRON_RUN_AS_NODE|DENTAYA_URL|AYA_.*|OLLAMA_.*|NEXT_PUBLIC_SUPABASE_.*|SUPABASE_.*)$/i.test(key)) delete env[key];
   }
   return env;
 }
@@ -85,7 +85,12 @@ export class CdpClient {
   close() {this.socket.close();}
 }
 
-export function validateRouteSnapshot(route, snapshot) {
+function assertAccountMode(accountMode) {
+  assert.ok(accountMode === 'offline' || accountMode === 'connected', 'Desktop smoke account mode must be offline or connected.');
+}
+
+export function validateRouteSnapshot(route, snapshot, accountMode = 'offline') {
+  assertAccountMode(accountMode);
   assert.equal(snapshot.origin, 'http://127.0.0.1:3210', `${route}: packaged loopback origin`);
   assert.equal(snapshot.ready, 'complete', `${route}: document completed loading`);
   assert.equal(snapshot.bridge, true, `${route}: real preload bridge exists`);
@@ -97,6 +102,10 @@ export function validateRouteSnapshot(route, snapshot) {
     assert.equal(snapshot.pathname, '/login');
     assert.equal(snapshot.hasLogin, true, 'Fresh profile opens the independent sign-in window');
     assert.equal(snapshot.hasWorkspaceNavigation, false, 'No institution navigation is mounted before sign-in');
+  } else if (route === '/register') {
+    assert.equal(snapshot.pathname, route);
+    assert.equal(snapshot.hasRegistration, true, 'Fresh profile opens the registration form');
+    assert.equal(snapshot.hasWorkspaceNavigation, false, 'No institution navigation is mounted before registration');
   } else if (route === '/ai') {
     assert.equal(snapshot.pathname, route);
     assert.equal(snapshot.hasAyaComposer, true, 'Guest can access the local AYA composer');
@@ -104,9 +113,18 @@ export function validateRouteSnapshot(route, snapshot) {
     assert.equal(snapshot.pathname, route, 'Guest settings remains accessible without an account');
     assert.equal(snapshot.hasSettingsContent, true, 'Guest local settings rendered its controls');
   } else throw new Error(`Unsupported smoke route: ${route}`);
+  if (route === '/workspace' || route === '/register') {
+    const connected = accountMode === 'connected';
+    assert.equal(snapshot.accountSubmitPresent, true, `${route}: account submit control exists`);
+    assert.equal(snapshot.accountSubmitEnabled, connected, `${route}: account submit availability matches the ${accountMode} build`);
+    assert.equal(snapshot.accountConfigurationNotice, !connected, `${route}: account configuration notice matches the ${accountMode} build`);
+  }
 }
 
-const snapshotExpression = `(() => ({
+const snapshotExpression = `(() => {
+ const auth = document.querySelector('.dentaya-auth');
+ const submit = auth?.querySelector('form button[type="submit"]');
+ return {
   origin: location.origin, pathname: location.pathname, ready: document.readyState,
   bridge: typeof window.dentayaDesktop?.localAyaStatus === 'function' && typeof window.dentayaDesktop?.localAyaChat === 'function',
   hasNode: typeof window.require !== 'undefined' || typeof window.process !== 'undefined',
@@ -114,14 +132,20 @@ const snapshotExpression = `(() => ({
   bodyLength: document.body?.innerText.trim().length || 0,
   loading: !!document.querySelector('[data-loading-reading], [data-loading-pending="true"], .dy-loading-surface'),
   hasLogin: !!document.querySelector('form input[name="email"]') && !!document.querySelector('form input[name="password"]'),
+  hasRegistration: ['name', 'email', 'password', 'confirm'].every(name => !!auth?.querySelector('form input[name="' + name + '"]')),
+  accountSubmitPresent: !!submit,
+  accountSubmitEnabled: submit?.matches(':enabled') ?? false,
+  accountConfigurationNotice: !!auth?.querySelector('.auth-feedback[role="status"]'),
   hasWorkspaceNavigation: !!document.querySelector('.studio-dock, .desktop-module-menu'),
   hasAyaComposer: !!document.querySelector('#aya-local-message'),
   hasSettingsContent: document.querySelectorAll('.guest-local-settings [role="tab"]').length === 4 && !!document.querySelector('.guest-local-settings [role="tabpanel"]')
-}))()`;
+ };
+})()`;
 
-export async function smokeWindowsDesktop({executable, platform = process.platform, timeoutMs = 150000} = {}) {
+export async function smokeWindowsDesktop({executable, platform = process.platform, timeoutMs = 150000, accountMode = 'offline'} = {}) {
   assert.equal(platform, 'win32', 'Packaged desktop smoke must run on Windows.');
   assert.equal(typeof WebSocket, 'function', 'Node.js 24 built-in WebSocket is required.');
+  assertAccountMode(accountMode);
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'dentaya-desktop-smoke-'));
   const userData = path.join(profile, 'user-data');
   await fs.mkdir(userData);
@@ -157,7 +181,7 @@ export async function smokeWindowsDesktop({executable, platform = process.platfo
     await client.call('Runtime.enable');
     await client.call('Network.enable');
     const routes = [];
-    for (const route of ['/workspace', '/ai', '/settings']) {
+    for (const route of ['/workspace', '/register', '/ai', '/settings']) {
       client.documents = [];
       const navigation = await client.call('Page.navigate', {url: `http://127.0.0.1:3210${route}`});
       assert.equal(navigation.errorText, undefined, `${route}: navigation succeeds`);
@@ -167,7 +191,7 @@ export async function smokeWindowsDesktop({executable, platform = process.platfo
         try {
           assert.ok(client.documents.some(item => item.loaderId === navigation.loaderId && new URL(item.url).pathname === route && item.status === 200), `${route}: packaged server returned the requested document`);
           snapshot = await client.evaluate(snapshotExpression);
-          validateRouteSnapshot(route, snapshot);
+          validateRouteSnapshot(route, snapshot, accountMode);
           validationError = null;
           break;
         }
@@ -180,12 +204,27 @@ export async function smokeWindowsDesktop({executable, platform = process.platfo
       assert.equal(ipc?.received, true, `${route}: real main-process IPC answered`);
       assert.equal(ipc.managedInstalled, false, `${route}: fresh profile has no bundled model runtime`);
       assert.equal(ipc.modelCount, 0, `${route}: fresh smoke does not claim model inference`);
-      routes.push({requested: route, final: snapshot.pathname, documentReady: true, bridge: true, ipc: true, unauthenticated: true});
+      const authForm = route === '/workspace' || route === '/register';
+      routes.push({requested: route, final: snapshot.pathname, documentReady: true, bridge: true, ipc: true, unauthenticated: true, ...(authForm ? {accountSubmitEnabled: snapshot.accountSubmitEnabled} : {})});
     }
+    // A same-origin, unauthenticated health check reads build configuration without calling Auth.
+    const health = await client.evaluate(`fetch('/api/health').then(async response => ({code: response.status, status: (await response.json()).status}))`);
+    const connected = accountMode === 'connected';
+    assert.deepEqual(health, {code: connected ? 200 : 503, status: connected ? 'ready' : 'degraded'}, 'Packaged server and renderer agree on account availability.');
     assert.deepEqual(client.exceptions, [], 'Packaged renderer has no uncaught JavaScript exceptions.');
     // The main process explicitly honors --user-data-dir; its server writes here.
     await fs.stat(path.join(userData, 'dentaya-server.log'));
-    return {schemaVersion: 1, pass: true, platform: 'win32', freshProfile: true, packagedServer: true, bridgeIpc: true, modelInferenceTested: false, routes, rendererExceptions: 0};
+    return {
+      schemaVersion: 1, pass: true, platform: 'win32', freshProfile: true, packagedServer: true,
+      bridgeIpc: true, modelInferenceTested: false, routes, rendererExceptions: 0,
+      accountAccess: {
+        mode: accountMode,
+        loginFormEnabled: routes.find(route => route.requested === '/workspace').accountSubmitEnabled,
+        registrationFormEnabled: routes.find(route => route.requested === '/register').accountSubmitEnabled,
+        serverConfigurationStatus: health.status,
+        liveAccountRequestsTested: false,
+      },
+    };
   } finally {
     client?.close();
     if (child.pid && !processExit) {

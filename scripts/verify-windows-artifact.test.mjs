@@ -109,6 +109,7 @@ const ready = {
   origin: 'http://127.0.0.1:3210', pathname: '/login', ready: 'complete', bridge: true,
   hasNode: false, hasAuthSession: false, bodyLength: 200, loading: false,
   hasLogin: true, hasWorkspaceNavigation: false, hasAyaComposer: false, hasSettingsContent: false,
+  hasRegistration: false, accountSubmitPresent: true, accountSubmitEnabled: false, accountConfigurationNotice: true,
 };
 
 test('desktop smoke requires genuine IPC bridge, isolated renderer and real guest route controls', () => {
@@ -122,13 +123,33 @@ test('desktop smoke requires genuine IPC bridge, isolated renderer and real gues
   assert.throws(() => validateRouteSnapshot('/ai', {...ready, pathname: '/ai'}), /local AYA composer/);
 });
 
-test('desktop smoke environment is per-process and removes inherited model or Electron overrides', () => {
-  const original = {PATH: 'keep-path', ELECTRON_RUN_AS_NODE: '1', AYA_API_KEY: 'synthetic-secret', OLLAMA_HOST: 'http://remote.invalid', DENTAYA_URL: 'http://wrong.invalid'};
+test('desktop smoke requires the packaged login and registration controls to match their account mode', () => {
+  const registration = {...ready, pathname: '/register', hasRegistration: true};
+  validateRouteSnapshot('/register', registration, 'offline');
+  for (const [route, snapshot] of [['/workspace', ready], ['/register', registration]]) {
+    const connected = {...snapshot, accountSubmitEnabled: true, accountConfigurationNotice: false};
+    validateRouteSnapshot(route, connected, 'connected');
+    assert.throws(() => validateRouteSnapshot(route, snapshot, 'connected'), /availability matches the connected build/);
+    assert.throws(() => validateRouteSnapshot(route, connected, 'offline'), /availability matches the offline build/);
+    assert.throws(() => validateRouteSnapshot(route, {...connected, accountSubmitPresent: false}, 'connected'), /submit control exists/);
+    assert.throws(() => validateRouteSnapshot(route, {...connected, accountConfigurationNotice: true}, 'connected'), /notice matches the connected build/);
+  }
+  assert.throws(() => validateRouteSnapshot('/register', {...registration, hasRegistration: false}), /opens the registration form/);
+  assert.throws(() => validateRouteSnapshot('/register', registration, 'unknown'), /must be offline or connected/);
+});
+
+test('desktop smoke environment is per-process and removes inherited account, model and Electron configuration', () => {
+  const original = {
+    PATH: 'keep-path', ELECTRON_RUN_AS_NODE: '1', AYA_API_KEY: 'synthetic-secret',
+    OLLAMA_HOST: 'http://remote.invalid', DENTAYA_URL: 'http://wrong.invalid',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://configured.example.invalid', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-public-key',
+    next_public_supabase_anon_key: 'test-legacy-key', SUPABASE_SERVICE_ROLE_KEY: 'test-private-key',
+  };
   const env = desktopSmokeEnvironment('/fresh-profile', original);
   assert.equal(env.PATH, original.PATH);
   assert.equal(env.APPDATA, path.join('/fresh-profile', 'appdata'));
   assert.equal(env.LOCALAPPDATA, path.join('/fresh-profile', 'localappdata'));
-  for (const key of ['ELECTRON_RUN_AS_NODE', 'AYA_API_KEY', 'OLLAMA_HOST', 'DENTAYA_URL']) assert.equal(env[key], undefined);
+  for (const key of Object.keys(original).filter(key => key !== 'PATH')) assert.equal(env[key], undefined);
   assert.equal(original.ELECTRON_RUN_AS_NODE, '1');
 });
 

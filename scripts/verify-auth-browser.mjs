@@ -14,6 +14,7 @@ const port = await new Promise((resolve,reject) => {
 });
 const base = `http://127.0.0.1:${port}`;
 const evidence = process.env.DENTAYA_AUTH_EVIDENCE;
+const useStandalone = process.env.DENTAYA_AUTH_SERVER === 'standalone';
 if (evidence) await mkdir(evidence,{recursive:true});
 const backend = 'http://127.0.0.1:54321';
 const playwright = await import(process.env.DENTAYA_PLAYWRIGHT_MODULE ? pathToFileURL(process.env.DENTAYA_PLAYWRIGHT_MODULE).href : 'playwright');
@@ -92,9 +93,14 @@ async function signIn(page, { value = password, remember = false } = {}) {
 
 let server, browser, serverExit = null, nextLog = '';
 try {
-  server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--hostname', '127.0.0.1', '--port', String(port)], {
-    cwd: root, env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_SUPABASE_URL: backend, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'dentaya-auth-fixture' }, stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('NEXT_PUBLIC_SUPABASE_')));
+  const args = useStandalone
+    ? ['.next/standalone/server.js']
+    : ['node_modules/next/dist/bin/next', 'dev', '--hostname', '127.0.0.1', '--port', String(port)];
+  const env = useStandalone
+    ? { ...baseEnv, HOSTNAME:'127.0.0.1', PORT:String(port), NEXT_TELEMETRY_DISABLED:'1' }
+    : { ...baseEnv, NEXT_TELEMETRY_DISABLED:'1', NEXT_PUBLIC_SUPABASE_URL:backend, NEXT_PUBLIC_SUPABASE_ANON_KEY:'dentaya-auth-fixture' };
+  server = spawn(process.execPath, args, { cwd:root, env, stdio:['ignore','pipe','pipe'] });
   for (const stream of [server.stdout, server.stderr]) stream.on('data', data => { nextLog = (nextLog + data).slice(-20000); });
   server.on('exit', code => { serverExit = code ?? 1; });
   let started = false;
@@ -104,7 +110,9 @@ try {
     try { if ((await fetch(`${base}/login`, { signal: AbortSignal.timeout(5000) })).ok) { started = true; break; } } catch { /* Wait for Next to start. */ }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
-  assert.ok(started, 'Auth routes must compile');
+  assert.ok(started, 'Auth server must start');
+  const health=await fetch(`${base}/api/health`);
+  assert.equal(health.status,200,'Server must have the same account configuration as the renderer');
   browser = await chromium.launch({ headless: true, ...(process.env.DENTAYA_CHROMIUM_PATH ? { executablePath: process.env.DENTAYA_CHROMIUM_PATH } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await installFixture(context);
@@ -161,6 +169,8 @@ try {
   await accountPage.goto(`${base}/register`);
   const register = accountPage.locator('main.dentaya-auth');
   await register.getByRole('heading', { name: 'Hesap oluştur', exact: true }).waitFor();
+  assert.equal(await register.getAttribute('data-account-connection'),'configured');
+  assert.ok(await register.getByRole('button',{name:'Hesap oluştur',exact:true}).isEnabled());
   if (evidence) await accountPage.screenshot({path:path.join(evidence,'DentAYA-RC64-Kayit.png')});
   await register.getByLabel('Ad soyad', { exact: true }).fill('Fixture User');
   await register.getByLabel('E-posta', { exact: true }).fill(account.email);

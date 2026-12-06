@@ -1,10 +1,10 @@
 {
   "release": "1.0.0-rc.64",
-  "status": "development-candidate",
-  "date": "2026-12-04",
+  "status": "development-candidate-account-connection-fix",
+  "date": "2026-12-06",
   "baseRelease": "1.0.0-rc.62",
   "baseCommit": "5dc533b3713faa87c541ef9eccd5b130c4f1cbfc",
-  "branch": "codex/rc64-phase1",
+  "branch": "codex/rc64-account-fix",
   "handoff": "HANDOFF_RC64.md",
   "windowsBuildEvidence": "verified Windows desktop release workflow for this exact commit",
   "liveOrganizationBackendVerified": false,
@@ -31,8 +31,8 @@
     },
     {
       "path": ".github/workflows/windows-release.yml",
-      "size": 12405,
-      "sha256": "149e4a3ea6a9397812d1b86c851bccfa9423b5b9202e3ef4c30d05d8230160e6"
+      "size": 14323,
+      "sha256": "cc4c27e23a778788b61a0d534c18a4a035ae54a5005366f8d5d99357e1ea608c"
     },
     {
       "path": ".gitignore",
@@ -171,8 +171,8 @@
     },
     {
       "path": "DENTAYA_GUNCELLE_DERLE.cmd",
-      "size": 3130,
-      "sha256": "a924799b3c745027bae78831bd7c6256cef8427c5d6643c4377c9c4aa7b4ffd1"
+      "size": 4317,
+      "sha256": "7c33567e6facd0b8e12f5840897de2666f204d64fec343977c11d35c93b183b7"
     },
     {
       "path": "DEVIR_DURUMU.json",
@@ -216,8 +216,8 @@
     },
     {
       "path": "HANDOFF_RC64.md",
-      "size": 9724,
-      "sha256": "b005dc4be3a63610cbd34b515bba11f551a2a13fb2736c90502b378a14d8599e"
+      "size": 10000,
+      "sha256": "e56dd186c3e02b6ee3e437d0466e4e5327277bd3cf785320bca73dd78b480e17"
     },
     {
       "path": "KURULUM.txt",
@@ -2226,8 +2226,8 @@
     },
     {
       "path": "package.json",
-      "size": 11146,
-      "sha256": "2cbb18d407afc8b231cf5f43d2cef853fd9ba70cf60568e203e9a164327b19ae"
+      "size": 11195,
+      "sha256": "6a61e4c3e7419cbe3139e2b9ec35e01bbcff4fabe540da4f0fdd866575422b03"
     },
     {
       "path": "public/brand/DentAYA_Premium_Atelier.svg",
@@ -8090,19 +8090,29 @@
       "sha256": "680ee7c7e7f203ec098362930904068c81813593f85370d7cff3b3379c8f7d2b"
     },
     {
+      "path": "scripts/select-desktop-account-env.ps1",
+      "size": 966,
+      "sha256": "6519d2fefcfc8bd9278532f4193e0dddb699319162a8cf7229f656360bce6461"
+    },
+    {
       "path": "scripts/setup-windows.ps1",
       "size": 2612,
       "sha256": "e01ced49900032472e0f40705f1a96ed7b904353b88a8833ea13f36b5831359e"
     },
     {
       "path": "scripts/smoke-windows-desktop.mjs",
-      "size": 11192,
-      "sha256": "b3a335baafd70bba4130873b1726bf0202a8c4c75bd395bf2dba612873f8f706"
+      "size": 13780,
+      "sha256": "1bbeada067dc14ca005326c9194c575320ab6d67fc584b9cc74a500e0055e93c"
     },
     {
       "path": "scripts/ui-visible-keys.mjs",
       "size": 3999,
       "sha256": "d37518545bd13b2b1fb1918ec358d3a7de1bb19be9832383ee260f3f3f8841be"
+    },
+    {
+      "path": "scripts/validate-desktop-account-build.mjs",
+      "size": 2753,
+      "sha256": "31c5513da8ddd3c80f20564fdd8db2bec6349013deae308a01911a9d343410f3"
     },
     {
       "path": "scripts/verify-appearance-browser.mjs",
@@ -8116,8 +8126,8 @@
     },
     {
       "path": "scripts/verify-auth-browser.mjs",
-      "size": 14501,
-      "sha256": "0ca47f1761fab97a55e34c2d81e2642c9d0d22b03a5d4dbe00d329c5741a0735"
+      "size": 15217,
+      "sha256": "0a7fb28f3592cdc5c8ad2c93b0acf68de52e284b9b2aa87e8f614677b69f98a2"
     },
     {
       "path": "scripts/verify-aya-acceptance-browser.mjs",
@@ -8430,6 +8440,11 @@
       "sha256": "6e80685ccd2e2031233273a93ab10a7eaf66d621c1f56bccc13e0fedcbab3268"
     },
     {
+      "path": "scripts/verify-desktop-account-build.mjs",
+      "size": 3052,
+      "sha256": "a44b72e81eb0183817ffd395038d71f344e37c258daa290a964b504f0f50f027"
+    },
+    {
       "path": "scripts/verify-desktop-brand.cjs",
       "size": 1938,
       "sha256": "4843c3096f5fd0efddff51ab3624f4c3ac056c53dd86c7cb36865e0694b829c0"
@@ -8666,13 +8681,13 @@
     },
     {
       "path": "scripts/verify-windows-artifact.mjs",
-      "size": 17571,
-      "sha256": "9ced524fc0c558a12efb61e4ea83fd09d977160e36f1497d3176e54ed4783088"
+      "size": 17876,
+      "sha256": "548340f85b7ea661c4d80714093a3de08bd6964159098749bdcbdaf6b607cdad"
     },
     {
       "path": "scripts/verify-windows-artifact.test.mjs",
-      "size": 9895,
-      "sha256": "2ad217130df08d3fbfa7fc86ac1622ca6bc039d764140e9fdc6bba42daa19855"
+      "size": 11544,
+      "sha256": "5b030d85cce4aa7bd25e275175f16e5cf55f46c6430a324c10d81b1fbe374bb9"
     },
     {
       "path": "scripts/verify-windows-ci-source.mjs",
@@ -8791,8 +8806,8 @@
     },
     {
       "path": "src/app/LaunchPage.tsx",
-      "size": 10341,
-      "sha256": "1f3098dcbfea3367657a7c286c9425bd0dc2970eae2793e40368305d5601c548"
+      "size": 10815,
+      "sha256": "60cd49c2b352fb3cd5490cc2264f406f444295a2c41323a33ab5a7d8a5a9d75e"
     },
     {
       "path": "src/app/LogoPicker.tsx",
@@ -9006,8 +9021,8 @@
     },
     {
       "path": "src/app/auth-workspace.css",
-      "size": 4832,
-      "sha256": "fe0889833455e2162e88b6fa177f3ae5d8520eb2b93346ab84623b4cf88e1ed1"
+      "size": 4872,
+      "sha256": "f31d04fef8baa3394dc5c1c2968d50fbd3b853fffdf10ae5f6773d1d61f357cb"
     },
     {
       "path": "src/app/auth/recovery/page.tsx",
@@ -9886,8 +9901,8 @@
     },
     {
       "path": "src/lib/i18n/auth.ts",
-      "size": 2843,
-      "sha256": "d424bb3e8c427c613a40e9e0d37e9cbdaaf34a6460ecbacb8e7bfcc38cad8681"
+      "size": 3510,
+      "sha256": "da1e264bc29856809e0c1bd752d8ad9c84220e6722b2f0613511d2fc9376b328"
     },
     {
       "path": "src/lib/i18n/aya-acceptance.ts",
@@ -15259,5 +15274,6 @@
       "size": 1337,
       "sha256": "25635aa24f56c73019c9cc79e295f4b57043342c7f1a3953d38480464fb31d78"
     }
-  ]
+  ],
+  "accountFixParent": "decf885f8ba15e37846814f9ec352287492fb4ba"
 }

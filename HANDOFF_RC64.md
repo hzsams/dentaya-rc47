@@ -51,7 +51,7 @@ PGlite migration ve E2E testleri yerel, kurgusal kayıtlarla yürütülür. Klin
 
 Temel komutlar `npm run verify`, `node --test scripts/verify-workspace-authority.cjs`, `npm run verify:migrations`, `npm run verify:e2e`, `npm run verify:source-integrity`. Görsel fixture komutları `node scripts/verify-auth-browser.mjs` ve `node --import tsx scripts/verify-tooth-setup-preview.mjs`. Bu değişikliklerde üretim veritabanına migration uygulanmadı.
 
-Windows için kaynak kökünde tek araç `DENTAYA_GUNCELLE_DERLE.cmd`. Mac ve Linux kaynak kontrolleri NSIS doğrulaması yerine geçmez. Tek CMD, mevcut izinli `.env.local` ile OneDrive dışındaki `%LOCALAPPDATA%\DentAYA\Builds` dizininde kilitli bağımlılıkları, Next.js standalone ve NSIS paketlemesini yürütür. Hedef `DentAYA-Setup-1.0.0-rc.64.exe`. CI gerçek çıktı, kaynak manifesti, temiz Windows profili ve yerel model testlerini ayrı işlerde doğrular.
+Windows kaynak paketinde `DENTAYA_GUNCELLE_DERLE.cmd` dosyasını çalıştır. CMD aynı klasördeki `.env.local` dosyasını kullanır. Dosya yoksa, çalışan DentAYA projesindeki `.env.local` dosyasını seçmek için Windows dosya seçicisini açar. Seçilen dosya yalnızca `%LOCALAPPDATA%\DentAYA\Builds` içindeki geçici derleme klasörüne kopyalanır. Supabase proje URL’si ve publishable veya eski anon anahtarı, bağımlılıklar kurulmadan ve Next.js standalone ile NSIS derlemesi yapılmadan önce doğrulanır. Hedef `DentAYA-Setup-1.0.0-rc.64.exe`. CI kaynak manifestini, gerçek Windows çıktısını ve temiz profilde açılışı doğrular. Hesap sunucusuna bağlı paket için mevcut DentAYA Supabase proje değerleri gerekir.
 
 ## Geri dönüş
 

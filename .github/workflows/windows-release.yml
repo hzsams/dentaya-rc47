@@ -5,9 +5,15 @@ on:
     branches:
       - 'codex/rc62-guncel-kaynak'
       - 'codex/rc64-phase1'
+      - 'codex/rc64-account-fix'
     tags:
       - 'v1.0.0-rc.*'
   workflow_dispatch:
+    inputs:
+      connected_accounts:
+        description: 'Build with the configured organization account service'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +31,8 @@ jobs:
     name: Build and smoke the actual Windows installer
     runs-on: windows-2025
     timeout-minutes: 45
+    env:
+      DENTAYA_DESKTOP_ACCOUNT_MODE: ${{ inputs.connected_accounts && 'connected' || 'offline' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
@@ -59,12 +67,32 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Run all source checks and production build
         run: npm run verify
+      - name: Build with the configured account service
+        if: inputs.connected_accounts
+        shell: pwsh
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          node scripts/validate-desktop-account-build.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:NEXT_PUBLIC_SUPABASE_URL = $env:NEXT_PUBLIC_SUPABASE_URL.Trim()
+          if (-not [string]::IsNullOrWhiteSpace($env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
+            $env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = $env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.Trim()
+            Remove-Item Env:NEXT_PUBLIC_SUPABASE_ANON_KEY -ErrorAction SilentlyContinue
+          } else {
+            $env:NEXT_PUBLIC_SUPABASE_ANON_KEY = $env:NEXT_PUBLIC_SUPABASE_ANON_KEY.Trim()
+            Remove-Item Env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY -ErrorAction SilentlyContinue
+          }
+          npm run build
+          exit $LASTEXITCODE
       - name: Package the existing verified production build
         run: npm run desktop:package
       - name: Verify installer payload and smoke its extracted Electron executable
         shell: pwsh
         run: |
-          $arguments = @('scripts/verify-windows-artifact.mjs', '--project', '.', '--output', 'ci-artifacts/windows-release', '--commit', $env:GITHUB_SHA)
+          $arguments = @('scripts/verify-windows-artifact.mjs', '--project', '.', '--output', 'ci-artifacts/windows-release', '--commit', $env:GITHUB_SHA, '--account-mode', $env:DENTAYA_DESKTOP_ACCOUNT_MODE)
           if ($env:GITHUB_REF.StartsWith('refs/tags/')) { $arguments += @('--tag', $env:GITHUB_REF_NAME) }
           node @arguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -79,11 +107,12 @@ jobs:
             "Source: $($receipt.commit)"
             "Installer: $($receipt.installer.bytes) bytes, SHA-256 $($receipt.installer.sha256)"
             "Extracted Electron architecture: $('0x{0:X4}' -f $receipt.executable.machine)"
+            "Account mode: $($receipt.desktopSmoke.accountAccess.mode). Registration available: $($receipt.desktopSmoke.accountAccess.registrationFormEnabled). Live account requests were outside this smoke test."
             "Fresh-profile routes: $($receipt.desktopSmoke.routes -join ', ')"
           ) | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: verified-windows-installer
+          name: ${{ inputs.connected_accounts && 'verified-windows-installer-connected' || 'verified-windows-installer' }}
           overwrite: true
           path: |
             ci-artifacts/windows-release/DentAYA-Setup-*.exe
@@ -95,6 +124,7 @@ jobs:
 
   windows-native:
     name: Real native AYA (${{ matrix.model }})
+    if: ${{ !inputs.connected_accounts && github.ref != 'refs/heads/codex/rc64-account-fix' }}
     runs-on: windows-2025
     timeout-minutes: 35
     strategy:
@@ -211,7 +241,7 @@ jobs:
   publish:
     name: Publish verified tag assets with actual native results
     needs: [windows-build, windows-native]
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/') && needs.windows-build.result == 'success' && (needs.windows-native.result == 'success' || needs.windows-native.result == 'failure') }}
+    if: ${{ always() && !inputs.connected_accounts && startsWith(github.ref, 'refs/tags/') && needs.windows-build.result == 'success' && (needs.windows-native.result == 'success' || needs.windows-native.result == 'failure') }}
     runs-on: windows-2025
     timeout-minutes: 10
     permissions:
