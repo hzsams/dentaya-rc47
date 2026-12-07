@@ -87,15 +87,21 @@ async function createContext(browser, role, viewport) {
       assert.equal(payload.p_shipment_id,id(40));
       assert.equal(payload.p_recipient_name,'Resepsiyon');
       assert.equal(payload.p_confirmation_code,'4123');
+      assert.equal(payload.p_delivery_note,'Teslim alana bilgi verildi.');
       shipments = shipments.map(row => row.id === payload.p_shipment_id ? {...row,status:'delivered',delivered_at:new Date().toISOString()} : row);
-      proof = {id:id(50), recipient_name:'Resepsiyon',confirmation_code_last4:'4123',delivery_note:'',photo_path:null,created_at:date,created_by:user.id};
+      proof = {id:id(50),shipment_id:id(40),recipient_name:'Resepsiyon',confirmation_code_last4:'4123',delivery_note:payload.p_delivery_note,photo_path:null,created_at:date,created_by:user.id};
       body = id(50);
     }
     if (resource === 'shipment_delivery_proofs' && proof && url.searchParams.get('shipment_id') === `eq.${id(40)}`) body = [proof];
+    if (resource === 'shipment_delivery_proofs' && url.searchParams.get('delivery_note') === 'not.is.null') {
+      assert.equal(url.searchParams.get('shipment_id'),`in.(${id(40)})`);
+      assert.equal(url.searchParams.get('select'),'shipment_id,delivery_note,created_at');
+      body = [{shipment_id:proof.shipment_id,delivery_note:proof.delivery_note,created_at:proof.created_at}];
+    }
     if (resource === 'shipments' && request.method() === 'GET') {
       assert.equal(url.searchParams.get('courier_org_id'), `eq.${organization.id}`);
       if (role === 'courier') assert.equal(url.searchParams.get('courier_driver_id'), `in.(${ownDriver.id})`);
-      body = shipments;
+      body = url.searchParams.get('status') === 'eq.delivered' ? shipments.filter(row => row.status === 'delivered') : shipments;
     }
     if (resource === 'shipments' && request.method() === 'PATCH') {
       const patch = request.postDataJSON();
@@ -189,12 +195,27 @@ try {
   await workspace.getByRole('button',{name:'Teslimatı tamamla',exact:true}).click();
   await workspace.getByLabel('Teslim alan kişi *',{exact:true}).fill('Resepsiyon');
   await workspace.getByLabel('Teslim kodu / PIN',{exact:true}).fill('4123');
+  await workspace.getByLabel('Kurye notu',{exact:true}).fill('Teslim alana bilgi verildi.');
   await workspace.getByRole('button',{name:'Teslimatı kanıtla ve tamamla',exact:true}).click();
   await workspace.getByText('Teslimat tamamlandı ve teslimat kanıtı kaydedildi.',{exact:true}).waitFor();
   await menu.getByRole('link',{name:'Gönderi Geçmişi',exact:true}).click();
   await workspace.getByRole('heading',{name:'Gönderi Geçmişi',exact:true}).waitFor();
   await workspace.getByText('Resepsiyon',{exact:true}).waitFor();
   assert.equal(await workspace.getByRole('button',{name:'Teslimatı tamamla',exact:true}).count(),0);
+  await menu.getByRole('link',{name:'Gönderi notları',exact:true}).click();
+  const notes = driver.locator('main.courier-shipment-notes');
+  await notes.getByText('Teslim alana bilgi verildi.',{exact:true}).waitFor();
+  assert.equal(await notes.locator('tbody tr').count(),1);
+  assert.equal(await notes.getByText('Resepsiyon',{exact:true}).count(),0);
+  for (const [name, pathname, selector] of [
+    ['Bildirimler','/notifications','main h1'],
+    ['AYA Logistics','/ai','main.aya-page'],
+    ['Ayarlar','/settings','main.settings-studio'],
+  ]) {
+    await menu.getByRole('link',{name,exact:true}).click();
+    await driver.waitForURL(url => url.pathname === pathname);
+    await driver.locator(selector).waitFor();
+  }
   await driverContext.close();
 
   const managerContext = await createContext(browser,'admin',{width:1920,height:1080});
@@ -216,7 +237,7 @@ try {
   await managerContext.close();
   assert.deepEqual(writes,[{role:'courier',patch:{status:'picked_up'}},{role:'courier',patch:{status:'in_transit'}},{role:'admin',patch:{courier_driver_id:ownDriver.id}}]);
   assert.deepEqual(errors,[]);
-  console.log('PASS: courier navigation, scoped views, refresh, address directions, pickup, transport, delivery proof, dispatcher assignment and profile linking. Chromium with synthetic REST fixtures.');
+  console.log('PASS: courier navigation, scoped views and notes, refresh, address directions, pickup, transport, delivery proof, dispatcher assignment and profile linking. Chromium with synthetic REST fixtures.');
 } catch (error) {
   console.error(log);
   throw error;

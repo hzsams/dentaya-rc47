@@ -221,8 +221,8 @@
     },
     {
       "path": "HANDOFF_RC64.md",
-      "size": 12506,
-      "sha256": "50ab4c34d4679060f5455568aa75184130d3c434ec09e7301815a4471e8b21e8"
+      "size": 12775,
+      "sha256": "795897f0ac4551a37f33d895bdebc083c2046d51ece247f65dd5b8ac63d3a346"
     },
     {
       "path": "KURULUM.txt",
@@ -8586,8 +8586,8 @@
     },
     {
       "path": "scripts/verify-logistics-browser.mjs",
-      "size": 15314,
-      "sha256": "e6ea65c9ee125cea502e465417a478cd9f56cd4ae641a9e6d38c2dd50b4c222d"
+      "size": 16753,
+      "sha256": "37b5e6a503557405adffe392b2f100bf687b43d4e348755c63f4e9a57b24e930"
     },
     {
       "path": "scripts/verify-migrations.ts",
@@ -9420,9 +9420,14 @@
       "sha256": "d380db922ee66cf39b942e3a946b9de5e0db429ff32db4282342eb3d70115ed0"
     },
     {
+      "path": "src/app/messages/CourierShipmentNotes.tsx",
+      "size": 7458,
+      "sha256": "6e80a81b87df3e7719cec434fe84bc9a67238eed405bb612a75f45a8c97969c5"
+    },
+    {
       "path": "src/app/messages/page.tsx",
-      "size": 37106,
-      "sha256": "154020f0ae96a503dca999c9ed750b71cbc42d8a2335f91d9294579de944635b"
+      "size": 37120,
+      "sha256": "c7f54b7923d7c8ed6936f9189c3d8a0ecf4ede3445e621d051bd43a48c1adf45"
     },
     {
       "path": "src/app/mini-game/page.tsx",
@@ -10601,8 +10606,8 @@
     },
     {
       "path": "src/lib/module-navigation.ts",
-      "size": 9098,
-      "sha256": "57451e2049cf83b3c74271ff80aa9564179741d69386683e090bd179a42016cd"
+      "size": 9184,
+      "sha256": "b0ad5edb34016e872c418ddc988f9972468d75a04742cfd8b3f46ddc0452375d"
     },
     {
       "path": "src/lib/notification-preferences.ts",

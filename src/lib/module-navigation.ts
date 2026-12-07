@@ -69,7 +69,8 @@ export function workspaceModuleTree(workspace: WorkspaceAuthority | null): Modul
       ? [named('/logistics?view=tasks', 'Gönderi Yönetimi', 'Shipment management', 'case'), ...courierViews.slice(1),
         named('/logistics?view=dispatch', 'Görev Atama', 'Dispatch', 'team'), existing('/team'), existing('/ops-health')]
       : workspace.role === 'courier' ? courierViews : [];
-    return filterAllowed([home, ...views, ...communication, named('/ai', 'AYA Logistics', 'AYA Logistics', 'ai'), settings], workspace);
+    return filterAllowed([home, ...views, named('/messages', 'Gönderi notları', 'Shipment notes', 'message'), existing('/notifications'),
+      named('/ai', 'AYA Logistics', 'AYA Logistics', 'ai'), settings], workspace);
   }
   const area: Record<Exclude<WorkspaceAuthority['type'], 'courier'>, ModuleDestination[]> = {
     clinic: [

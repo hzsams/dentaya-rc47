@@ -27,6 +27,8 @@ Mevcut altı durumlu şema sürüyor. İstisna ve iade geçişlerinin tamamı ve
 
 Sürücü hesabı bağlama işlemi `20261207000100_rc64_driver_profile_link.sql` migration'ını gerektirir. Yerel PGlite testleri yönetici yetkisini, kurum izolasyonunu, tekrar gönderimde tek kayıt oluşmasını ve mevcut profil kimliğinin korunmasını denetler. Canlı veritabanına migration uygulanmadı. Yetkili yönetici Görev Atama görünümünden etkin kurye üyeliğini mevcut veya yeni bir sürücü profiline bağlayabilir.
 
+Kurye menüsündeki Gönderi notları, tamamlanan görevlerde kaydedilmiş teslimat notlarını gösterir. Sorgular seçili lojistik kurumunu ve kurye hesabında atanmış sürücü kimliğini uygular. Ekran yalnız gönderi referansı, not ve kayıt zamanını okur.
+
 Bakım doğrulamaları `node scripts/verify-logistics-browser.mjs`, `node scripts/verify-auth-browser.mjs`, `npm run verify:professional-shell-browser`, `npm run verify:migrations` ve `npm run verify:e2e` üzerinden yürütülür. Kurye tarayıcı ve Windows hesap testleri sentetik kayıt kullanır. Akademik başlangıç rehberi seçili kuruma bağlandı. Vaka içi CAD bağlantıları mevcut laboratuvar rol yetkisini izler.
 
 ## AYA Intelligence 2.0

@@ -11,6 +11,8 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getActiveMembership } from "@/lib/workspace-membership";
 import EmptyStateCard from "@/app/EmptyStateCard";
 import ConnectionStatus from "@/app/ConnectionStatus";
+import { useWorkspaceSession } from '@/app/WorkspaceSession';
+import CourierShipmentNotes from './CourierShipmentNotes';
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { requestIdentity, type RequestIdentity } from "@/lib/workflow-safety";
@@ -58,6 +60,13 @@ const TEMPLATES = [
     "Revizyon notunu vaka üzerinden ilettim.",
 ];
 export default function MessagesPage() {
+    const { workspace } = useWorkspaceSession();
+    if (workspace?.type === 'courier') {
+        return <CourierShipmentNotes key={`${workspace.id}:${workspace.userId}:${workspace.role}`} workspace={workspace}/>;
+    }
+    return <OrganizationMessages/>;
+}
+function OrganizationMessages() {
     const { t: uiText, intlLocale, locale } = useTranslation();
     useDentayaThemeRuntime();
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
@@ -122,7 +131,6 @@ export default function MessagesPage() {
             }
             const current = orgData as Org;
             if (current.org_type === "courier") {
-                setOrg(current);
                 setLoading(false);
                 return;
             }
@@ -357,8 +365,6 @@ export default function MessagesPage() {
     const caseMap = useMemo(() => new Map(cases.map(c => [c.id, c])), [cases]);
     const unreadCount = conversations.filter(unread).length;
     if (loading) return <LoadingExperience title="Mesajlar yükleniyor…"/>;
-    if (org?.org_type === "courier")
-        return <UiNode as="main" ref={pageRef} className="messages-page" style={ui.page}><UiNode as="div" style={ui.center}><UiNode as="p" style={ui.eyebrow}>ROL AYRIMI</UiNode><UiNode as="h1">Kurye iletişimi lojistik ekranındadır.</UiNode><Link href="/logistics" style={ui.primaryLink}>Canlı Takip</Link></UiNode></UiNode>;
     return <UiNode as="main" ref={pageRef} className="messages-page" style={ui.page}>
     <ConnectionStatus />
     <style>{`
