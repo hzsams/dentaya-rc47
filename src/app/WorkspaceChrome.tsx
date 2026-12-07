@@ -43,7 +43,7 @@ export default function WorkspaceChrome({ children }: {
     const desktopCopy = desktopShellText(locale);
     const copy = workspaceText(locale);
     const pathname = usePathname();
-    const { workspace, workspaces } = useWorkspaceSession();
+    const { workspace, workspaces, userId, signOut } = useWorkspaceSession();
     const isCad = pathname === '/design' || pathname === '/cad';
     const isScan = pathname === '/scan-studio';
     const isWorkbench = isCad || isScan;
@@ -158,6 +158,7 @@ export default function WorkspaceChrome({ children }: {
         <UiNode as="div" className="desktop-titlebar-actions">
           <LanguageSelect compact/>
           {workspaces.length > 1 && <Link href="/workspace-entry?choose=1" title={copy.switch} aria-label={copy.switch}><DentayaIcon name="switch" size={17}/></Link>}
+          {userId && <UiNode as="button" type="button" className="desktop-sign-out" aria-label={copy.logOut} title={copy.logOut} onClick={signOut}><DentayaIcon name="logout" size={17}/><UiNode as="span">{copy.logOut}</UiNode></UiNode>}
         </UiNode>
       </UiNode>}
       <UiNode as="div" className={`desktop-workspace module-workspace ${isWorkbench ? 'module-workspace--wide' : ''} ${!preferences.navigation ? 'module-workspace--collapsed' : ''}`}>

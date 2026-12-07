@@ -26,7 +26,7 @@ export default function WorkspaceEntry() {
     const { locale } = useTranslation();
     const copy = workspaceText(locale);
     const router = useRouter();
-    const {ready,userId,workspaces,error,reload} = useWorkspaceSession();
+    const {ready,userId,workspaces,error,reload,signOut} = useWorkspaceSession();
     const [type,setType] = useState<WorkspaceType>('clinic');
     const [name,setName] = useState('');
     const [busy,setBusy] = useState(false);
@@ -84,7 +84,7 @@ export default function WorkspaceEntry() {
                     <UiNode as="button" translateChildren={false} type="submit" disabled={busy}>{copy.create}</UiNode>
                 </UiNode>}
             {failed && <UiNode as="p" translateChildren={false} role="alert">{workspaces.length ? copy.unavailable : copy.draftError}</UiNode>}
-            <UiNode as="footer" translateChildren={false}><Link href="/invite">{copy.join}</Link><UiNode as="button" translateChildren={false} type="button" onClick={()=>void supabase.auth.signOut({scope:'local'})}>{copy.logOut}</UiNode></UiNode>
+            <UiNode as="footer" translateChildren={false}><Link href="/invite">{copy.join}</Link><UiNode as="button" translateChildren={false} type="button" onClick={signOut}>{copy.logOut}</UiNode></UiNode>
         </UiNode>
     </UiNode>;
 }

@@ -40,6 +40,7 @@
 .desktop-titlebar :is(button,a):hover { background: #ffffff18; border-color: #ffffff25; }
 .desktop-titlebar .workspace-mobile-search { display: none; }
 .desktop-titlebar-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.desktop-titlebar .desktop-sign-out { gap: 6px; padding-inline: 7px; white-space: nowrap; }
 .desktop-titlebar-actions .language-select--compact { position: static; display: block; inset: auto; width: auto; border: 0; padding: 0; background: transparent; box-shadow: none; }
 .desktop-titlebar-actions .language-select--compact label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 .desktop-titlebar-actions .language-select--compact select { max-width: 106px; min-height: 28px; padding: 2px 6px; border-radius: 4px; }
@@ -160,6 +161,7 @@ html[data-workspace-compact=false] .desktop-content>main:not(.desktop-workspace-
   .cad-watermark { display: none; }
   .desktop-titlebar { gap: 6px; padding-inline: 6px; }
   .desktop-titlebar .workspace-mobile-search { display: inline-flex; }
+  .desktop-sign-out span { display: none; }
   .desktop-titlebar-actions .language-select--compact select { max-width: 70px; }
   .workspace-title { padding-inline-start: 6px; }
   .workspace-title > span { display: none; }

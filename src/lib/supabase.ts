@@ -24,12 +24,14 @@ const normalKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
 const windowPreferenceKey = `dentaya:window-auth:${normalKey}`;
 const onRecoveryRoute = browser && window.location.pathname === '/auth/recovery';
 
-function getWindowStorage() {
+function getBrowserStorage(kind: 'sessionStorage' | 'localStorage') {
   if (!browser) return undefined;
-  try { return window.sessionStorage; } catch { return undefined; }
+  try { return window[kind]; } catch { return undefined; }
 }
 
-const windowStorage = getWindowStorage();
+const windowStorage = getBrowserStorage('sessionStorage');
+const deviceStorage = getBrowserStorage('localStorage');
+let accountClosing = false;
 
 function readWindowScope() {
   try {
@@ -47,12 +49,18 @@ function scopedKey(scope: string) {
 }
 
 function connect(scope: string | null, primary: boolean) {
+  const storage = scope ? windowStorage : deviceStorage;
   return createClient(supabaseUrl, supabaseKey, {
     auth: {
       autoRefreshToken: browser && primary,
       detectSessionInUrl: browser && primary,
       persistSession: browser && (!scope || Boolean(windowStorage)),
-      ...(scope ? { storageKey: scopedKey(scope), storage: windowStorage } : {}),
+      storageKey: scope ? scopedKey(scope) : normalKey,
+      ...(primary && storage ? { storage: {
+        getItem: key => storage.getItem(key),
+        setItem: (key, value) => { if (!accountClosing) storage.setItem(key, value); },
+        removeItem: key => storage.removeItem(key),
+      } } : scope ? { storage } : {}),
     },
     global: { headers: { 'X-Client-Info': `dentaya-production-rc/${DENTAYA_RELEASE.version}` }, ...(accountFetch ? {fetch:accountFetch} : {}) },
   });
@@ -72,6 +80,33 @@ if (onRecoveryRoute) supabase.auth.onAuthStateChange((event, session) => {
 
 export function getPasswordRecoveryAccount() { return recoveryAccount; }
 export function isWindowScopedSession() { return Boolean(storedWindowScope); }
+
+export function isRememberedSessionRemoval(event: StorageEvent) {
+  return !initialScope && event.storageArea === deviceStorage && event.key === normalKey
+    && event.oldValue !== null && event.newValue === null;
+}
+
+/** End this device's session even if the Auth transport is unavailable. */
+export async function signOutCurrentDevice(): Promise<boolean> {
+  accountClosing = true;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    supabase.auth.signOut({ scope: 'local' }).catch(() => undefined),
+    new Promise<void>(resolve => { deadline = setTimeout(resolve, 3000); }),
+  ]);
+  clearTimeout(deadline);
+  void supabase.auth.dispose().catch(() => undefined);
+  void supabase.removeAllChannels().catch(() => undefined);
+  const storage = initialScope ? windowStorage : deviceStorage;
+  const key = initialScope ? scopedKey(initialScope) : normalKey;
+  try {
+    // Keep the window preference so a different remembered login can't reappear in this window.
+    for (const name of [key, `${key}-code-verifier`, `${key}-user`]) storage?.removeItem(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Authenticate in the chosen storage scope before a full navigation to the workspace. */
 export async function signInWithSessionPreference(email: string, password: string, remember: boolean) {

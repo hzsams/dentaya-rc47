@@ -23,6 +23,7 @@ export type DentayaIconName =
   | "search"
   | "sidebar"
   | "switch"
+  | "logout"
   | "guide"
   | "shield"
   | "calendar";
@@ -48,6 +49,7 @@ const paths: Record<DentayaIconName, string[]> = {
   search: ["M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z", "m15.2 15.2 4.8 4.8"],
   sidebar: ["M3 5h18v14H3z", "M9 5v14"],
   switch: ["M5 8h14m-4-4 4 4-4 4", "M19 16H5m4-4-4 4 4 4"],
+  logout: ["M11 5H4v14h7", "M9 12h11m-4-4 4 4-4 4"],
   guide: ["M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z", "M8 8h7", "M8 12h7", "M8 16h4"],
   shield: ["M12 3 4 6v6c0 5 3.4 7.7 8 9 4.6-1.3 8-4 8-9V6l-8-3Z", "m9 12 2 2 4-4"],
   calendar: ["M5 4h14v16H5z", "M8 2v4", "M16 2v4", "M5 9h14"],

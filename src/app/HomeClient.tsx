@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/lib/i18n/UiLink";
 import type { RealtimeChannel, User, } from "@supabase/supabase-js";
 import HomeDashboard from "@/app/HomeDashboard";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import { loadHomeDashboard } from "@/lib/load-home-dashboard";
 import type { HomeCounts } from "@/lib/home-dashboard";
 import { supabase } from "@/lib/supabase";
@@ -46,6 +47,7 @@ type ShipmentRow = {
     updated_at: string;
 };
 export default function HomePage() {
+    const { signOut } = useWorkspaceSession();
     const { locale } = useTranslation();
     const copy = workspaceText(locale);
     const [dashboardCounts, setDashboardCounts] = useState<HomeCounts | null>(null);
@@ -279,13 +281,9 @@ export default function HomePage() {
         window.addEventListener("dentaya-network-restored", refresh);
         return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("dentaya-network-restored", refresh); };
     }, [organization, loadDashboardData]);
-    async function signOut() {
-        await supabase.auth.signOut({scope:'local'});
-        setMessage("");
-    }
     if (booting) return <LoadingExperience title="Çalışma alanı hazırlanıyor..."/>;
     if (user && membership && organization) {
-        return <HomeDashboard organization={organization} userId={user.id} name={profile?.full_name ?? ""} role={membership.role} cases={cases} shipments={shipments} counts={dashboardCounts} loading={dashboardLoading} error={message} updatedAt={dashboardUpdatedAt} onRefresh={() => void loadDashboardData(organization)} onSignOut={() => void signOut()}/>;
+        return <HomeDashboard organization={organization} userId={user.id} name={profile?.full_name ?? ""} role={membership.role} cases={cases} shipments={shipments} counts={dashboardCounts} loading={dashboardLoading} error={message} updatedAt={dashboardUpdatedAt} onRefresh={() => void loadDashboardData(organization)} onSignOut={signOut}/>;
     }
     return <UiNode as="main" className="dy-workspace-access" translateChildren={false}>
         <UiNode as="p" role="alert">{copy.unavailable}</UiNode>
