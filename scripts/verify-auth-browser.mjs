@@ -23,14 +23,18 @@ const account = { id: '00000000-0000-4000-8000-000000000001', email: 'account@ex
 const password = 'Fixture-Password-42';
 const inviteToken = 'a'.repeat(48);
 const academicId = '00000000-0000-4000-8000-000000000021';
+const courierId = '00000000-0000-4000-8000-000000000022';
+const laboratoryId = '00000000-0000-4000-8000-000000000020';
+const caseId = '00000000-0000-4000-8000-000000000042';
 const expiresAt = Math.floor(Date.now() / 1000) + 3600;
 const encoded = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const token = `${encoded({ alg: 'HS256', typ: 'JWT' })}.${encoded({ sub: account.id, aud: 'authenticated', exp: expiresAt })}.synthetic`;
 const refreshToken = 'synthetic-refresh-token';
 const writes = [], errors = [];
 
-async function installFixture(context) {
+async function installFixture(context, { courier = false, stallLogout = false } = {}) {
   let joined = false;
+  let laboratoryRole = null;
   await context.route(`${backend}/**`, async route => {
     const request = route.request(), url = new URL(request.url()), method = request.method();
     const { pathname } = url;
@@ -48,6 +52,7 @@ async function installFixture(context) {
       if (method === 'PUT') writes.push({ action: 'password', data: request.postDataJSON() });
       body = account;
     } else if (pathname.endsWith('/logout')) {
+      if (stallLogout) return;
       body = {};
     } else if (pathname.endsWith('/dentaya_accept_team_invite')) {
       const data = request.postDataJSON();
@@ -56,10 +61,22 @@ async function installFixture(context) {
       writes.push({ action: 'invite' });
       joined = true;
       body = { organization_id: academicId, organization_name: 'Eğitim Kurumu', role: 'viewer', already_accepted: false };
+    } else if (courier && pathname.endsWith('/memberships')) {
+      body = [{ organization_id: courierId, user_id: account.id, role: 'courier', status: 'active' }];
+    } else if (courier && pathname.endsWith('/organizations')) {
+      body = [{ id: courierId, name: 'Kurye Test Kurumu', org_type: 'courier' }];
     } else if (joined && pathname.endsWith('/memberships')) {
       body = [{ organization_id: academicId, user_id: account.id, role: 'viewer', status: 'active' }];
+      if (laboratoryRole) body.unshift({ organization_id: laboratoryId, user_id: account.id, role: laboratoryRole, status: 'active' });
+      if (url.searchParams.has('organization_id')) body = body.filter(row => `eq.${row.organization_id}` === url.searchParams.get('organization_id'));
     } else if (joined && pathname.endsWith('/organizations')) {
       body = [{ id: academicId, name: 'Eğitim Kurumu', org_type: 'academic' }];
+      if (laboratoryRole) body.unshift({ id: laboratoryId, name: 'Fixture Laboratuvarı', org_type: 'laboratory', demo_mode: false });
+      if (url.searchParams.get('id')?.startsWith('eq.')) body = body.filter(row => `eq.${row.id}` === url.searchParams.get('id'));
+    } else if (laboratoryRole && pathname.endsWith('/cases')) {
+      body = [{ id: caseId, case_number: 'FIXTURE-042', patient_id: account.id, clinic_org_id: academicId, lab_org_id: laboratoryId,
+        patient_reference: 'TEST', title: 'Fixture restorasyonu', case_type: 'crown', priority: 'normal', status: 'design',
+        tooth_codes: ['11'], created_at: account.created_at, updated_at: account.created_at }];
     }
     if (request.headers().accept?.includes('application/vnd.pgrst.object+json') && Array.isArray(body)) body = body[0] ?? null;
     await route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'X-Supabase-Api-Version', 'X-Supabase-Api-Version': '2024-01-01' } });
@@ -74,6 +91,7 @@ async function installFixture(context) {
     localStorage.setItem('dentaya:experience:v1', JSON.stringify({ motion: 'reduced' }));
   }, base);
   context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
+  return role => { laboratoryRole = role; };
 }
 
 async function browserStorage(page) {
@@ -89,6 +107,57 @@ async function signIn(page, { value = password, remember = false } = {}) {
   await auth.getByLabel('Şifre', { exact: true }).fill(value);
   if (remember) await auth.getByLabel('Beni hatırla', { exact: true }).check();
   await auth.getByRole('button', { name: 'Giriş yap', exact: true }).click();
+}
+
+async function verifyCourierSignOut(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await installFixture(context, { courier: true, stallLogout: true });
+  await context.addInitScript(origin => {
+    if (location.origin !== origin || window.top !== window) return;
+    window.dentayaDesktop = { bindWorkspace: async input => {
+      sessionStorage.setItem('fixture-bound-workspace', input?.organizationId ?? 'none');
+      return { ok: true };
+    } };
+  }, base);
+  try {
+    const courier = await context.newPage();
+    await courier.goto(`${base}/login`);
+    await signIn(courier, { remember: true });
+    await courier.waitForURL('**/logistics');
+    const signOut = page => page.locator('.desktop-titlebar').getByRole('button', { name: 'Oturumu kapat', exact: true });
+    await signOut(courier).waitFor();
+    const sharedSession = await context.newPage();
+    await sharedSession.goto(`${base}/logistics`);
+    await signOut(sharedSession).waitFor();
+    const isolatedSession = await context.newPage();
+    await isolatedSession.goto(`${base}/login`);
+    await signIn(isolatedSession);
+    await isolatedSession.waitForURL('**/logistics');
+    await signOut(isolatedSession).waitFor();
+    assert.deepEqual(await browserStorage(isolatedSession), { retained: true, windowSession: true });
+
+    await signOut(isolatedSession).click();
+    await isolatedSession.waitForURL('**/login', { timeout: 8000 });
+    assert.deepEqual(await browserStorage(isolatedSession), { retained: true, windowSession: false });
+    await isolatedSession.goto(`${base}/logistics`);
+    await isolatedSession.waitForURL('**/login');
+    assert.ok(await signOut(courier).isVisible(), 'Closing a window-only session preserves the remembered session');
+
+    const logout = courier.waitForRequest(request => request.url().startsWith(`${backend}/auth/v1/logout`));
+    await signOut(courier).click();
+    assert.equal(new URL((await logout).url()).searchParams.get('scope'), 'local');
+    await courier.getByRole('status').filter({ hasText: 'Oturum kapatılıyor…' }).waitFor();
+    assert.equal(await courier.locator('.desktop-titlebar').count(), 0, 'Hide private workspace immediately');
+    assert.equal(await courier.evaluate(() => sessionStorage.getItem('fixture-bound-workspace')), 'none');
+    await courier.waitForURL('**/login', { timeout: 8000 });
+    await sharedSession.waitForURL('**/login', { timeout: 8000 });
+    assert.deepEqual(await browserStorage(courier), { retained: false, windowSession: false });
+    await courier.goto(`${base}/logistics`);
+    await courier.waitForURL('**/login');
+    assert.equal(await courier.locator('.desktop-titlebar').count(), 0);
+  } finally {
+    await context.close();
+  }
 }
 
 let server, browser, serverExit = null, nextLog = '';
@@ -114,6 +183,8 @@ try {
   const health=await fetch(`${base}/api/health`);
   assert.equal(health.status,200,'Server must have the same account configuration as the renderer');
   browser = await chromium.launch({ headless: true, ...(process.env.DENTAYA_CHROMIUM_PATH ? { executablePath: process.env.DENTAYA_CHROMIUM_PATH } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  await verifyCourierSignOut(browser);
+  console.log('PASS: courier sign-out with stalled Auth, protected workspace re-entry, native binding release, and shared versus window-only session isolation.');
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await installFixture(context);
   const page = await context.newPage();
@@ -164,7 +235,7 @@ try {
   await retained.close();
 
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await installFixture(fresh);
+  const setLaboratoryRole = await installFixture(fresh);
   const accountPage = await fresh.newPage();
   await accountPage.goto(`${base}/register`);
   const register = accountPage.locator('main.dentaya-auth');
@@ -222,8 +293,32 @@ try {
     await accountPage.setViewportSize({ width: 1440, height: 1000 });
     await accountPage.screenshot({ path: path.join(evidence, 'academic-home.png') });
   }
+  setLaboratoryRole('viewer');
+  await accountPage.goto(`${base}/start`);
+  await accountPage.getByRole('heading', { name: 'Akademik başlangıç yolu' }).waitFor();
+  assert.equal(await accountPage.locator('.guide-grid a[href="/training"]').count(), 1);
+  assert.equal(await accountPage.locator('main a[href="/cases"], main a[href="/scan-studio"], main a[href="/pilot-check"]').count(), 0);
+  await accountPage.goto(`${base}/workspace-entry?choose=1`);
+  await accountPage.getByRole('button', { name: /Fixture Laboratuvarı/ }).click();
+  await accountPage.waitForURL('**/lab-home');
+  await accountPage.goto(`${base}/start`);
+  await accountPage.getByRole('heading', { name: 'Laboratuvar başlangıç yolu' }).waitFor();
+  assert.equal(await accountPage.locator('main a[href="/design"]').count(), 0);
+  for (const [role, expected] of [['viewer', 0], ['technician', 1]]) {
+    setLaboratoryRole(role);
+    await accountPage.goto(`${base}/cases`);
+    await accountPage.locator('.cases-header h1').waitFor();
+    assert.equal(await accountPage.locator('.cases-header a[href="/design"]').count(), expected);
+    await accountPage.goto(`${base}/cases/${caseId}?tab=cad`);
+    await accountPage.getByText('CAD & klinik onayı', { exact: true }).waitFor();
+    const designLink = `main a[href="/design?case=${caseId}"]`;
+    assert.equal(await accountPage.locator(designLink).count(), expected);
+    await accountPage.getByRole('button', { name: 'Taramalar', exact: true }).click();
+    await accountPage.getByText('Vaka taramaları', { exact: true }).waitFor();
+    assert.equal(await accountPage.locator(designLink).count(), expected);
+  }
   assert.deepEqual(errors, []);
-  console.log('PASS: independent sign-in and registration, locale and password toggle, per-window session isolation, remembered session, protected reset flow, and invite-to-academic-home handoff. Synthetic Supabase API; no live accounts.');
+  console.log('PASS: independent sign-in and registration, locale and password toggle, per-window session isolation, remembered session, protected reset, invite-to-academic-home handoff, multi-workspace guides and role-scoped case CAD links. Synthetic Supabase API; no live accounts.');
 } catch (error) {
   console.error(error);
   if (nextLog) console.error(nextLog);

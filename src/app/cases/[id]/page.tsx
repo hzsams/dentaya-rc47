@@ -11,6 +11,8 @@ import Link from "@/lib/i18n/UiLink";
 import { useParams, useRouter, } from "next/navigation";
 import type { RealtimeChannel, } from "@supabase/supabase-js";
 import { getActiveMembership } from "@/lib/workspace-membership";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { canAccessWorkspaceRoute } from "../../../../electron/workspace-policy.cjs";
 import NotificationCenter from "@/app/NotificationCenter";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
@@ -169,6 +171,7 @@ const tabs: Array<{
 ];
 export default function CaseCommandCenterPage() {
     const { t: uiText, intlLocale } = useTranslation();
+    const { workspace } = useWorkspaceSession();
     useDentayaThemeRuntime();
     const params = useParams<{
         id: string;
@@ -212,6 +215,7 @@ export default function CaseCommandCenterPage() {
         ["owner", "admin", "dentist"].includes(membership?.role ?? "");
     const canLabOperate = isLab &&
         ["owner", "admin", "technician"].includes(membership?.role ?? "");
+    const canDesign = workspace?.id === organization?.id && canAccessWorkspaceRoute(workspace, "/design");
     useEffect(() => {
         if (typeof window ===
             "undefined") {
@@ -845,7 +849,7 @@ export default function CaseCommandCenterPage() {
               ◇ AYA Analiz
             </Link>)}
 
-          <PrimaryAction caseRow={caseRow} isClinic={isClinic} isLab={isLab} canReview={canReview} canLabOperate={canLabOperate} latestReview={latestReview} busy={busy} onAccept={() => void updateCaseStatus("accepted")} onOpenCad={() => router.push(`/design?case=${caseId}`)} onOpenScan={() => router.push(`/scan-studio?case=${caseId}`)} onOpenApproval={() => setActiveTab("cad")} onQc={() => void updateCaseStatus("qc")} onReady={() => void updateCaseStatus("ready")} onDelivery={() => router.push("/logistics")}/>
+          <PrimaryAction caseRow={caseRow} isClinic={isClinic} isLab={isLab} canReview={canReview} canLabOperate={canLabOperate} latestReview={latestReview} busy={busy} onAccept={() => void updateCaseStatus("accepted")} onOpenCad={canDesign ? () => router.push(`/design?case=${caseId}`) : undefined} onOpenScan={() => router.push(`/scan-studio?case=${caseId}`)} onOpenApproval={() => setActiveTab("cad")} onQc={() => void updateCaseStatus("qc")} onReady={() => void updateCaseStatus("ready")} onDelivery={() => router.push("/logistics")}/>
         </UiNode>
       </UiNode>
 
@@ -981,13 +985,13 @@ export default function CaseCommandCenterPage() {
             "overview" && (<OverviewTab caseRow={caseRow} clinicName={clinicName} labName={labName} scans={scans} messages={messages} latestReview={latestReview} shipment={latestShipment} isClinic={isClinic} patientNet={patientNet} labQuote={labQuote} setActiveTab={setActiveTab}/>)}
 
         {activeTab ===
-            "scans" && (<ScansTab scans={scans} caseId={caseId} patientId={caseRow.patient_id} isLab={isLab}/>)}
+            "scans" && (<ScansTab scans={scans} caseId={caseId} patientId={caseRow.patient_id} canDesign={canDesign}/>)}
 
         {activeTab ===
             "messages" && (<MessagesTab messages={messages} currentUserId={userId} chatInput={chatInput} setChatInput={setChatInput} busy={busy} onSend={() => void sendMessage()}/>)}
 
         {activeTab ===
-            "cad" && (<CadTab caseId={caseId} designProject={designProject} reviews={reviews} latestReview={latestReview} attachments={attachments} canReview={canReview} isLab={isLab} revisionNote={revisionNote} setRevisionNote={setRevisionNote} busy={busy} onApprove={() => void reviewDesign("approved")} onRevision={() => void reviewDesign("revision_requested")} onOpenAttachment={openAttachment}/>)}
+            "cad" && (<CadTab caseId={caseId} designProject={designProject} reviews={reviews} latestReview={latestReview} attachments={attachments} canReview={canReview} canDesign={canDesign} revisionNote={revisionNote} setRevisionNote={setRevisionNote} busy={busy} onApprove={() => void reviewDesign("approved")} onRevision={() => void reviewDesign("revision_requested")} onOpenAttachment={openAttachment}/>)}
 
         {activeTab ===
             "finance" && (<FinanceTab isClinic={isClinic} labQuote={labQuote} clinicFinance={clinicFinance}/>)}
@@ -1009,7 +1013,7 @@ function PrimaryAction({ caseRow, isClinic, isLab, canReview, canLabOperate, lat
     latestReview: ReviewRow | null;
     busy: boolean;
     onAccept: () => void;
-    onOpenCad: () => void;
+    onOpenCad?: () => void;
     onOpenScan: () => void;
     onOpenApproval: () => void;
     onQc: () => void;
@@ -1063,8 +1067,7 @@ function PrimaryAction({ caseRow, isClinic, isLab, canReview, canLabOperate, lat
           Tarama / CAD Başlat
         </UiNode>);
         }
-        if (caseRow.status ===
-            "design") {
+        if (caseRow.status === "design" && onOpenCad) {
             return (<UiNode as="button" type="button" onClick={onOpenCad} style={ui.primaryButton}>
           DentAYA Design&apos;ı Aç
         </UiNode>);
@@ -1158,11 +1161,11 @@ function OverviewTab({ caseRow, clinicName, labName, scans, messages, latestRevi
       </UiNode>
     </UiNode>);
 }
-function ScansTab({ scans, caseId, patientId, isLab, }: {
+function ScansTab({ scans, caseId, patientId, canDesign, }: {
     scans: ScanRow[];
     caseId: string;
     patientId: string;
-    isLab: boolean;
+    canDesign: boolean;
 }) {
     const { intlLocale } = useTranslation();
     return (<UiNode as="div" style={ui.tabStack}>
@@ -1178,7 +1181,7 @@ function ScansTab({ scans, caseId, patientId, isLab, }: {
             3D Tarama Merkezi
           </Link>
 
-          {isLab && (<Link href={`/design?case=${caseId}`} style={ui.secondaryLink}>
+          {canDesign && (<Link href={`/design?case=${caseId}`} style={ui.secondaryLink}>
               CAD&apos;e Git
             </Link>)}
         </UiNode>
@@ -1308,14 +1311,14 @@ function MessagesTab({ messages, currentUserId, chatInput, setChatInput, busy, o
       </UiNode>
     </UiNode>);
 }
-function CadTab({ caseId, designProject, reviews, latestReview, attachments, canReview, isLab, revisionNote, setRevisionNote, busy, onApprove, onRevision, onOpenAttachment, }: {
+function CadTab({ caseId, designProject, reviews, latestReview, attachments, canReview, canDesign, revisionNote, setRevisionNote, busy, onApprove, onRevision, onOpenAttachment, }: {
     caseId: string;
     designProject: DesignProject | null;
     reviews: ReviewRow[];
     latestReview: ReviewRow | null;
     attachments: AttachmentRow[];
     canReview: boolean;
-    isLab: boolean;
+    canDesign: boolean;
     revisionNote: string;
     setRevisionNote: (value: string) => void;
     busy: boolean;
@@ -1333,7 +1336,7 @@ function CadTab({ caseId, designProject, reviews, latestReview, attachments, can
       <UiNode as="div" style={ui.sectionHead}>
         <SectionTitle title="CAD & klinik onayı" description="Laboratuvar tasarımı hazırlar; klinik yalnızca gönderilmiş sürümü onaylar veya revizyon ister."/>
 
-        {isLab && (<Link href={`/design?case=${caseId}`} style={ui.primaryLink}>
+        {canDesign && (<Link href={`/design?case=${caseId}`} style={ui.primaryLink}>
             DentAYA Design&apos;ı Aç
           </Link>)}
       </UiNode>

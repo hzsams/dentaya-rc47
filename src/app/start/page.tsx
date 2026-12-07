@@ -2,13 +2,16 @@
 import UiMessage from '@/lib/i18n/UiMessage';
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import WorkspaceLauncher from "@/app/WorkspaceLauncher";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
-import { supabase } from "@/lib/supabase";
-type OrgType = "clinic" | "laboratory" | "courier";
+import { workspacePolicy, type Workspace } from "@/lib/workspace-membership";
+import { workspaceText } from "@/lib/i18n/workspace-rc64";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
+type OrgType = Workspace['type'];
 type GuideStep = {
     id: string;
     title: string;
@@ -33,6 +36,11 @@ const GUIDE: Record<OrgType, GuideStep[]> = {
         { id: "production", title: "Üretim ve QC", text: "Onaylanan işi üretim ve kalite kontrol aşamalarında ilerlet; durum değişikliklerini vaka ekranında tut.", href: "/cases", action: "Üretim Akışı" },
         { id: "delivery", title: "Teslimatı başlat", text: "Hazır işi lojistik modülünden kurye/teslimat sürecine geçir.", href: "/logistics", action: "Lojistiği Aç" },
     ],
+    academic: [
+        { id: "education", title: "Ana Sayfa", text: "Akademik Ana Sayfa üzerinden eğitim vakalarına ulaş.", href: "/academic", action: "Ana Sayfa" },
+        { id: "training", title: "Eğitim", text: "Restorasyon senaryolarını eğitim vakaları üzerinden incele.", href: "/training", action: "Demo ve eğitim" },
+        { id: "community", title: "Forum", text: "Forumda dental eğitim ve mesleki tartışmaları takip et.", href: "/community", action: "Forum" },
+    ],
     courier: [
         { id: "task", title: "Görevi aç", text: "Atanan alım veya teslimat görevini Canlı Takip ekranında görüntüle.", href: "/logistics", action: "Canlı Takip" },
         { id: "status", title: "Durumu güncelle", text: "Alım, yolda ve teslim durumlarını yalnızca gerçek fiziksel hareket olduğunda güncelle.", href: "/logistics", action: "Gönderileri Aç" },
@@ -44,54 +52,37 @@ export default function StartPage() {
     const { t: uiText } = useTranslation();
     useDentayaThemeRuntime();
     const router = useRouter();
-    const [role, setRole] = useState<OrgType>("clinic");
-    const [orgName, setOrgName] = useState("DentAYA");
-    const [ready, setReady] = useState(false);
+    const { ready, userId, workspace, error, reload } = useWorkspaceSession();
+    useEffect(() => {
+        if (ready && !workspace && !error) router.replace(userId ? "/workspace-entry" : "/login");
+    }, [ready, workspace, error, userId, router]);
+    if (error) return <UiNode as="main" style={ui.page}><UiNode as="p" role="alert">{uiText("Kurum bilgisi alınamadı.")}</UiNode><UiNode as="button" type="button" onClick={reload}>{uiText("Tekrar dene")}</UiNode></UiNode>;
+    if (!workspace) return <UiNode as="main" style={ui.page} aria-busy="true"><UiNode as="p" role="status">{uiText("Hazırlanıyor…")}</UiNode></UiNode>;
+    return <WorkspaceGuide key={`${workspace.userId}:${workspace.id}`} workspace={workspace}/>;
+}
+
+function WorkspaceGuide({ workspace }: { workspace: Workspace }) {
+    const { t: uiText, locale } = useTranslation();
+    const copy = workspaceText(locale);
+    const { type, name } = workspace;
     const [completed, setCompleted] = useState<string[]>([]);
     useEffect(() => {
-        let active = true;
-        async function boot() {
-            const { data: auth } = await supabase.auth.getSession();
-            const user = auth.session?.user;
-            if (!user) {
-                router.replace("/login");
-                return;
-            }
-            const { data: membership } = await supabase.from("memberships").select("organization_id").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle();
-            if (!membership) {
-                if (active)
-                    setReady(true);
-                return;
-            }
-            const { data: org } = await supabase.from("organizations").select("name,org_type").eq("id", membership.organization_id).maybeSingle();
-            if (active && org) {
-                setOrgName(org.name);
-                setRole(org.org_type as OrgType);
-            }
-            if (active)
-                setReady(true);
-        }
-        void boot();
-        return () => { active = false; };
-    }, [router]);
-    useEffect(() => {
-        if (!ready || typeof window === "undefined")
-            return;
         try {
-            const parsed = JSON.parse(window.localStorage.getItem(progressKey(role)) ?? "[]");
+            const parsed = JSON.parse(window.localStorage.getItem(progressKey(type)) ?? "[]");
             setCompleted(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : []);
         }
         catch {
             setCompleted([]);
         }
-    }, [ready, role]);
-    const steps = useMemo(() => GUIDE[role], [role]);
+    }, [type]);
+    const allows = (href: string) => canAccessWorkspaceRoute(workspace, href);
+    const steps = GUIDE[type].filter(step => allows(step.href));
     const learnedCount = steps.filter((step) => completed.includes(step.id)).length;
     const learnedPercent = steps.length ? Math.round((learnedCount / steps.length) * 100) : 0;
     function persist(next: string[]) {
         setCompleted(next);
         try {
-            window.localStorage.setItem(progressKey(role), JSON.stringify(next));
+            window.localStorage.setItem(progressKey(type), JSON.stringify(next));
         }
         catch { /* local progress is optional */ }
     }
@@ -110,14 +101,14 @@ export default function StartPage() {
 
       <UiNode as="header" className="guide-head" style={ui.header}>
         <UiNode as="div">
-          <Link href="/" style={ui.back}>← DentAYA</Link>
+          <Link href={workspacePolicy[type].home} style={ui.back}>← DentAYA</Link>
           <UiNode as="p" style={ui.eyebrow}>ÖĞRENİM & KULLANIM REHBERİ</UiNode>
           <UiNode as="h1" style={ui.title}>DentAYA&apos;yı adım adım kullan.</UiNode>
           <UiNode as="p" style={ui.subtitle}>
-            <UiMessage source="{0} için rolüne uygun gerçek iş akışını gösterir. Her şeyi aynı anda öğrenmek yerine doğru modülü doğru sırada açarsın." values={[orgName]} userValues={[0]}/>
+            <UiMessage source="{0} için rolüne uygun gerçek iş akışını gösterir. Her şeyi aynı anda öğrenmek yerine doğru modülü doğru sırada açarsın." values={[name]} userValues={[0]}/>
           </UiNode>
         </UiNode>
-        <UiNode as="div" style={ui.roleBadge}>{ready ? roleLabel(role) : "Hazırlanıyor…"}</UiNode>
+        <UiNode as="div" style={ui.roleBadge}>{copy[type]}</UiNode>
       </UiNode>
 
       <UiNode as="section" className="guide-progress" style={ui.progressPanel}>
@@ -144,7 +135,7 @@ export default function StartPage() {
         <UiNode as="div" style={ui.sectionHead}>
           <UiNode as="div">
             <UiNode as="p" style={ui.eyebrow}>ROLÜNE GÖRE AKIŞ</UiNode>
-            <UiNode as="h2" style={ui.h2}><UiMessage source="{0} başlangıç yolu" values={[roleLabel(role)]}/></UiNode>
+            <UiNode as="h2" style={ui.h2}><UiMessage source="{0} başlangıç yolu" values={[copy[type]]}/></UiNode>
           </UiNode>
           <UiNode as="span" style={ui.muted}><UiMessage source="{0} adım" values={[steps.length]} userValues={[0]}/></UiNode>
         </UiNode>
@@ -172,13 +163,13 @@ export default function StartPage() {
         <UiNode as="div" style={ui.sectionHead}>
           <UiNode as="div">
             <UiNode as="p" style={ui.eyebrow}>HIZLI ÖĞREN</UiNode>
-            <UiNode as="h2" style={ui.h2}>En önemli dört alan</UiNode>
+            <UiNode as="h2" style={ui.h2}>Kısayollar</UiNode>
           </UiNode>
         </UiNode>
         <UiNode as="div" className="guide-shortcuts" style={ui.shortcuts}>
-          <Shortcut title="AYA Copilot" text="Vaka bağlamını özetler, eksik bilgiyi ve sıradaki operasyonel adımı gösterir." href="/ai"/>
-          <Shortcut title={uiText("Vakalar")} text="Detaylı vaka listesi yalnız burada. Lobi ve merkez ekranları vaka listesiyle doldurulmaz." href="/cases"/>
-          <Shortcut title={uiText("Tarama Stüdyosu")} text="STL/PLY içe aktarma, mesh kontrolü ve vaka/hasta bağlantısı için kullanılır." href="/scan-studio"/>
+          <Shortcut title={type === 'courier' ? copy.logisticsAya : uiText("AYA çalışma asistanı")} text={copy[`${type}Description`]} href="/ai"/>
+          {allows('/cases') && <Shortcut title={uiText("Vakalar")} text="Detaylı vaka listesi yalnız burada. Lobi ve merkez ekranları vaka listesiyle doldurulmaz." href="/cases"/>}
+          {allows('/scan-studio') && <Shortcut title={uiText("Tarama Stüdyosu")} text="STL/PLY içe aktarma, mesh kontrolü ve vaka/hasta bağlantısı için kullanılır." href="/scan-studio"/>}
           <Shortcut title={uiText("Ayarlar")} text="Profil, tema, hareket, bildirim, kurum ve sistem davranışlarını yönetir." href="/settings"/>
         </UiNode>
       </UiNode>
@@ -186,12 +177,12 @@ export default function StartPage() {
       <UiNode as="section" style={ui.help}>
         <UiNode data-dy-copy-stack as="div">
           <UiNode as="strong">Takıldığında ne yapmalısın?</UiNode>
-          <UiNode as="span">Önce AYA&apos;ya sor; sonra Bildirimler ve ilgili modülü aç. Teknik kontrol gerekiyorsa Sistem Kontrolü&apos;nü kullan.</UiNode>
         </UiNode>
         <UiNode as="div" style={ui.helpActions}>
           <Link href="/ai" style={ui.primary}>AYA&apos;ya Sor</Link>
-          <Link href="/pilot-check" style={ui.secondary}>Sistem Kontrolü</Link>
-          <Link href="/release-check" style={ui.secondary}>Release Check</Link>
+          <Link href="/notifications" style={ui.secondary}>Bildirimler</Link>
+          {allows('/pilot-check') && <Link href="/pilot-check" style={ui.secondary}>Sistem Kontrolü</Link>}
+          {allows('/release-check') && <Link href="/release-check" style={ui.secondary}>RC Kontrolü</Link>}
         </UiNode>
       </UiNode>
     </UiNode>);
@@ -203,7 +194,6 @@ function Shortcut({ title, text, href }: {
 }) {
     return <Link href={href} className="guide-card" style={ui.shortcut}><UiNode as="strong">{title}</UiNode><UiNode as="span">{text}</UiNode><UiNode as="b">Aç →</UiNode></Link>;
 }
-function roleLabel(role: OrgType) { return role === "clinic" ? "Klinik Kullanıcısı" : role === "laboratory" ? "Laboratuvar Kullanıcısı" : "Kurye Kullanıcısı"; }
 const ui: Record<string, CSSProperties> = {
     page: { minHeight: "100vh", padding: "24px clamp(18px,4vw,52px) 64px", background: dy.bg, color: dy.text, fontFamily: dy.fontFamily, fontSize: 15 },
     header: { maxWidth: 1320, margin: "0 auto 18px", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 24 },

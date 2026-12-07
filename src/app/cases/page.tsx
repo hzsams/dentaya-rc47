@@ -12,6 +12,8 @@ import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getActiveMembership } from "@/lib/workspace-membership";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import NotificationCenter from "@/app/NotificationCenter";
 import EmptyStateCard from "@/app/EmptyStateCard";
 import { dentayaError, isFutureDate } from "@/lib/dentaya-errors";
@@ -90,6 +92,7 @@ const emptyCaseForm: CaseForm = {
 };
 export default function CasesPage() {
     const { t: uiText, intlLocale } = useTranslation();
+    const { workspace } = useWorkspaceSession();
     useDentayaThemeRuntime();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
@@ -547,6 +550,7 @@ export default function CasesPage() {
     }
     const isClinic = organization.org_type ===
         "clinic";
+    const canDesign = workspace?.id === organization.id && canAccessWorkspaceRoute(workspace, "/design");
     return (<UiNode as="main" style={page}>
       <style>
         {`
@@ -621,7 +625,7 @@ export default function CasesPage() {
           {!isClinic && (<>
               <Link href="/lab" style={secondaryLink}>Laboratuvar Merkezi</Link>
               <Link href="/finance" style={secondaryLink}>{uiText("Fiyatlandırma")}</Link>
-              <Link href="/design" style={primaryLink}>DentAYA Design</Link>
+              {canDesign && <Link href="/design" style={primaryLink}>DentAYA Design</Link>}
             </>)}
         </UiNode>
       </UiNode>
