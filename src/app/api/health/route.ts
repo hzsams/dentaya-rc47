@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
+import { getPublicConnection } from "@/lib/public-connection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const connection = getPublicConnection();
   const checks = {
-    supabase: Boolean(
-      process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
-      (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()),
-    ),
+    supabase: connection.isConfigured,
     mapsEmbed: Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY?.trim()),
     mapsGeocoding: Boolean(process.env.GOOGLE_MAPS_GEOCODING_KEY?.trim()),
     mapsRoutes: Boolean(process.env.GOOGLE_MAPS_ROUTES_KEY?.trim()),
@@ -17,7 +16,7 @@ export async function GET(request: Request) {
 
   // Maps and cloud conversation are optional integrations, not core CAD dependencies.
   const requiredReady = checks.supabase;
-  const authenticated = await verifyUser(request.headers.get("authorization"));
+  const authenticated = await verifyUser(request.headers.get("authorization"), connection);
 
   return NextResponse.json(
     {
@@ -37,15 +36,13 @@ export async function GET(request: Request) {
   );
 }
 
-async function verifyUser(authorization: string | null) {
+async function verifyUser(authorization: string | null, connection: ReturnType<typeof getPublicConnection>) {
   if (!authorization?.toLowerCase().startsWith("bearer ")) return false;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim();
-  if (!url || !key) return false;
+  if (!connection.isConfigured) return false;
 
   try {
-    const response = await fetch(`${url}/auth/v1/user`, {
-      headers: { Authorization: authorization, apikey: key },
+    const response = await fetch(`${connection.clientUrl}/auth/v1/user`, {
+      headers: { Authorization: authorization, apikey: connection.clientKey },
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });

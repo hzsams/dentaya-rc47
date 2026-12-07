@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {promisify} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
+import {desktopSignupFixture, prepareRecoveredAccountFixture} from './desktop-smoke-account-fixture.mjs';
 
 const exec = promisify(execFile);
 
@@ -18,11 +19,11 @@ async function freePort() {
 }
 
 export function desktopSmokeEnvironment(profile, source = process.env) {
-  const env = {...source, APPDATA: path.join(profile, 'appdata'), LOCALAPPDATA: path.join(profile, 'localappdata')};
+  const env = {...source};
   for (const key of Object.keys(env)) {
-    if (/^(ELECTRON_RUN_AS_NODE|DENTAYA_URL|AYA_.*|OLLAMA_.*|NEXT_PUBLIC_SUPABASE_.*|SUPABASE_.*)$/i.test(key)) delete env[key];
+    if (/^(APPDATA|LOCALAPPDATA|ELECTRON_RUN_AS_NODE|DENTAYA_URL|DENTAYA_DESKTOP_BOOT_ID|DENTAYA_RUNTIME_SUPABASE_.*|AYA_.*|OLLAMA_.*|NEXT_PUBLIC_SUPABASE_.*|SUPABASE_.*)$/i.test(key)) delete env[key];
   }
-  return env;
+  return {...env, APPDATA: path.join(profile, 'appdata'), LOCALAPPDATA: path.join(profile, 'localappdata')};
 }
 
 export class CdpClient {
@@ -85,8 +86,8 @@ export class CdpClient {
   close() {this.socket.close();}
 }
 
-function assertAccountMode(accountMode) {
-  assert.ok(accountMode === 'offline' || accountMode === 'connected', 'Desktop smoke account mode must be offline or connected.');
+export function assertAccountMode(accountMode) {
+  assert.ok(['offline', 'connected', 'recovered'].includes(accountMode), 'Desktop smoke account mode must be offline, connected, or recovered.');
 }
 
 export function validateRouteSnapshot(route, snapshot, accountMode = 'offline') {
@@ -114,10 +115,10 @@ export function validateRouteSnapshot(route, snapshot, accountMode = 'offline') 
     assert.equal(snapshot.hasSettingsContent, true, 'Guest local settings rendered its controls');
   } else throw new Error(`Unsupported smoke route: ${route}`);
   if (route === '/workspace' || route === '/register') {
-    const connected = accountMode === 'connected';
+    const configured = accountMode !== 'offline';
     assert.equal(snapshot.accountSubmitPresent, true, `${route}: account submit control exists`);
-    assert.equal(snapshot.accountSubmitEnabled, connected, `${route}: account submit availability matches the ${accountMode} build`);
-    assert.equal(snapshot.accountConfigurationNotice, !connected, `${route}: account configuration notice matches the ${accountMode} build`);
+    assert.equal(snapshot.accountSubmitEnabled, configured, `${route}: account submit availability matches the ${accountMode} build`);
+    assert.equal(snapshot.accountConfigurationNotice, !configured, `${route}: account configuration notice matches the ${accountMode} build`);
   }
 }
 
@@ -142,27 +143,67 @@ const snapshotExpression = `(() => {
  };
 })()`;
 
+async function verifyRecoveredRegistration(client, fixture, deadline) {
+  const submitted = await client.evaluate(`(() => {
+    const fixture = ${JSON.stringify(desktopSignupFixture)};
+    const form = document.querySelector('.dentaya-auth[data-auth-mode="register"] form');
+    if (!form) return false;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    for (const [name, value] of Object.entries({...fixture, confirm: fixture.password})) {
+      const input = form.elements.namedItem(name);
+      if (!(input instanceof HTMLInputElement) || input.disabled) return false;
+      setValue.call(input, value);
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+    if (!form.checkValidity()) return false;
+    form.requestSubmit(form.querySelector('button[type="submit"]'));
+    return true;
+  })()`);
+  assert.equal(submitted, true, 'Recovered configuration allows submitting the actual registration form.');
+
+  let result;
+  while (Date.now() < deadline) {
+    result = await client.evaluate(`(() => {
+      const auth = document.querySelector('.dentaya-auth[data-auth-mode="register"]');
+      return {
+        form: !!auth?.querySelector('form'),
+        message: auth?.querySelector('.auth-feedback[role="status"]')?.textContent.trim() ?? '',
+        error: auth?.querySelector('.auth-feedback[role="alert"]')?.textContent.trim() ?? '',
+      };
+    })()`);
+    if (result.error || (!result.form && result.message)) break;
+    await delay(250);
+  }
+  assert.equal(result?.error, '', 'Recovered registration produces no visible error.');
+  assert.equal(result?.form, false, 'Recovered registration replaces the form with a confirmation.');
+  assert.match(result.message, /^(Hesabını doğrulamak için gelen kutunu kontrol et\.|Check your inbox to confirm your account\.)$/, 'Recovered registration reports that email confirmation is required.');
+  assert.deepEqual(fixture.calls, {requests: 1, browserPreflights: 0, validRequests: 1}, 'The real renderer submits exactly one valid registration through native transport.');
+  return {requests: fixture.calls.requests, browserPreflights: fixture.calls.browserPreflights, confirmationShown: true};
+}
+
 export async function smokeWindowsDesktop({executable, platform = process.platform, timeoutMs = 150000, accountMode = 'offline'} = {}) {
   assert.equal(platform, 'win32', 'Packaged desktop smoke must run on Windows.');
   assert.equal(typeof WebSocket, 'function', 'Node.js 24 built-in WebSocket is required.');
   assertAccountMode(accountMode);
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'dentaya-desktop-smoke-'));
   const userData = path.join(profile, 'user-data');
-  await fs.mkdir(userData);
-  const debuggingPort = await freePort();
-  // The packaged app uses a fixed loopback port. Reject an unrelated listener.
-  const probe = net.createServer();
-  await new Promise((resolve, reject) => {probe.once('error', reject); probe.listen(3210, '127.0.0.1', resolve);});
-  await new Promise(resolve => probe.close(resolve));
-  const child = spawn(executable, [`--remote-debugging-port=${debuggingPort}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${userData}`, '--no-first-run'], {
-    cwd: path.dirname(executable), env: desktopSmokeEnvironment(profile), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let client, processError, processExit, logTail = '';
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', data => {logTail = (logTail + data).slice(-12000);});
-  child.once('error', error => {processError = error;});
-  child.once('exit', (code, signal) => {processExit = {code, signal};});
-  const deadline = Date.now() + timeoutMs;
+  let child, client, fixture, processError, processExit, syntheticRegistration, logTail = '';
   try {
+    await fs.mkdir(userData);
+    const debuggingPort = await freePort();
+    // The packaged app uses a fixed loopback port. Reject an unrelated listener.
+    const probe = net.createServer();
+    await new Promise((resolve, reject) => {probe.once('error', reject); probe.listen(3210, '127.0.0.1', resolve);});
+    await new Promise(resolve => probe.close(resolve));
+    const env = desktopSmokeEnvironment(profile);
+    if (accountMode === 'recovered') fixture = await prepareRecoveredAccountFixture(env.LOCALAPPDATA);
+    child = spawn(executable, [`--remote-debugging-port=${debuggingPort}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${userData}`, '--no-first-run'], {
+      cwd: path.dirname(executable), env, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', data => {logTail = (logTail + data).slice(-12000);});
+    child.once('error', error => {processError = error;});
+    child.once('exit', (code, signal) => {processExit = {code, signal};});
+    const deadline = Date.now() + timeoutMs;
     let target;
     while (Date.now() < deadline) {
       if (processError) throw processError;
@@ -206,11 +247,17 @@ export async function smokeWindowsDesktop({executable, platform = process.platfo
       assert.equal(ipc.modelCount, 0, `${route}: fresh smoke does not claim model inference`);
       const authForm = route === '/workspace' || route === '/register';
       routes.push({requested: route, final: snapshot.pathname, documentReady: true, bridge: true, ipc: true, unauthenticated: true, ...(authForm ? {accountSubmitEnabled: snapshot.accountSubmitEnabled} : {})});
+      if (route === '/register' && fixture) syntheticRegistration = await verifyRecoveredRegistration(client, fixture, Math.min(deadline, Date.now() + 30000));
     }
-    // A same-origin, unauthenticated health check reads build configuration without calling Auth.
+    // A same-origin, unauthenticated health check reads account configuration without calling Auth.
     const health = await client.evaluate(`fetch('/api/health').then(async response => ({code: response.status, status: (await response.json()).status}))`);
-    const connected = accountMode === 'connected';
-    assert.deepEqual(health, {code: connected ? 200 : 503, status: connected ? 'ready' : 'degraded'}, 'Packaged server and renderer agree on account availability.');
+    const configured = accountMode !== 'offline';
+    assert.deepEqual(health, {code: configured ? 200 : 503, status: configured ? 'ready' : 'degraded'}, 'Packaged server and renderer agree on account availability.');
+    if (fixture) {
+      const runtime = await client.evaluate(`fetch('/api/desktop/runtime-health').then(async response => ({code: response.status, ...await response.json()}))`);
+      assert.equal(runtime.code, 200, 'The Electron-owned desktop server reports readiness.');
+      assert.match(runtime.bootId, /^[a-f\d]{64}$/, 'The desktop server reports the current boot identity.');
+    }
     assert.deepEqual(client.exceptions, [], 'Packaged renderer has no uncaught JavaScript exceptions.');
     // The main process explicitly honors --user-data-dir; its server writes here.
     await fs.stat(path.join(userData, 'dentaya-server.log'));
@@ -223,13 +270,15 @@ export async function smokeWindowsDesktop({executable, platform = process.platfo
         registrationFormEnabled: routes.find(route => route.requested === '/register').accountSubmitEnabled,
         serverConfigurationStatus: health.status,
         liveAccountRequestsTested: false,
+        ...(syntheticRegistration ? {syntheticRegistration} : {}),
       },
     };
   } finally {
     client?.close();
-    if (child.pid && !processExit) {
+    if (child?.pid && !processExit) {
       await exec('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {windowsHide: true, shell: false, timeout: 15000}).catch(() => child.kill());
     }
+    await fixture?.close();
     await fs.rm(profile, {recursive: true, force: true, maxRetries: 6, retryDelay: 500});
   }
 }

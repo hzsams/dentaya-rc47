@@ -47,6 +47,12 @@ Kesin sürümler, indirme bağlantıları ve SHA-256 değerleri `electron/aya/mo
 
 ## Doğrulama ve dağıtım
 
+### RC64 hesap ve açılış onarımı
+
+`codex/rc64-account-recovery` dalı, RC64 hesap tanılama kaynağı `31f4b8d` üzerinden geliştirildi. Paketli Electron, kendi Next.js sunucusunun kimliğini doğruladıktan sonra giriş penceresini açar. Sunucunun beklenmedik kapanmasından sonra açık pencereler korunur ve tek yeniden başlatma denemesi yapılır. Yerel adres, uygulama kimliği ve kullanıcı veri dizini korunur.
+
+Yükleyicide hesap ayarları yoksa uygulama, `%LOCALAPPDATA%\DentAYA\Builds` altındaki en yeni geçerli tamamlanmış RC64 derlemesinin Supabase proje adresini ve istemci anahtarını okur. Derleme dosyalarına yazılmaz. Hesap istekleri paketli DentAYA’nın doğrulanmış ana penceresinden yalnızca belirlenmiş Auth uçlarına iletilir. `node --import tsx --test scripts/verify-desktop-account-recovery.mjs` ve `node --test scripts/verify-desktop-server.cjs scripts/verify-native-account-transport.cjs` yerel denetimlerdir. Windows iş akışı gerçek NSIS içeriğinden Electron’u başlatır ve örnek hesap sunucusuna tek kayıt isteği gönderildiğini doğrular. Canlı kayıt ve e-posta teslimatı ayrıca doğrulanmalıdır.
+
 PGlite migration ve E2E testleri yerel, kurgusal kayıtlarla yürütülür. Klinikten laboratuvara vaka/SCAN/CAD, kurye atama, teslimat kanıtı, kurumlar arası erişim, davet ve aynı kurumda kurye izolasyonu bu kapsamdadır. Chromium ekran görüntülerinde test verileri kullanılır. Yerel takvim ve tarih biçimlendirmesi Chromium’da sınanır. Chromium 4K görüntü alanı Windows DPI doğrulaması yerine geçmez.
 
 Temel komutlar `npm run verify`, `node --test scripts/verify-workspace-authority.cjs`, `npm run verify:migrations`, `npm run verify:e2e`, `npm run verify:source-integrity`. Görsel fixture komutları `node scripts/verify-auth-browser.mjs` ve `node --import tsx scripts/verify-tooth-setup-preview.mjs`. Bu değişikliklerde üretim veritabanına migration uygulanmadı.

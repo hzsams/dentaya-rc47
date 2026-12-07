@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getPublicConnection } from "@/lib/public-connection";
 import { consumeRequestBudget, hasJsonContentType, requestBodyTooLarge } from "@/lib/server/request-guard";
 
 export const runtime = "nodejs";
@@ -105,15 +106,11 @@ async function computeRoute(apiKey: string, origin: LatLng, destination: LatLng)
 }
 
 export async function POST(request: Request) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const supabaseKey = (
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  )?.trim();
+  const { isConfigured, clientUrl: supabaseUrl, clientKey: supabaseKey } = getPublicConnection();
   const googleKey = process.env.GOOGLE_MAPS_ROUTES_KEY?.trim();
   const authorization = request.headers.get("authorization")?.trim();
 
-  if (!supabaseUrl || !supabaseKey) return jsonError("Supabase sunucu yapılandırması eksik.", 503);
+  if (!isConfigured) return jsonError("Supabase sunucu yapılandırması eksik.", 503);
   if (!googleKey) {
     return jsonError(
       "Google Routes anahtarı tanımlı değil. GOOGLE_MAPS_ROUTES_KEY ortam değişkenini ekle.",

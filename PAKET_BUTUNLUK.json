@@ -1,12 +1,12 @@
 {
   "release": "1.0.0-rc.64",
-  "status": "development-candidate-account-diagnostics",
-  "date": "2026-12-06",
+  "status": "development-candidate-account-recovery",
+  "date": "2026-12-07",
   "baseRelease": "1.0.0-rc.62",
   "baseCommit": "5dc533b3713faa87c541ef9eccd5b130c4f1cbfc",
-  "branch": "codex/rc64-account-diagnostics",
+  "branch": "codex/rc64-account-recovery",
   "handoff": "HANDOFF_RC64.md",
-  "windowsBuildEvidence": "verified Windows desktop release workflow for this exact commit",
+  "windowsBuildEvidence": "See exact-commit Windows workflow and installer receipt for verification results",
   "liveOrganizationBackendVerified": false,
   "nativeModelSemanticAccepted": false,
   "modelWeightsIncluded": false,
@@ -36,8 +36,8 @@
     },
     {
       "path": ".github/workflows/windows-release.yml",
-      "size": 14323,
-      "sha256": "cc4c27e23a778788b61a0d534c18a4a035ae54a5005366f8d5d99357e1ea608c"
+      "size": 14697,
+      "sha256": "c1b29e10acfc8de0d9c00f9ac348f1d3c90ea2f4232e9a25a2ca774998350119"
     },
     {
       "path": ".gitignore",
@@ -221,8 +221,8 @@
     },
     {
       "path": "HANDOFF_RC64.md",
-      "size": 10000,
-      "sha256": "e56dd186c3e02b6ee3e437d0466e4e5327277bd3cf785320bca73dd78b480e17"
+      "size": 11171,
+      "sha256": "00612b7fccafb11413dd0dcecfa40ba16c1be7fe5181c444c94b047f9e02e6c4"
     },
     {
       "path": "KURULUM.txt",
@@ -1120,6 +1120,26 @@
       "sha256": "e9e18c4695869d68f31a538a005ba78b81f70bbbc3d546569a0cbd90ac392242"
     },
     {
+      "path": "electron/account-connection.cjs",
+      "size": 3323,
+      "sha256": "538f6fb4347ca8e7496cee520daaf9dfcc37fbd754f6bdf29d2ace334cc14179"
+    },
+    {
+      "path": "electron/account-public-config.cjs",
+      "size": 1412,
+      "sha256": "e0f12d1b964e32f8e721ef92adde64089b6b10502863d465280ca8569d56d14a"
+    },
+    {
+      "path": "electron/account-public-config.d.cts",
+      "size": 192,
+      "sha256": "cdc7f8d1a43683abe465bc2d95bc502b69ddc1a5c13531271e2b89e70cdb02fe"
+    },
+    {
+      "path": "electron/account-transport.cjs",
+      "size": 4264,
+      "sha256": "eb6175d5a4bdba0d83503cd59a8d9dba49db8eec72555e87de82fb2a4194f586"
+    },
+    {
       "path": "electron/aya-config.cjs",
       "size": 3214,
       "sha256": "07048facfedfa2f39f2b426cc15a0b65634e045c088ceeacd18f131e160353cc"
@@ -1573,6 +1593,11 @@
       "path": "electron/desktop-brand.cjs",
       "size": 1639,
       "sha256": "34a5a147115f3f6654470b04499ba17a6effd9d9e7f1826c39c86220deb51a0b"
+    },
+    {
+      "path": "electron/desktop-server.cjs",
+      "size": 5725,
+      "sha256": "03cf7419b5dc82168cb2a9e127aacaf8f4dcef0172ef4c7db2abca6c81c2d531"
     },
     {
       "path": "electron/logos/01_dental_form_icon.ico",
@@ -2176,13 +2201,13 @@
     },
     {
       "path": "electron/main.cjs",
-      "size": 22443,
-      "sha256": "7b9b5acda5f3c8cc1afcb621a567bf1d47d5d5273e0f8d91c2da351bdd36aa57"
+      "size": 23564,
+      "sha256": "29565fcba0dd298878e60b80fe0f23ba85fb3c55ec8de48e222a504033149924"
     },
     {
       "path": "electron/preload.cjs",
-      "size": 2163,
-      "sha256": "9a456ba7f8b5d9cda0c180ff22e82015aa532ade5e5a653e991536ac49fcfad1"
+      "size": 2244,
+      "sha256": "47ab23553bda39e0e4083525ba95970fc0a8cb82e87d1c4ff0b07e53921fa182"
     },
     {
       "path": "electron/window-layout.cjs",
@@ -2231,8 +2256,8 @@
     },
     {
       "path": "package.json",
-      "size": 11195,
-      "sha256": "6a61e4c3e7419cbe3139e2b9ec35e01bbcff4fabe540da4f0fdd866575422b03"
+      "size": 11360,
+      "sha256": "3cd850a3d73814f24a5ba1e50d9c7ad0803339935ef2d88b313404152cbed81b"
     },
     {
       "path": "public/brand/DentAYA_Premium_Atelier.svg",
@@ -7995,6 +8020,11 @@
       "sha256": "13a94c3ec1df33a243cdcd71070d6fbbb2739736695ac837de6daba5a3293d8f"
     },
     {
+      "path": "scripts/desktop-smoke-account-fixture.mjs",
+      "size": 3158,
+      "sha256": "09c97b2887fcb4f934f4bbcacdbc908f101431c787c72231ac645d3dd3147bb8"
+    },
+    {
       "path": "scripts/evaluate-aya-local.cjs",
       "size": 2549,
       "sha256": "af90439ad1449597cf3998fe3948c8d82b655191f7448b19c331272a230164d9"
@@ -8106,8 +8136,8 @@
     },
     {
       "path": "scripts/smoke-windows-desktop.mjs",
-      "size": 13780,
-      "sha256": "1bbeada067dc14ca005326c9194c575320ab6d67fc584b9cc74a500e0055e93c"
+      "size": 17033,
+      "sha256": "1fcb9c6ffbf33b12c984d04a24857412829fc678df096495fa6b80f0425a68f6"
     },
     {
       "path": "scripts/support/build-desktop-account-diagnostic.mjs",
@@ -8470,6 +8500,11 @@
       "sha256": "cfcf2b6b2055972150a4add257ee63c9a39703a4f2e0f52caaf4c201bb5ee159"
     },
     {
+      "path": "scripts/verify-desktop-account-recovery.mjs",
+      "size": 7688,
+      "sha256": "e89cfcf73f646b055fc7d1f05266ab0b1b484eec3790ed7f2d7525bec855f116"
+    },
+    {
       "path": "scripts/verify-desktop-brand.cjs",
       "size": 1938,
       "sha256": "4843c3096f5fd0efddff51ab3624f4c3ac056c53dd86c7cb36865e0694b829c0"
@@ -8478,6 +8513,11 @@
       "path": "scripts/verify-desktop-language.cjs",
       "size": 8820,
       "sha256": "9316a1204cf45b773537bd8be7a4b79fc30e2c1270a59c3db3d7b31a5ab990e4"
+    },
+    {
+      "path": "scripts/verify-desktop-server.cjs",
+      "size": 4425,
+      "sha256": "9e9a72d66ebad8d813608e2b9bcde230446d375e1639636cc5320aba619b4eb4"
     },
     {
       "path": "scripts/verify-desktop-shell-browser.mjs",
@@ -8568,6 +8608,11 @@
       "path": "scripts/verify-morphology-sculpt.ts",
       "size": 3514,
       "sha256": "cc63f576994a61dced36d8ae342fcc9389de0ee3f3a6436e1e6fe8f660ee89b2"
+    },
+    {
+      "path": "scripts/verify-native-account-transport.cjs",
+      "size": 2986,
+      "sha256": "982f76aa31902693e1ce8485d78683132feaba3307e5bd2c2985b05de2d3d40c"
     },
     {
       "path": "scripts/verify-native-cad-browser.mjs",
@@ -8706,13 +8751,13 @@
     },
     {
       "path": "scripts/verify-windows-artifact.mjs",
-      "size": 17876,
-      "sha256": "548340f85b7ea661c4d80714093a3de08bd6964159098749bdcbdaf6b607cdad"
+      "size": 17795,
+      "sha256": "3b5624160dbccefc7a8fed88f99e21301b6ac46b3a632d29c30fb9bfcd9d0a52"
     },
     {
       "path": "scripts/verify-windows-artifact.test.mjs",
-      "size": 11544,
-      "sha256": "5b030d85cce4aa7bd25e275175f16e5cf55f46c6430a324c10d81b1fbe374bb9"
+      "size": 13298,
+      "sha256": "82a0f3416c68b8fd7ec1cdc4e7c9ed9fc583a95fc37f73a60a3cbceba7a3c179"
     },
     {
       "path": "scripts/verify-windows-ci-source.mjs",
@@ -9001,23 +9046,28 @@
     },
     {
       "path": "src/app/api/ai-assistant/route.ts",
-      "size": 7590,
-      "sha256": "9f1683c39674c4c26e63a2f99ff8ff530c651192628f59afe0dd01972033ea78"
+      "size": 7431,
+      "sha256": "ef61c837be18b729d7f96700b838989cb5ce87e10b3f28f60b2c0b575b3f82d0"
+    },
+    {
+      "path": "src/app/api/desktop/runtime-health/route.ts",
+      "size": 403,
+      "sha256": "e5ee9b6eba373c5f18b93613034a8bc47c291d331631c4619b3e17e9abc3d5e1"
     },
     {
       "path": "src/app/api/health/route.ts",
-      "size": 2052,
-      "sha256": "770fdf7bc6f8bca11c399920b5fe36a2363e0bc2c05324a8c2f1287271c4d348"
+      "size": 1926,
+      "sha256": "271bbc8af50ff62aefd569784c385911fa1b0131f984308fbc2cb752a9f871b3"
     },
     {
       "path": "src/app/api/maps/geocode/route.ts",
-      "size": 4663,
-      "sha256": "bd8edf1e176e2966538eee77c0386529655b565244e49456101427abbf88336e"
+      "size": 4610,
+      "sha256": "4e6f8e0abc600265d986b516c291ceeb922d6d08add9f035ac4c30dda67850c0"
     },
     {
       "path": "src/app/api/maps/route/route.ts",
-      "size": 10541,
-      "sha256": "4857628ec035a394becbfe216400b96fb1886fb38f064890b9dfcb605b9da718"
+      "size": 10480,
+      "sha256": "4ac16004d1e203b924cb2cfcc50e1309d9a0edd2a51c0c77900ebd90c3737e9c"
     },
     {
       "path": "src/app/api/pre-register/route.ts",
@@ -9026,8 +9076,8 @@
     },
     {
       "path": "src/app/api/workspace/authority/route.ts",
-      "size": 3025,
-      "sha256": "57df669fb5d5ea91ea07795713711e1878bcaff7e39dd28d1889572be836a6de"
+      "size": 2844,
+      "sha256": "ad09b820b27c4e7875012893046f585a52c2f4a862b269126a60b3148b9505b9"
     },
     {
       "path": "src/app/appearance-palette.ts",
@@ -9261,8 +9311,8 @@
     },
     {
       "path": "src/app/layout.tsx",
-      "size": 1357,
-      "sha256": "8f238c7ad82e44fc2e7b9343f91b6be4719d47b382ede5d9abef89202c93b996"
+      "size": 1712,
+      "sha256": "2e04b5844e6c85a974fcf7c91ba200812a4d615434eba4113ff66ca3d20ddaec"
     },
     {
       "path": "src/app/loading-play/DentalBreakRuntime.tsx",
@@ -9863,6 +9913,11 @@
       "path": "src/lib/dentaya-workspace-personalization.ts",
       "size": 4736,
       "sha256": "92a48ead5234c92a6b88986bfbe4e621c05ed463ed0828437ae9e1be99b5bbbf"
+    },
+    {
+      "path": "src/lib/desktop-account-fetch.ts",
+      "size": 2194,
+      "sha256": "d0f922517d61324a7b270c0af9102c172344b8970bd8065aff14b20d2762bdf3"
     },
     {
       "path": "src/lib/dev-log.ts",
@@ -10551,8 +10606,8 @@
     },
     {
       "path": "src/lib/public-connection.ts",
-      "size": 1205,
-      "sha256": "14cf5b65f9f0b8b7f3279de39473ba126cc818b224013b2a7538396f84639ed2"
+      "size": 2977,
+      "sha256": "60c27f9c7029b441739b8353329008b9e6c0dc08bf817e8d9804cbfdea690328"
     },
     {
       "path": "src/lib/release.ts",
@@ -10596,8 +10651,8 @@
     },
     {
       "path": "src/lib/supabase.ts",
-      "size": 3770,
-      "sha256": "55837799b8d6e920c5d31767ac7e5e8a880378a0c3fefdeb690fea8ae404c649"
+      "size": 3986,
+      "sha256": "d6f214c898b4e6facbe515abd0aaaf4ef006e11283fd8ac0432400edb9d9e5f7"
     },
     {
       "path": "src/lib/system-messages.ts",
@@ -10666,8 +10721,8 @@
     },
     {
       "path": "src/types/desktop.d.ts",
-      "size": 3554,
-      "sha256": "d97cbe2134fbebf7864332c8a1ac37b10ab5c44b5cf173544df3809367b51ed8"
+      "size": 3638,
+      "sha256": "1f3b65d4d19c7a6bbfd04b9ef61a94160bc8eed1758d407f005d6b590838949d"
     },
     {
       "path": "supabase/.gitignore",

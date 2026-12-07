@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {compareTrees, inside, openAsar, sha256, verifyAsarSource, verifySourceManifest, verifyWindowsArtifact} from './verify-windows-artifact.mjs';
 import {CdpClient, desktopSmokeEnvironment, validateRouteSnapshot} from './smoke-windows-desktop.mjs';
+import {desktopSignupFixture, prepareRecoveredAccountFixture} from './desktop-smoke-account-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -129,19 +130,23 @@ test('desktop smoke requires the packaged login and registration controls to mat
   for (const [route, snapshot] of [['/workspace', ready], ['/register', registration]]) {
     const connected = {...snapshot, accountSubmitEnabled: true, accountConfigurationNotice: false};
     validateRouteSnapshot(route, connected, 'connected');
+    validateRouteSnapshot(route, connected, 'recovered');
     assert.throws(() => validateRouteSnapshot(route, snapshot, 'connected'), /availability matches the connected build/);
+    assert.throws(() => validateRouteSnapshot(route, snapshot, 'recovered'), /availability matches the recovered build/);
     assert.throws(() => validateRouteSnapshot(route, connected, 'offline'), /availability matches the offline build/);
     assert.throws(() => validateRouteSnapshot(route, {...connected, accountSubmitPresent: false}, 'connected'), /submit control exists/);
     assert.throws(() => validateRouteSnapshot(route, {...connected, accountConfigurationNotice: true}, 'connected'), /notice matches the connected build/);
   }
   assert.throws(() => validateRouteSnapshot('/register', {...registration, hasRegistration: false}), /opens the registration form/);
-  assert.throws(() => validateRouteSnapshot('/register', registration, 'unknown'), /must be offline or connected/);
+  assert.throws(() => validateRouteSnapshot('/register', registration, 'unknown'), /must be offline, connected, or recovered/);
 });
 
 test('desktop smoke environment is per-process and removes inherited account, model and Electron configuration', () => {
   const original = {
     PATH: 'keep-path', ELECTRON_RUN_AS_NODE: '1', AYA_API_KEY: 'synthetic-secret',
     OLLAMA_HOST: 'http://remote.invalid', DENTAYA_URL: 'http://wrong.invalid',
+    AppData: 'other-appdata', LocalAppData: 'other-localappdata',
+    DENTAYA_DESKTOP_BOOT_ID: 'inherited', DENTAYA_RUNTIME_SUPABASE_URL: 'https://configured.example.invalid',
     NEXT_PUBLIC_SUPABASE_URL: 'https://configured.example.invalid', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-public-key',
     next_public_supabase_anon_key: 'test-legacy-key', SUPABASE_SERVICE_ROLE_KEY: 'test-private-key',
   };
@@ -151,6 +156,27 @@ test('desktop smoke environment is per-process and removes inherited account, mo
   assert.equal(env.LOCALAPPDATA, path.join('/fresh-profile', 'localappdata'));
   for (const key of Object.keys(original).filter(key => key !== 'PATH')) assert.equal(env[key], undefined);
   assert.equal(original.ELECTRON_RUN_AS_NODE, '1');
+});
+
+test('recovered packaged signup fixture is usable by actual account recovery and needs native transport', async t => {
+  const {directory} = await fixture(t);
+  const {readDesktopAccountConnection} = require('../electron/account-connection.cjs');
+  const provider = await prepareRecoveredAccountFixture(directory);
+  t.after(provider.close);
+  assert.deepEqual(readDesktopAccountConnection({localAppData: directory}), {url: provider.url, key: provider.key, kind: 'publishable'});
+  const signup = new URL('/auth/v1/signup', provider.url);
+  signup.searchParams.set('redirect_to', provider.redirect);
+  const {email, name, password} = desktopSignupFixture;
+  const response = await fetch(signup, {
+    method: 'POST', headers: {'Content-Type': 'application/json', apikey: provider.key},
+    body: JSON.stringify({email, password, data: {full_name: name}}),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).email, email);
+  assert.deepEqual(provider.calls, {requests: 1, browserPreflights: 0, validRequests: 1});
+  const preflight = await fetch(signup, {method: 'OPTIONS'});
+  assert.equal(preflight.headers.has('access-control-allow-origin'), false);
+  assert.deepEqual(provider.calls, {requests: 1, browserPreflights: 1, validRequests: 1});
 });
 
 class FakeSocket extends EventTarget {

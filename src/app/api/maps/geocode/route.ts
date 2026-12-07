@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getPublicConnection } from "@/lib/public-connection";
 import { consumeRequestBudget, hasJsonContentType, requestBodyTooLarge } from "@/lib/server/request-guard";
 
 export const runtime = "nodejs";
@@ -28,12 +29,11 @@ function jsonError(message: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim();
+  const { isConfigured, clientUrl: supabaseUrl, clientKey: supabaseAnonKey } = getPublicConnection();
   const googleKey = process.env.GOOGLE_MAPS_GEOCODING_KEY?.trim();
   const authorization = request.headers.get("authorization")?.trim();
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!isConfigured) {
     return jsonError("Supabase sunucu yapılandırması eksik.", 503);
   }
 

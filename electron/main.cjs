@@ -1,10 +1,12 @@
 const {readAyaEnvironment,saveAyaConnection}=require("./aya-config.cjs");
 const { LOGOS, updateDesktopIcon } = require("./desktop-brand.cjs");
-const { app, BrowserWindow, Menu, shell, dialog, ipcMain, safeStorage, screen } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, ipcMain, safeStorage, screen, net } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
-const http = require("http");
+const { createDesktopServer } = require("./desktop-server.cjs");
+const { readDesktopAccountConnection } = require("./account-connection.cjs");
+const { createAccountTransport } = require("./account-transport.cjs");
 const { createWindowLayouts } = require('./window-layout.cjs');
 const { canAccessWorkspaceRoute, canProposeWorkspaceAction, routeRoot } = require('./workspace-policy.cjs');
 const { createWorkspaceAuthority } = require('./workspace-authority.cjs');
@@ -21,11 +23,16 @@ const desktopUserData = app.commandLine.getSwitchValue("user-data-dir")
   ? path.resolve(app.commandLine.getSwitchValue("user-data-dir"))
   : path.join(app.getPath("appData"), "DentAYA-Desktop");
 app.setPath("userData", desktopUserData);
+const desktopAccountConnection = app.isPackaged
+  ? readDesktopAccountConnection()
+  : null;
 app.commandLine.appendSwitch("disable-http-cache");
 
 let mainWindow = null;
 let cadWindow = null;
-let serverProcess = null;
+let desktopServer = null;
+let desktopServerLog = null;
+let hubReady = false;
 let lastHubUrl = `${BASE_URL}/workspace-entry`;
 let restoringHub = false;
 const layouts = createWindowLayouts({directory:desktopUserData,screen});
@@ -122,29 +129,13 @@ function focusWindow(win) {
   win.focus();
 }
 
-function waitForServer(url, timeoutMs = 90000) {
-  return new Promise((resolve) => {
-    const started = Date.now();
+function packagedStartupMessage(error, logPath) {
+  return `DentAYA yerel sunucusu başlatılamadı.
 
-    const check = () => {
-      const req = http.get(url, (res) => {
-        res.resume();
-        resolve(true);
-      });
+${error.code || "DESKTOP_SERVER_UNAVAILABLE"}
 
-      req.on("error", () => {
-        if (Date.now() - started >= timeoutMs) {
-          resolve(false);
-          return;
-        }
-        setTimeout(check, 400);
-      });
-
-      req.setTimeout(2500, () => req.destroy());
-    };
-
-    check();
-  });
+Log:
+${logPath}`;
 }
 
 async function startPackagedServer() {
@@ -152,49 +143,62 @@ async function startPackagedServer() {
 
   const serverPath = path.join(process.resourcesPath, "app-next", "server.js");
   if (!fs.existsSync(serverPath)) {
-    throw new Error(`DentAYA server.js bulunamadı:\n${serverPath}`);
+    throw new Error(`DentAYA server.js bulunamadı:
+${serverPath}`);
   }
 
   const logPath = path.join(app.getPath("userData"), "dentaya-server.log");
-  fs.mkdirSync(path.dirname(logPath), { recursive: true });
+  fs.mkdirSync(path.dirname(logPath), {recursive: true});
+  const logStream = fs.createWriteStream(logPath, {flags: "a"});
+  desktopServerLog = logStream;
+  logStream.on("error", () => { /* Startup can continue if the diagnostic log is unavailable. */ });
+  const writeLog = line => {
+    if (!logStream.destroyed && !logStream.writableEnded) logStream.write(line);
+  };
 
-  const logStream = fs.createWriteStream(logPath, { flags: "a" });
-  logStream.write(`\n--- DentAYA start ${new Date().toISOString()} ---\n`);
-
-  // Paketli Electron exe'sini Node olarak çalıştır.
-  // Böylece kullanıcıda ayrıca Node.js açık olmak zorunda değildir.
-  serverProcess = spawn(process.execPath, [serverPath], {
-    cwd: path.dirname(serverPath),
-    env: {
-      ...process.env,
-      ...readAyaEnvironment({directory:app.getPath("userData"),safeStorage}),
-      ELECTRON_RUN_AS_NODE: "1",
-      NODE_ENV: "production",
-      PORT: String(LOCAL_PORT),
-      HOSTNAME: "127.0.0.1",
-      DENTAYA_URL: "",
+  desktopServer = createDesktopServer({
+    baseUrl: BASE_URL,
+    log: event => writeLog(`
+${event}
+`),
+    onRecoveryFailed(error) {
+      // Keep open workspaces and CAD state available even when the local server stops.
+      dialog.showErrorBox(menuText("DentAYA Başlatma Hatası"), packagedStartupMessage(error, logPath));
     },
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
+    spawnServer({bootId}) {
+      writeLog(`
+--- DentAYA start ${new Date().toISOString()} ---
+`);
+      const child = spawn(process.execPath, [serverPath], {
+        cwd: path.dirname(serverPath),
+        env: {
+          ...process.env,
+          ...readAyaEnvironment({directory:app.getPath("userData"),safeStorage}),
+          ELECTRON_RUN_AS_NODE: "1",
+          NODE_ENV: "production",
+          PORT: String(LOCAL_PORT),
+          HOSTNAME: "127.0.0.1",
+          DENTAYA_URL: "",
+          DENTAYA_DESKTOP_BOOT_ID: bootId,
+          DENTAYA_RUNTIME_SUPABASE_URL: desktopAccountConnection?.url ?? "",
+          DENTAYA_RUNTIME_SUPABASE_PUBLISHABLE_KEY: desktopAccountConnection?.kind === "publishable" ? desktopAccountConnection.key : "",
+          DENTAYA_RUNTIME_SUPABASE_ANON_KEY: desktopAccountConnection?.kind === "anon" ? desktopAccountConnection.key : "",
+        },
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      child.stdout?.on("data", writeLog);
+      child.stderr?.on("data", writeLog);
+      child.on("exit", (code, signal) => writeLog(`
+SERVER EXIT code=${code} signal=${signal}
+`));
+      return child;
+    },
   });
-
-  serverProcess.stdout?.pipe(logStream);
-  serverProcess.stderr?.pipe(logStream);
-
-  serverProcess.on("error", (err) => {
-    logStream.write(`\nSERVER ERROR: ${err.stack || err}\n`);
-  });
-
-  serverProcess.on("exit", (code, signal) => {
-    logStream.write(`\nSERVER EXIT code=${code} signal=${signal}\n`);
-  });
-
-  const ready = await waitForServer(BASE_URL, 90000);
-
-  if (!ready) {
-    throw new Error(
-      `DentAYA yerel sunucusu başlatılamadı.\n\nLog:\n${logPath}`
-    );
+  try {
+    await desktopServer.start();
+  } catch (error) {
+    throw new Error(packagedStartupMessage(error, logPath), {cause: error});
   }
 }
 
@@ -384,9 +388,10 @@ function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
 }
 
 function stopServer() {
-  if (!serverProcess) return;
-  try { serverProcess.kill(); } catch {}
-  serverProcess = null;
+  desktopServer?.stop();
+  desktopServer = null;
+  desktopServerLog?.end();
+  desktopServerLog = null;
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -400,6 +405,7 @@ if (!gotLock) {
     try {
       try{const saved=JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'interface-language.json'),'utf8'));await activateDesktopLanguage(saved.locale,false);}catch{}
       await startPackagedServer();
+      hubReady = true;
       createHub();
     } catch (err) {
       dialog.showErrorBox(
@@ -411,6 +417,7 @@ if (!gotLock) {
   });
 
   app.on("activate", () => {
+    if (!hubReady) return;
     if (BrowserWindow.getAllWindows().length === 0) createHub();
     else focusWindow(mainWindow);
   });
@@ -439,6 +446,11 @@ const managedAya=require('./aya/managed-runtime.cjs').createManagedAya({director
 const localAya = require('./aya-local.cjs').createLocalAya({managed:managedAya});
 app.on('before-quit',()=>managedAya.dispose());
 function trustedAyaSender(event){const win=BrowserWindow.fromWebContents(event.sender);return win&&[mainWindow,cadWindow].includes(win)&&event.senderFrame===event.sender.mainFrame&&isSameOrigin(event.senderFrame.url);}
+const requestAccount = createAccountTransport(desktopAccountConnection, {fetchImpl: (url, init) => net.fetch(url, init)});
+ipcMain.handle('dentaya:account-request', (event, input) => trustedAyaSender(event)
+  ? requestAccount(input)
+  : {ok:false, error:'ACCOUNT_INVALID_REQUEST'});
+
 const pendingAyaStarts=new Set();
 const workspaceAuthority = createWorkspaceAuthority({
  baseUrl: BASE_URL,

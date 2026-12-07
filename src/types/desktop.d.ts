@@ -2,6 +2,7 @@ export {};
 declare global {
   interface Window {
     dentayaDesktop?: {
+      requestAccount?: import('../lib/desktop-account-fetch').DesktopAccountBridge;
       bindWorkspace?: (input: {organizationId:string; accessToken:string; windowScoped:boolean} | null) => Promise<{ok:boolean}>;
       languagePackGet?: (input:{locale:string}) => Promise<{ok:boolean;error?:string;hash?:string;revision?:string;entries?:Record<string,string>;completed?:number;total?:number;ready?:boolean}>;
       languagePackStart?: (input:{locale:string;model:string}) => Promise<{ok:boolean;error?:string}>;

@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 
 import {SkipToContent} from "./LanguageSettings";
 import AppRuntime from "@/app/AppRuntime";
+import { desktopAccountBootstrapId, desktopAccountBootstrapJson } from "@/lib/public-connection";
 import "@/app/globals.css";
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: {
@@ -34,8 +37,10 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const accountBootstrap = desktopAccountBootstrapJson();
   return (
     <html lang="tr" data-dentaya-theme="midnight" suppressHydrationWarning>
+      {accountBootstrap && <head><script id={desktopAccountBootstrapId} type="application/json" dangerouslySetInnerHTML={{__html:accountBootstrap}}/></head>}
       <body>
         <SkipToContent/>
         <AppRuntime>{children}</AppRuntime>

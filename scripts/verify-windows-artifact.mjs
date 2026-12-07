@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {smokeWindowsDesktop} from './smoke-windows-desktop.mjs';
+import {assertAccountMode, smokeWindowsDesktop} from './smoke-windows-desktop.mjs';
 
 const exec = promisify(execFile);
 const readJson = async file => JSON.parse(await fs.readFile(file, 'utf8'));
@@ -179,7 +179,7 @@ async function extractInstaller(project, installer, directory) {
 
 export async function verifyWindowsArtifact({projectDir = process.cwd(), outputDir, commit, tag = null, platform = process.platform, accountMode = 'offline'} = {}) {
   assert.equal(platform, 'win32', 'Windows artifact acceptance requires a Windows runner.');
-  assert.ok(accountMode === 'offline' || accountMode === 'connected', 'Windows artifact account mode must be offline or connected.');
+  assertAccountMode(accountMode);
   assert.match(commit || '', /^[a-f\d]{40}$/i, 'An exact source commit is required.');
   const project = await fs.realpath(projectDir);
   const pkg = await readJson(path.join(project, 'package.json'));

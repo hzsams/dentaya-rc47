@@ -1,12 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-import { resolvePublicConnection } from './public-connection';
+import { desktopAccountBootstrapId, getPublicConnection } from './public-connection';
+import { desktopAccountFetch } from './desktop-account-fetch';
 import { DENTAYA_RELEASE } from './release';
 
-const connection = resolvePublicConnection({
-  url: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-});
+const connection = getPublicConnection();
 
 export const supabaseConfiguration = Object.freeze({
   isConfigured: connection.isConfigured,
@@ -20,6 +17,9 @@ export const supabaseConfiguration = Object.freeze({
 const supabaseUrl = connection.clientUrl;
 const supabaseKey = connection.clientKey;
 const browser = typeof window !== "undefined";
+const nativeAccountRequest = browser && document.getElementById(desktopAccountBootstrapId)
+  ? window.dentayaDesktop?.requestAccount : undefined;
+const accountFetch = nativeAccountRequest ? desktopAccountFetch(supabaseUrl,nativeAccountRequest) : undefined;
 const normalKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
 const windowPreferenceKey = `dentaya:window-auth:${normalKey}`;
 const onRecoveryRoute = browser && window.location.pathname === '/auth/recovery';
@@ -54,7 +54,7 @@ function connect(scope: string | null, primary: boolean) {
       persistSession: browser && (!scope || Boolean(windowStorage)),
       ...(scope ? { storageKey: scopedKey(scope), storage: windowStorage } : {}),
     },
-    global: { headers: { 'X-Client-Info': `dentaya-production-rc/${DENTAYA_RELEASE.version}` } },
+    global: { headers: { 'X-Client-Info': `dentaya-production-rc/${DENTAYA_RELEASE.version}` }, ...(accountFetch ? {fetch:accountFetch} : {}) },
   });
 }
 

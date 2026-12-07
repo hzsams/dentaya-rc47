@@ -1,4 +1,5 @@
 import {isLocale,languageInfo} from "@/lib/i18n/locales";
+import { getPublicConnection } from "@/lib/public-connection";
 import { buildAyaInstructions } from "@/lib/server/aya-instructions";
 import { ayaCadGuidance } from "@/lib/server/aya-cad-guidance";
 import { extractResponseText, normalizeHistory, readBoundedBody } from "@/lib/server/aya-response";
@@ -27,7 +28,7 @@ export async function GET() {
   return Response.json({
     enabled,
     reason: enabled ? null : process.env.DENTAYA_AI_CLOUD_ENABLED !== 'true' ? 'cloud_disabled' : 'key_missing',
-    authConfigured:Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)),
+    authConfigured: getPublicConnection().isConfigured,
     model:
       enabled
         ? process.env.DENTAYA_AI_MODEL ??
@@ -273,17 +274,8 @@ async function verifySupabaseUser(
     return null;
   }
 
-  const url =
-    process.env
-      .NEXT_PUBLIC_SUPABASE_URL;
-
-  const key =
-    process.env
-      .NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    process.env
-      .NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  if (!url || !key) {
+  const { isConfigured, clientUrl: url, clientKey: key } = getPublicConnection();
+  if (!isConfigured) {
     return null;
   }
 

@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('dentayaDesktop', {
+  requestAccount: input => ipcRenderer.invoke('dentaya:account-request', input),
   bindWorkspace: input => ipcRenderer.invoke('dentaya:workspace-bind', input),
   languagePackGet: input => ipcRenderer.invoke('dentaya:language-get',input),
   languagePackStart: input => ipcRenderer.invoke('dentaya:language-start',input),
