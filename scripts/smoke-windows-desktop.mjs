@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {promisify} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
-import {desktopSignupFixture, prepareRecoveredAccountFixture} from './desktop-smoke-account-fixture.mjs';
+import {desktopCourierFixture, desktopSignupFixture, prepareRecoveredAccountFixture} from './desktop-smoke-account-fixture.mjs';
 
 const exec = promisify(execFile);
 
@@ -143,13 +143,12 @@ const snapshotExpression = `(() => {
  };
 })()`;
 
-async function verifyRecoveredRegistration(client, fixture, deadline) {
-  const submitted = await client.evaluate(`(() => {
-    const fixture = ${JSON.stringify(desktopSignupFixture)};
-    const form = document.querySelector('.dentaya-auth[data-auth-mode="register"] form');
+async function submitAuthForm(client, mode, fields) {
+  return client.evaluate(`(() => {
+    const form = document.querySelector(${JSON.stringify(`.dentaya-auth[data-auth-mode="${mode}"] form`)});
     if (!form) return false;
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    for (const [name, value] of Object.entries({...fixture, confirm: fixture.password})) {
+    for (const [name, value] of Object.entries(${JSON.stringify(fields)})) {
       const input = form.elements.namedItem(name);
       if (!(input instanceof HTMLInputElement) || input.disabled) return false;
       setValue.call(input, value);
@@ -159,6 +158,10 @@ async function verifyRecoveredRegistration(client, fixture, deadline) {
     form.requestSubmit(form.querySelector('button[type="submit"]'));
     return true;
   })()`);
+}
+
+async function verifyRecoveredRegistration(client, fixture, deadline) {
+  const submitted = await submitAuthForm(client, 'register', {...desktopSignupFixture, confirm: desktopSignupFixture.password});
   assert.equal(submitted, true, 'Recovered configuration allows submitting the actual registration form.');
 
   let result;
@@ -181,13 +184,91 @@ async function verifyRecoveredRegistration(client, fixture, deadline) {
   return {requests: fixture.calls.requests, browserPreflights: fixture.calls.browserPreflights, confirmationShown: true};
 }
 
+async function waitForCourierState(client, expression, accepts, deadline, description) {
+  const limit = Math.min(deadline, Date.now() + 40000);
+  let value;
+  while (Date.now() < limit) {
+    try {
+      value = await client.evaluate(expression);
+      if (accepts(value)) return value;
+    } catch (error) {
+      if (!/execution context|cannot find context|inspected target navigated/i.test(error.message)) throw error;
+    }
+    await delay(250);
+  }
+  assert.fail(`${description}. Last renderer state: ${JSON.stringify(value)}`);
+}
+
+async function verifyRecoveredCourier(client, fixture, deadline) {
+  const login = await client.call('Page.navigate', {url: 'http://127.0.0.1:3210/login'});
+  assert.equal(login.errorText, undefined, 'Courier sign-in opens the packaged login page.');
+  // An enabled SSR form is insufficient. The password toggle confirms React is handling real controls.
+  await waitForCourierState(client, `(() => {
+    const password = document.querySelector('.dentaya-auth[data-auth-mode="login"] input[name="password"]');
+    if (!password || document.readyState !== 'complete') return false;
+    if (password.type === 'password') password.closest('.auth-password')?.querySelector('button')?.click();
+    return password.type === 'text';
+  })()`, Boolean, deadline, 'The packaged login form did not become interactive');
+  const {email, password} = desktopCourierFixture;
+  assert.equal(await submitAuthForm(client, 'login', {email, password}), true, 'The packaged login form submits the synthetic courier credentials.');
+
+  const hasStoredSession = `([localStorage, sessionStorage].some(store => Object.keys(store).some(key =>
+    /^sb-.*-auth-token(?:-window-[a-f0-9]{32})?$/.test(key) && !!store.getItem(key) && store.getItem(key) !== 'null')))`;
+  const signOutButton = '.desktop-titlebar button[aria-label="Oturumu kapat"], .desktop-titlebar button[aria-label="Sign out"]';
+  const courier = await waitForCourierState(client, `(() => {
+    const home = document.querySelector('.desktop-shell[data-workspace-type="courier"] main.logistics-page');
+    return {
+      route: location.pathname,
+      authError: document.querySelector('.dentaya-auth [role="alert"]')?.textContent.trim() ?? '',
+      authenticated: ${hasStoredSession},
+      tracking: Array.from(home?.querySelectorAll('.logistics-table tbody tr th button') ?? [], button => button.textContent.trim()),
+      signOut: !!document.querySelector(${JSON.stringify(signOutButton)})?.matches(':enabled'),
+      unauthorizedLinks: Array.from(document.querySelectorAll('#workspace-module-links a[href]'), link => link.getAttribute('href')).filter(href =>
+        ['/design', '/patients', '/appointments', '/finance', '/logistics?view=dispatch'].includes(href)),
+    };
+  })()`, value => !!value?.authError || (value?.route === '/logistics' && value.tracking.length > 0), deadline, 'The authenticated courier workspace did not load assigned shipments');
+  assert.equal(courier.authError, '', 'Native courier sign-in succeeds.');
+  assert.equal(courier.authenticated, true, 'The genuine courier sign-in created a session.');
+  assert.deepEqual(courier.tracking, [desktopCourierFixture.tracking], 'Courier table contains the assigned fixture shipment.');
+  assert.deepEqual(courier.unauthorizedLinks, [], 'Courier navigation contains only permitted modules.');
+  assert.equal(courier.signOut, true, 'The packaged courier titlebar exposes the sign-out control.');
+  assert.equal(await client.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(signOutButton)});
+    if (!button?.matches(':enabled')) return false;
+    button.click();
+    return true;
+  })()`), true, 'The packaged courier sign-out control can be activated.');
+
+  const signedOutExpression = `({
+    route: location.pathname, ready: document.readyState === 'complete',
+    authenticated: ${hasStoredSession}, login: !!document.querySelector('.dentaya-auth[data-auth-mode="login"] button[type="submit"]:enabled'),
+    courier: !!document.querySelector('.desktop-shell[data-workspace-type="courier"], main.logistics-page'),
+  })`;
+  const cleanLogin = value => value?.route === '/login' && value.ready && value.login && !value.authenticated && !value.courier;
+  const logout = await waitForCourierState(client, signedOutExpression, cleanLogin, deadline, 'Courier sign-out did not clear the session and return to login');
+  const shipmentReads = fixture.courierCalls.shipmentReads;
+  const reentry = await client.call('Page.navigate', {url: 'http://127.0.0.1:3210/logistics'});
+  assert.equal(reentry.errorText, undefined, 'The protected courier route remains available for access checks after logout.');
+  await waitForCourierState(client, signedOutExpression, value => cleanLogin(value) && client.documents.some(item => item.loaderId === reentry.loaderId && new URL(item.url).pathname === '/logistics' && item.status === 200), deadline, 'The courier route did not redirect the signed-out user back to login');
+  const {logins, logouts, authority, driverReads, shipmentReads: finalShipmentReads, forbiddenReads, unexpectedWrites} = fixture.courierCalls;
+  assert.equal(logins, 1, 'Exactly one valid synthetic courier sign-in reached native Auth.');
+  assert.equal(logouts, 1, 'Exactly one scope=local synthetic courier sign-out reached native Auth.');
+  assert.equal(fixture.calls.browserPreflights, 0, 'All synthetic Auth ran through native transport.');
+  assert.ok(authority > 0, 'The main process checked the courier session with the local workspace authority route.');
+  assert.ok(driverReads > 0 && shipmentReads > 0, 'Courier REST reads were filtered to the signed-in driver.');
+  assert.equal(finalShipmentReads, shipmentReads, 'The signed-out route could not read shipments.');
+  assert.equal(forbiddenReads, 0, 'Courier queried neither patient or case data nor unscoped logistics records.');
+  assert.equal(unexpectedWrites, 0, 'No courier workflow changes reached the fixture backend.');
+  return {home: courier.route, assignedShipments: courier.tracking.length, nativeAuthorization: true, logout: logout.route, protectedReentryRedirected: true};
+}
+
 export async function smokeWindowsDesktop({executable, platform = process.platform, timeoutMs = 150000, accountMode = 'offline'} = {}) {
   assert.equal(platform, 'win32', 'Packaged desktop smoke must run on Windows.');
   assert.equal(typeof WebSocket, 'function', 'Node.js 24 built-in WebSocket is required.');
   assertAccountMode(accountMode);
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'dentaya-desktop-smoke-'));
   const userData = path.join(profile, 'user-data');
-  let child, client, fixture, processError, processExit, syntheticRegistration, logTail = '';
+  let child, client, fixture, processError, processExit, syntheticRegistration, courierWorkspace, logTail = '';
   try {
     await fs.mkdir(userData);
     const debuggingPort = await freePort();
@@ -257,6 +338,7 @@ export async function smokeWindowsDesktop({executable, platform = process.platfo
       const runtime = await client.evaluate(`fetch('/api/desktop/runtime-health').then(async response => ({code: response.status, ...await response.json()}))`);
       assert.equal(runtime.code, 200, 'The Electron-owned desktop server reports readiness.');
       assert.match(runtime.bootId, /^[a-f\d]{64}$/, 'The desktop server reports the current boot identity.');
+      courierWorkspace = await verifyRecoveredCourier(client, fixture, deadline);
     }
     assert.deepEqual(client.exceptions, [], 'Packaged renderer has no uncaught JavaScript exceptions.');
     // The main process explicitly honors --user-data-dir; its server writes here.
@@ -271,6 +353,7 @@ export async function smokeWindowsDesktop({executable, platform = process.platfo
         serverConfigurationStatus: health.status,
         liveAccountRequestsTested: false,
         ...(syntheticRegistration ? {syntheticRegistration} : {}),
+        ...(courierWorkspace ? {courierWorkspace} : {}),
       },
     };
   } finally {

@@ -23,6 +23,12 @@ Bağımsız ana görünüm, görevler, alım, teslimat, rota ve geçmiş aynı g
 
 Mevcut altı durumlu şema sürüyor. İstisna ve iade geçişlerinin tamamı ve bağımsız alıcı onayı açık. Mobil arka plan konum altyapısı ve gerçek sağlayıcı anahtarlarıyla uçtan uca GPS doğrulanmadı. Kurye kayıtlarında sağlık ayrıntıları kullanılmaz. AYA Logistics yetkili görevlerin alım, taşıma ve günlük teslim toplamlarını okur.
 
+`codex/rc64-kurye-onarimi`, hesap onarımı `de5a6ca` üzerine kurulan bakım dalıdır. Kurye alanında görev tablosu, durum şeridi ve gönderi ayrıntısı ortak ekrandadır. Gezinme sırasında eski arama ve durum filtresi sıfırlanır. Yenileme sürücü listesini de okur. Rota servisi yoksa kayıtlı adresten yol tarifi açılabilir. Hesap kapatma düğmesi ortak başlıkta bulunur ve uzak hesap sunucusunun yanıtı gecikirse yerel oturumu temizler.
+
+Sürücü hesabı bağlama işlemi `20261207000100_rc64_driver_profile_link.sql` migration'ını gerektirir. Yerel PGlite testleri yönetici yetkisini, kurum izolasyonunu, tekrar gönderimde tek kayıt oluşmasını ve mevcut profil kimliğinin korunmasını denetler. Canlı veritabanına migration uygulanmadı. Yetkili yönetici Görev Atama görünümünden etkin kurye üyeliğini mevcut veya yeni bir sürücü profiline bağlayabilir.
+
+Bakım doğrulamaları `node scripts/verify-logistics-browser.mjs`, `node scripts/verify-auth-browser.mjs`, `npm run verify:professional-shell-browser`, `npm run verify:migrations` ve `npm run verify:e2e` üzerinden yürütülür. Kurye tarayıcı ve Windows hesap testleri sentetik kayıt kullanır. Akademik başlangıç rehberi seçili kuruma bağlandı. Vaka içi CAD bağlantıları mevcut laboratuvar rol yetkisini izler.
+
 ## AYA Intelligence 2.0
 
 Model Merkezi kurulu modelleri, çalışan motoru, belleği, işletim sistemi bellek miktarını ve mantıksal işlemci sayısını ayırt eder. Lite, Standard ve Advanced profilleri yanıt bütçesini sırasıyla 512, 1024 ve 1536 token önerir. Kullanıcı GGUF içe aktarabilir ve yerel Ollama modelini seçebilir. Ayrıntılı GPU/VRAM tespiti, karşılaştırmalı hız ölçümü ve geniş donanım kabulü açık.

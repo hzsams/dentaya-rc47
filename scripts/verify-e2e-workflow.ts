@@ -798,6 +798,81 @@ assert.equal((await database.query("select id from public.lab_case_quotes where 
 assert.equal((await database.query("select id from public.design_projects where case_id=$1", [ids.caseId])).rows.length, 0);
 await database.exec("reset role");
 
+// A network manager links a real invited courier to a new or existing driver profile.
+const newDriverAccount = "00000000-0000-4000-8000-000000000b01";
+const legacyDriverAccount = "00000000-0000-4000-8000-000000000b02";
+const suspendedDriverAccount = "00000000-0000-4000-8000-000000000b03";
+const legacyProfileId = "00000000-0000-4000-8000-000000000b04";
+const newDriverMembership = "00000000-0000-4000-8000-000000000b11";
+const legacyDriverMembership = "00000000-0000-4000-8000-000000000b12";
+const suspendedDriverMembership = "00000000-0000-4000-8000-000000000b13";
+await database.query(`
+  insert into auth.users(id,email) values
+    ($1,'new-driver@dentaya.test'),($2,'legacy-driver@dentaya.test'),($3,'suspended-driver@dentaya.test')
+`, [newDriverAccount, legacyDriverAccount, suspendedDriverAccount]);
+await database.query(`
+  insert into public.memberships(id, organization_id, user_id, role, status) values
+    ($1,$2,$3,'courier','active'),($4,$2,$5,'courier','active'),($6,$2,$7,'courier','suspended')
+`, [newDriverMembership, ids.courierOrg, newDriverAccount, legacyDriverMembership, legacyDriverAccount, suspendedDriverMembership, suspendedDriverAccount]);
+await database.query(`
+  insert into public.courier_drivers(id, organization_id, full_name, vehicle_type, status)
+  values ($1,$2,'Existing driver profile','car','assigned')
+`, [legacyProfileId, ids.courierOrg]);
+
+await database.exec("set role authenticated");
+const listDriverCandidates = (orgId = ids.courierOrg) => database.query<{ membership_id: string; email: string }>(
+  "select membership_id, email from public.dentaya_list_courier_driver_candidates($1)", [orgId],
+);
+const linkDriver = async (membershipId: string, driverId: string | null = null, orgId = ids.courierOrg) => (
+  await database.query<{ id: string }>(`
+    select public.dentaya_link_courier_driver_profile($1,$2,'  Verified Courier  ','van',' 34 TEST  ',$3) as id
+  `, [orgId, membershipId, driverId])
+).rows[0].id;
+
+await asUser(ids.courierUser);
+await expectFailure("A normal courier cannot list candidates", () => listDriverCandidates(), /COURIER_PROFILE_MANAGER_REQUIRED/i);
+await expectFailure("A normal courier cannot link another account", () => linkDriver(newDriverMembership), /COURIER_PROFILE_MANAGER_REQUIRED/i);
+await asUser(educationOwner);
+await expectFailure("An owner of an academic organization cannot use courier enrollment",
+  () => listDriverCandidates(educationOrg), /COURIER_PROFILE_MANAGER_REQUIRED/i);
+await asUser(ids.courierManager);
+const profileCandidates = (await listDriverCandidates()).rows;
+assert.deepEqual(new Set(profileCandidates.map(row => row.membership_id)), new Set([newDriverMembership, legacyDriverMembership]));
+assert.ok(profileCandidates.some(row => row.email === "new-driver@dentaya.test"), "Use the invited account's real auth email in the roster");
+await expectFailure("A dispatcher cannot read another organization's courier candidates",
+  () => listDriverCandidates(educationOrg), /COURIER_PROFILE_MANAGER_REQUIRED/i);
+await expectFailure("Suspended members cannot be linked",
+  () => linkDriver(suspendedDriverMembership), /COURIER_PROFILE_ACTIVE_MEMBER_REQUIRED/i);
+await expectFailure("A membership in another organization cannot be linked",
+  () => linkDriver(invitedMembership), /COURIER_PROFILE_ACTIVE_MEMBER_REQUIRED/i);
+await expectFailure("Direct writes cannot bypass identity verification",
+  () => database.query("update public.courier_drivers set user_id=$1 where id=$2", [newDriverAccount, legacyProfileId]), /permission denied/i);
+await expectFailure("Direct inserts cannot bypass driver linkage",
+  () => database.query("insert into public.courier_drivers(organization_id,user_id,full_name) values ($1,$2,'Other')", [ids.courierOrg, newDriverAccount]), /permission denied/i);
+
+const freshLinkedProfileId = await linkDriver(newDriverMembership);
+assert.equal(await linkDriver(newDriverMembership), freshLinkedProfileId, "A request replay cannot create a new profile");
+const freshProfile = (await database.query<{
+  user_id: string; full_name: string; plate: string; status: string;
+}>("select user_id,full_name,plate,status from public.courier_drivers where id=$1", [freshLinkedProfileId])).rows[0];
+assert.deepEqual(freshProfile, { user_id: newDriverAccount, full_name: "Verified Courier", plate: "34 TEST", status: "available" });
+assert.deepEqual((await listDriverCandidates()).rows.map(row => row.membership_id), [legacyDriverMembership]);
+await expectFailure("The same account cannot be attached to a different profile",
+  () => linkDriver(newDriverMembership, legacyProfileId), /COURIER_PROFILE_ALREADY_LINKED/i);
+
+assert.equal(await linkDriver(legacyDriverMembership, legacyProfileId), legacyProfileId, "Legacy profile ID survives linking");
+assert.equal(await linkDriver(legacyDriverMembership, legacyProfileId), legacyProfileId, "Legacy link retry is idempotent");
+const existingProfile = (await database.query<{ user_id: string; status: string }>(
+  "select user_id,status from public.courier_drivers where id=$1", [legacyProfileId],
+)).rows[0];
+assert.deepEqual(existingProfile, { user_id: legacyDriverAccount, status: "assigned" });
+assert.equal((await listDriverCandidates()).rows.length, 0);
+await asUser(newDriverAccount);
+assert.deepEqual((await database.query<{ id: string }>("select id from public.courier_drivers")).rows.map(row => row.id), [freshLinkedProfileId],
+  "A newly linked account still reads only its own profile");
+assert.equal((await database.query("select id from public.shipments where id=$1", [shipmentId])).rows.length, 0);
+await database.exec("reset role");
+
 console.log(
   JSON.stringify(
     {
@@ -813,6 +888,7 @@ console.log(
       logisticsIsolation: { assignedDriverOnly: true, dispatcherAssignment: true, directWriteScopes: true, patientAndCasePrivacy: true, immutableProofPhoto: true, eventActors: true },
       operationalRecords: { financialConflictRejection: true, exactCurrencyAndCents: true, patientReceiptPrivacy: true, appointmentConflictRejection: true, adjacentSlotsAllowed: true, appointmentRetryIdentity: true, appointmentGuardPrivate: true, zeroRowIsNotSuccess: true },
       workspaceIsolation: { academicBootstrap: true, organizationTypeImmutable: true, clinicDesignWritesDenied: true, multiMembershipByInvitation: true, scopedRoster: true, invalidRoleRejected: true, courierClinicalDataDenied: true, replayPreservesRoleAndSuspension: true },
+      courierProfileLinking: { managerOnly: true, unlinkedActiveAccountsOnly: true, directWritesRejected: true, idempotent: true, legacyProfilePreserved: true, individualScopePreserved: true },
       guardsVerified: [
         "clinic cannot accept lab case",
         "illegal case transition rejected",

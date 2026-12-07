@@ -7,7 +7,8 @@ import path from 'node:path';
 import test from 'node:test';
 import {compareTrees, inside, openAsar, sha256, verifyAsarSource, verifySourceManifest, verifyWindowsArtifact} from './verify-windows-artifact.mjs';
 import {CdpClient, desktopSmokeEnvironment, validateRouteSnapshot} from './smoke-windows-desktop.mjs';
-import {desktopSignupFixture, prepareRecoveredAccountFixture} from './desktop-smoke-account-fixture.mjs';
+import {createClient} from '@supabase/supabase-js';
+import {desktopCourierFixture, desktopSignupFixture, prepareRecoveredAccountFixture} from './desktop-smoke-account-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -177,6 +178,39 @@ test('recovered packaged signup fixture is usable by actual account recovery and
   const preflight = await fetch(signup, {method: 'OPTIONS'});
   assert.equal(preflight.headers.has('access-control-allow-origin'), false);
   assert.deepEqual(provider.calls, {requests: 1, browserPreflights: 1, validRequests: 1});
+});
+
+test('packaged courier fixture requires native authentication and the exact organization and driver filters', async t => {
+  const {directory} = await fixture(t);
+  const {createAccountTransport} = require('../electron/account-transport.cjs');
+  const provider = await prepareRecoveredAccountFixture(directory);
+  t.after(provider.close);
+  const {email, password, organizationId, userId, driverId, tracking} = desktopCourierFixture;
+  const transport = createAccountTransport(provider);
+  const login = await transport({method: 'POST', path: '/auth/v1/token?grant_type=password', body: JSON.stringify({email, password})});
+  assert.equal(login.status, 200);
+  const session = JSON.parse(login.body);
+  assert.equal(session.user.id, userId);
+  const authorization = `Bearer ${session.access_token}`;
+  const backend = createClient(provider.url, provider.key, {
+    auth: {persistSession: false, autoRefreshToken: false}, global: {headers: {Authorization: authorization}},
+  });
+  t.after(() => backend.auth.dispose());
+  const {data: {user}} = await backend.auth.getUser(session.access_token);
+  assert.equal(user.id, userId);
+  const membership = await backend.from('memberships').select('role').eq('user_id', userId).eq('organization_id', organizationId).eq('status', 'active').maybeSingle();
+  assert.equal(membership.data.role, 'courier');
+  const organization = await backend.from('organizations').select('org_type').eq('id', organizationId).maybeSingle();
+  assert.equal(organization.data.org_type, 'courier');
+  const driver = await backend.from('courier_drivers').select('id').eq('organization_id', organizationId).eq('user_id', userId).maybeSingle();
+  assert.equal(driver.data.id, driverId);
+  const deliveries = await backend.from('shipments').select('tracking_code', {count: 'exact'}).eq('courier_org_id', organizationId).in('courier_driver_id', [driverId]);
+  assert.equal(deliveries.count, 1);
+  assert.equal(deliveries.data[0].tracking_code, tracking);
+  assert.equal((await backend.from('shipments').select('tracking_code')).status, 403);
+  const logout = await transport({method: 'POST', path: '/auth/v1/logout?scope=local', authorization});
+  assert.equal(logout.status, 204);
+  assert.deepEqual(provider.courierCalls, {logins: 1, logouts: 1, authority: 1, driverReads: 1, shipmentReads: 1, forbiddenReads: 1, unexpectedWrites: 0});
 });
 
 class FakeSocket extends EventTarget {

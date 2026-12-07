@@ -105,6 +105,12 @@ async function computeRoute(apiKey: string, origin: LatLng, destination: LatLng)
   };
 }
 
+export function GET() {
+  return NextResponse.json({configured: Boolean(process.env.GOOGLE_MAPS_ROUTES_KEY?.trim())}, {
+    headers: {'Cache-Control': 'no-store'},
+  });
+}
+
 export async function POST(request: Request) {
   const { isConfigured, clientUrl: supabaseUrl, clientKey: supabaseKey } = getPublicConnection();
   const googleKey = process.env.GOOGLE_MAPS_ROUTES_KEY?.trim();

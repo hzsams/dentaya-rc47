@@ -1,10 +1,10 @@
 {
   "release": "1.0.0-rc.64",
-  "status": "development-candidate-account-recovery",
+  "status": "development-candidate-courier-repair",
   "date": "2026-12-07",
   "baseRelease": "1.0.0-rc.62",
   "baseCommit": "5dc533b3713faa87c541ef9eccd5b130c4f1cbfc",
-  "branch": "codex/rc64-account-recovery",
+  "branch": "codex/rc64-kurye-onarimi",
   "handoff": "HANDOFF_RC64.md",
   "windowsBuildEvidence": "See exact-commit Windows workflow and installer receipt for verification results",
   "liveOrganizationBackendVerified": false,
@@ -36,8 +36,8 @@
     },
     {
       "path": ".github/workflows/windows-release.yml",
-      "size": 15181,
-      "sha256": "75298d54d6b676d79937d3f7a1e0b8da570a9a56e85b5f3aed333c8fe01534eb"
+      "size": 15640,
+      "sha256": "97df3679afe41f334ae5453c49a5827413bd1b5abec5f0c539f90992391d0f9d"
     },
     {
       "path": ".gitignore",
@@ -221,8 +221,8 @@
     },
     {
       "path": "HANDOFF_RC64.md",
-      "size": 11171,
-      "sha256": "00612b7fccafb11413dd0dcecfa40ba16c1be7fe5181c444c94b047f9e02e6c4"
+      "size": 12506,
+      "sha256": "50ab4c34d4679060f5455568aa75184130d3c434ec09e7301815a4471e8b21e8"
     },
     {
       "path": "KURULUM.txt",
@@ -8021,8 +8021,8 @@
     },
     {
       "path": "scripts/desktop-smoke-account-fixture.mjs",
-      "size": 3158,
-      "sha256": "09c97b2887fcb4f934f4bbcacdbc908f101431c787c72231ac645d3dd3147bb8"
+      "size": 9124,
+      "sha256": "a7669c9dde99b410536945b793bb1aaa7b6bb8765fd21c2afa4344a7eeadcf36"
     },
     {
       "path": "scripts/evaluate-aya-local.cjs",
@@ -8136,8 +8136,8 @@
     },
     {
       "path": "scripts/smoke-windows-desktop.mjs",
-      "size": 17033,
-      "sha256": "1fcb9c6ffbf33b12c984d04a24857412829fc678df096495fa6b80f0425a68f6"
+      "size": 23458,
+      "sha256": "377175f36f54799c47a2eb3d34473eedf01d38c0f8be2731423d5f4145e44450"
     },
     {
       "path": "scripts/support/build-desktop-account-diagnostic.mjs",
@@ -8171,8 +8171,8 @@
     },
     {
       "path": "scripts/verify-auth-browser.mjs",
-      "size": 15217,
-      "sha256": "0a7fb28f3592cdc5c8ad2c93b0acf68de52e284b9b2aa87e8f614677b69f98a2"
+      "size": 21501,
+      "sha256": "741f8ce82f6e0db400900bd0f28ae88f5a3f6c8c9385bcf0f27299d6ae21fe5b"
     },
     {
       "path": "scripts/verify-auth-transport-browser.mjs",
@@ -8526,8 +8526,8 @@
     },
     {
       "path": "scripts/verify-e2e-workflow.ts",
-      "size": 46293,
-      "sha256": "1a0088dd0dc6003a6974e7c23b3453dbdd12f3827271b01affcc3ca69ff3d624"
+      "size": 52091,
+      "sha256": "40e9cb1b7717e27e64bf627545002cf85ff1317c92f1e38aca1bc7c60e87cdff"
     },
     {
       "path": "scripts/verify-env.mjs",
@@ -8586,8 +8586,8 @@
     },
     {
       "path": "scripts/verify-logistics-browser.mjs",
-      "size": 10164,
-      "sha256": "560fdc51c22cb632bcc6470af5064a068fab2c3b3b945073852634e8ea8241ec"
+      "size": 15314,
+      "sha256": "e6ea65c9ee125cea502e465417a478cd9f56cd4ae641a9e6d38c2dd50b4c222d"
     },
     {
       "path": "scripts/verify-migrations.ts",
@@ -8756,8 +8756,8 @@
     },
     {
       "path": "scripts/verify-windows-artifact.test.mjs",
-      "size": 13298,
-      "sha256": "82a0f3416c68b8fd7ec1cdc4e7c9ed9fc583a95fc37f73a60a3cbceba7a3c179"
+      "size": 15729,
+      "sha256": "544cff414f08ab11300431faffe0ad95b7bfcc7bc0d63df6815eff7158802fed"
     },
     {
       "path": "scripts/verify-windows-ci-source.mjs",
@@ -8816,8 +8816,8 @@
     },
     {
       "path": "src/app/DentayaIcon.tsx",
-      "size": 3198,
-      "sha256": "8ed8306fac6f7a81cf740730be1f184e38cd9db0b29ebe6950e396e22e6d566d"
+      "size": 3264,
+      "sha256": "80d726353100891a3437ba969e2be2f5d7265e0e3a36f494cd21eca45d140a57"
     },
     {
       "path": "src/app/EmptyStateCard.tsx",
@@ -8836,8 +8836,8 @@
     },
     {
       "path": "src/app/HomeClient.tsx",
-      "size": 11658,
-      "sha256": "d9b050d38fcada4a976800b7d5377e430d2cc7fb30ec45165cec2815ac3cc2a4"
+      "size": 11639,
+      "sha256": "65b40e9e11de4e25a75066c00dc98ce5920595494de771b560f9d8f097ce63d8"
     },
     {
       "path": "src/app/HomeDashboard.tsx",
@@ -8931,8 +8931,8 @@
     },
     {
       "path": "src/app/WorkspaceChrome.tsx",
-      "size": 16926,
-      "sha256": "350313e6ca9448a4b206356f69fdf22f08dc79c0fd9ff5c7ee02b607a36890ba"
+      "size": 17179,
+      "sha256": "4d4ec843d21ec21dc6201e9f0fa863ba162e1a4e094da81f4ea6545136aabeba"
     },
     {
       "path": "src/app/WorkspaceLauncher.tsx",
@@ -8941,8 +8941,8 @@
     },
     {
       "path": "src/app/WorkspaceSession.tsx",
-      "size": 7878,
-      "sha256": "20d82f1b078a26dcfabbc1d776a92a99a89d0229788f9de9dd9b2b5215589d49"
+      "size": 10021,
+      "sha256": "6692448afc81a1f7e5d2f37b76a311863af7b51a67770230d15d994ddcb775d7"
     },
     {
       "path": "src/app/academic/page.tsx",
@@ -9066,8 +9066,8 @@
     },
     {
       "path": "src/app/api/maps/route/route.ts",
-      "size": 10480,
-      "sha256": "4ac16004d1e203b924cb2cfcc50e1309d9a0edd2a51c0c77900ebd90c3737e9c"
+      "size": 10653,
+      "sha256": "ec6dea3ba542389af842c6f1e204c89fd9a5fe0a5b413c71396192d3ccc4fc54"
     },
     {
       "path": "src/app/api/pre-register/route.ts",
@@ -9136,13 +9136,13 @@
     },
     {
       "path": "src/app/cases/[id]/page.tsx",
-      "size": 84104,
-      "sha256": "53513b8dce499cafb18ba019f99777f44a3792fa3e9cbf28246b3ff94403b3c3"
+      "size": 84473,
+      "sha256": "34870f446e8039be09754a8d24b3a4f7fbcd5a5f34a0eefaed55a78ca2f0e7e9"
     },
     {
       "path": "src/app/cases/page.tsx",
-      "size": 45395,
-      "sha256": "16c41269bb3c18e9a2acf97f16e59fee650edd98d56ef4a47d4b69f7fbff7b48"
+      "size": 45709,
+      "sha256": "6f594f36323cd44447f5500d12ada4631cd55e804d4e29434bbb0e96e4187cdd"
     },
     {
       "path": "src/app/clinic/page.tsx",
@@ -9271,8 +9271,8 @@
     },
     {
       "path": "src/app/desktop-shell.css",
-      "size": 19549,
-      "sha256": "0cc70822f78421aff97a0b706a391df463a4844a686018cb746227c4f220b117"
+      "size": 19685,
+      "sha256": "a694167cc20c609236381060a529cdaaedb1bcc3009d062042c73617e8ea3115"
     },
     {
       "path": "src/app/error.tsx",
@@ -9390,14 +9390,19 @@
       "sha256": "90b1f8fc2ba0cb1b334b1e8c5c9080b6a410999ea16a590020b7b975bdae2923"
     },
     {
+      "path": "src/app/logistics/DriverProfileForm.tsx",
+      "size": 6827,
+      "sha256": "4488f72feb9bb0599404f0fd5af8798ecd4464410a79d69515f5314653c6b043"
+    },
+    {
       "path": "src/app/logistics/page.tsx",
-      "size": 66273,
-      "sha256": "b00385d7a4d02b8e61c818be686ec06ad72ea75f6251ca490c49d705b9653c5c"
+      "size": 61737,
+      "sha256": "4f226eb37fe6b3306fe208adb874078efdfe8dd59e5a81b5b084c1e98e666808"
     },
     {
       "path": "src/app/logistics/workspace.css",
-      "size": 5630,
-      "sha256": "70d585c95532f8bd6e773147e8ca1e6fc4f8c1e39ab520a09f2e378fca7cefbd"
+      "size": 9417,
+      "sha256": "33e98109414f33797314d486db53cd8bc4698670a5ca3bda87afa83711e5f777"
     },
     {
       "path": "src/app/logistics/workspace.ts",
@@ -9541,8 +9546,8 @@
     },
     {
       "path": "src/app/start/page.tsx",
-      "size": 17651,
-      "sha256": "58479dbfa5f5f6298b891de6f72debba32ab6fc388b8b6ba7738d768a631ffae"
+      "size": 17931,
+      "sha256": "89b86c48e0773524a379ba7e45fef1311d5aada697f59a4bd0527dd3293b72c9"
     },
     {
       "path": "src/app/team/page.tsx",
@@ -9581,8 +9586,8 @@
     },
     {
       "path": "src/app/workspace-entry/page.tsx",
-      "size": 5958,
-      "sha256": "94bb030a8f552ecbd37f4e10570378f1c9c88c8cef7ee6c2c2673298d6e44468"
+      "size": 5926,
+      "sha256": "17a7c47227cb07f7d1a58cbf133076367ad837490cb51ed5442464be443bda4f"
     },
     {
       "path": "src/app/workspace-home-rc64.css",
@@ -10090,9 +10095,14 @@
       "sha256": "26394b8c1edac0cf38625e28287ee5eec1d11ca4674e9b924d7eb9a69fbfb82e"
     },
     {
+      "path": "src/lib/i18n/logistics-driver-profile.ts",
+      "size": 1859,
+      "sha256": "170696fbd96d87d19479126346c4c4be469c26007fba5c0d7ca2e5761394056f"
+    },
+    {
       "path": "src/lib/i18n/logistics-workspace.ts",
-      "size": 4384,
-      "sha256": "6335023fd08f8f0ace05889fcda03b452a2ad9ca6210c244a03a3e7616fa39af"
+      "size": 6018,
+      "sha256": "f2014000ff20ce82b5c643aedea73e1ce13de61a974e78678ace379c48d659bb"
     },
     {
       "path": "src/lib/i18n/message.ts",
@@ -10536,8 +10546,8 @@
     },
     {
       "path": "src/lib/i18n/workspace-rc64.ts",
-      "size": 2815,
-      "sha256": "e8b30de2ea7acd17147d317289d2b1ee33e42ed76378e5ac760ee198ac5ee2a5"
+      "size": 3021,
+      "sha256": "132fa822dc475ca0df74af67bb55bd2d0f430c507380a5a057dcde77efcf1af0"
     },
     {
       "path": "src/lib/kusp-game.ts",
@@ -10568,6 +10578,11 @@
       "path": "src/lib/loading-activity.ts",
       "size": 1614,
       "sha256": "63c2dacd91d13a41632556ddf8ecc16d3ed53682761468898ac335bf2ffa2a71"
+    },
+    {
+      "path": "src/lib/logistics-driver-profile.ts",
+      "size": 1873,
+      "sha256": "c7a70fd7ff857e0794350a3a8e989130bc0a37748699d93557752f976b666bc0"
     },
     {
       "path": "src/lib/mesh-quality.ts",
@@ -10651,8 +10666,8 @@
     },
     {
       "path": "src/lib/supabase.ts",
-      "size": 3986,
-      "sha256": "d6f214c898b4e6facbe515abd0aaaf4ef006e11283fd8ac0432400edb9d9e5f7"
+      "size": 5563,
+      "sha256": "5ad5f3ede5f4f42df20607c981a01f92b4e79e4dc6c95115be03a19242f2c64a"
     },
     {
       "path": "src/lib/system-messages.ts",
@@ -10888,6 +10903,11 @@
       "path": "supabase/migrations/20261204000400_rc64_scan_scope.sql",
       "size": 7486,
       "sha256": "4f6c9159fed30c8673652a29ea77107ff3c90323c3968719ee864ee8e56483e4"
+    },
+    {
+      "path": "supabase/migrations/20261207000100_rc64_driver_profile_link.sql",
+      "size": 4921,
+      "sha256": "666139a859d36ffcd4cdd3a1f2cfcfaf56ea0a7bf8148c2b5932ea92bd496cb5"
     },
     {
       "path": "supabase/seed.sql",

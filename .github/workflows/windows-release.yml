@@ -7,6 +7,7 @@ on:
       - 'codex/rc64-phase1'
       - 'codex/rc64-account-fix'
       - 'codex/rc64-account-recovery'
+      - 'codex/rc64-kurye-onarimi'
     tags:
       - 'v1.0.0-rc.*'
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 45
     env:
-      DENTAYA_DESKTOP_ACCOUNT_MODE: ${{ github.ref == 'refs/heads/codex/rc64-account-recovery' && 'recovered' || inputs.connected_accounts && 'connected' || 'offline' }}
+      DENTAYA_DESKTOP_ACCOUNT_MODE: ${{ (github.ref == 'refs/heads/codex/rc64-account-recovery' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi') && 'recovered' || inputs.connected_accounts && 'connected' || 'offline' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
@@ -78,7 +79,7 @@ jobs:
             exit $result
           }
       - name: Build with the configured account service
-        if: ${{ inputs.connected_accounts && github.ref != 'refs/heads/codex/rc64-account-recovery' }}
+        if: ${{ env.DENTAYA_DESKTOP_ACCOUNT_MODE == 'connected' }}
         shell: pwsh
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
@@ -118,11 +119,12 @@ jobs:
             "Installer: $($receipt.installer.bytes) bytes, SHA-256 $($receipt.installer.sha256)"
             "Extracted Electron architecture: $('0x{0:X4}' -f $receipt.executable.machine)"
             "Account mode: $($receipt.desktopSmoke.accountAccess.mode). Registration available: $($receipt.desktopSmoke.accountAccess.registrationFormEnabled). Fixture registration: $($receipt.desktopSmoke.accountAccess.syntheticRegistration.confirmationShown)."
+            "Courier fixture: $($receipt.desktopSmoke.accountAccess.courierWorkspace.home), $($receipt.desktopSmoke.accountAccess.courierWorkspace.assignedShipments) assigned shipments. Sign-out: $($receipt.desktopSmoke.accountAccess.courierWorkspace.logout)."
             "Fresh-profile routes: $($receipt.desktopSmoke.routes -join ', ')"
           ) | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: ${{ github.ref == 'refs/heads/codex/rc64-account-recovery' && 'DentAYA-RC64-Hesap-Onarimi' || inputs.connected_accounts && 'verified-windows-installer-connected' || 'verified-windows-installer' }}
+          name: ${{ github.ref == 'refs/heads/codex/rc64-kurye-onarimi' && 'DentAYA-RC64-Kurye-Onarimi' || github.ref == 'refs/heads/codex/rc64-account-recovery' && 'DentAYA-RC64-Hesap-Onarimi' || inputs.connected_accounts && 'verified-windows-installer-connected' || 'verified-windows-installer' }}
           overwrite: true
           path: |
             ci-artifacts/windows-release/DentAYA-Setup-*.exe
@@ -134,7 +136,7 @@ jobs:
 
   windows-native:
     name: Real native AYA (${{ matrix.model }})
-    if: ${{ !inputs.connected_accounts && github.ref != 'refs/heads/codex/rc64-account-fix' && github.ref != 'refs/heads/codex/rc64-account-recovery' }}
+    if: ${{ !inputs.connected_accounts && github.ref != 'refs/heads/codex/rc64-account-fix' && github.ref != 'refs/heads/codex/rc64-account-recovery' && github.ref != 'refs/heads/codex/rc64-kurye-onarimi' }}
     runs-on: windows-2025
     timeout-minutes: 35
     strategy:

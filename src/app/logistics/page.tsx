@@ -9,17 +9,17 @@ import { useTranslation } from '@/lib/i18n';
 /* eslint-disable react-hooks/exhaustive-deps */
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "@/lib/i18n/UiLink";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
-import { fetchWithRetry } from "@/lib/retry";
 import { reportOperationalEvent } from "@/lib/operational-telemetry";
-import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
-import { getActiveMembership } from '@/lib/workspace-membership';
+import { useWorkspaceSession } from '@/app/WorkspaceSession';
+import DentayaIcon from '@/app/DentayaIcon';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { logisticsCounts, logisticsMode, logisticsView, matchesLogisticsView, isActiveShipment, type LogisticsMode, type ShipmentStatus } from './workspace';
 import { logisticsWorkspaceText } from '@/lib/i18n/logistics-workspace';
+import DriverProfileForm from './DriverProfileForm';
 import './workspace.css';
 type Org = {
     id: string;
@@ -65,6 +65,7 @@ type CaseRow = {
 };
 type Driver = {
     id: string;
+    user_id: string | null;
     full_name: string;
     vehicle_type: string;
     plate: string | null;
@@ -116,7 +117,7 @@ type RouteResponse = {
 const FLOW: ShipmentStatus[] = ["created", "pickup_requested", "picked_up", "in_transit", "delivered"];
 const STATUS_FILTERS: ShipmentStatus[] = [...FLOW, 'cancelled'];
 const ROW_LIMIT = 250;
-type SortColumn = 'tracking' | 'status' | 'eta' | 'updated';
+type SortColumn = 'tracking' | 'status' | 'updated';
 const SHIPMENT_SELECT = "id,case_id,from_org_id,to_org_id,courier_org_id,courier_driver_id,courier_name,tracking_code,status,pickup_at,delivered_at,created_at,updated_at,pickup_label,dropoff_label,pickup_address_text,dropoff_address_text,pickup_lat,pickup_lng,dropoff_lat,dropoff_lng,planned_distance_meters,planned_duration_seconds,remaining_distance_meters,remaining_duration_seconds,route_calculated_at,eta_at,actual_distance_meters,actual_duration_seconds";
 function distanceMeters(a: Pick<Location, "latitude" | "longitude">, b: Pick<Location, "latitude" | "longitude">) {
     const toRad = (value: number) => value * Math.PI / 180;
@@ -134,9 +135,13 @@ export default function LogisticsPage() {
 
 function LogisticsWorkspace() {
     const { t: uiText, intlLocale, locale } = useTranslation();
-    useDentayaThemeRuntime();
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
-    const router = useRouter();
+    const {workspace} = useWorkspaceSession();
+    const organizationId = workspace?.id;
+    const organizationName = workspace?.name;
+    const organizationType = workspace?.type;
+    const userId = workspace?.userId;
+    const role = workspace?.role;
     const [loading, setLoading] = useState(true);
     const workspaceCopy = logisticsWorkspaceText(locale);
     const viewParam = useSearchParams().get('view');
@@ -154,6 +159,8 @@ function LogisticsWorkspace() {
     const [detailWidth, setDetailWidth] = useState(460);
     const [loadedCount, setLoadedCount] = useState<number | null>(null);
     const [refreshFailed, setRefreshFailed] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
+    const [updatedAt, setUpdatedAt] = useState<string | null>(null);
     const [search, setSearch] = useState("");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
@@ -162,6 +169,7 @@ function LogisticsWorkspace() {
     const [route, setRoute] = useState<RouteResponse | null>(null);
     const [routeBusy, setRouteBusy] = useState(false);
     const [routeError, setRouteError] = useState("");
+    const [routesConfigured, setRoutesConfigured] = useState(false);
     const [proof, setProof] = useState<DeliveryProof | null>(null);
     const [shipmentEvents, setShipmentEvents] = useState<ShipmentEvent[] | null>(null);
     const [participantNote, setParticipantNote] = useState<string | null>(null);
@@ -173,6 +181,7 @@ function LogisticsWorkspace() {
     const [deliveryPhoto, setDeliveryPhoto] = useState<File | null>(null);
     const [nowMs, setNowMs] = useState(() => Date.now());
     const operationLock = useRef(false);
+    const queueRefreshLock = useRef<Scope | null>(null);
     const scopeRef = useRef<Scope | null>(null);
     const listSequence = useRef(0);
     const selectedShipmentRef = useRef("");
@@ -182,6 +191,10 @@ function LogisticsWorkspace() {
     const lastLocationSentAt = useRef(0);
     const draftDirty = deliveryFormOpen && Boolean(recipientName || confirmationCode || deliveryNote || deliveryPhoto);
     useUnsavedChanges(draftDirty || busy, locale);
+    const statusesInView = useMemo(() => {
+        const now = new Date(nowMs);
+        return STATUS_FILTERS.filter(status => matchesLogisticsView({status,courier_driver_id:null,delivered_at:now.toISOString()},view,now));
+    }, [view, nowMs]);
     const filtered = useMemo(() => {
         const query = search.trim().toLocaleLowerCase(intlLocale());
         const now = new Date(nowMs);
@@ -192,7 +205,7 @@ function LogisticsWorkspace() {
         ).sort((a, b) => {
             const key = (shipment: Shipment) => sort.column === 'tracking' ? shipment.tracking_code || shortId(shipment.id)
                 : sort.column === 'status' ? String(STATUS_FILTERS.indexOf(shipment.status))
-                : sort.column === 'eta' ? shipment.eta_at : shipment.updated_at;
+                : shipment.updated_at;
             const aKey = key(a), bKey = key(b);
             if (aKey == null || bKey == null) return Number(aKey == null) - Number(bKey == null);
             return aKey.localeCompare(bKey, intlLocale()) * (sort.direction === 'ascending' ? 1 : -1);
@@ -211,53 +224,18 @@ function LogisticsWorkspace() {
     useEffect(() => {
         let active = true;
         let shipmentChannel: RealtimeChannel | null = null;
-        const {data:sessionChange} = supabase.auth.onAuthStateChange((_event, session) => {
-            if (scopeRef.current && scopeRef.current.userId !== session?.user.id) {
-                active = false;
-                scopeRef.current = null;
-                setScope(null);
-                setShipments([]);
-                setDrivers([]);
-                setOrgMap(new Map());
-                setCaseMap(new Map());
-                router.replace('/workspace');
-            }
-        });
         async function init() {
-            const { data: auth } = await supabase.auth.getSession();
-            if (!active) return;
-            const user = auth.session?.user;
-            if (!user) {
-                router.replace("/workspace");
-                return;
-            }
-            const { data: membership, error: membershipError } = await getActiveMembership(user.id);
-            if (!active) return;
-            if (!membership) {
-                setNotice(membershipError ? dentayaError(membershipError) : 'Aktif kurum bulunamadı.');
-                setLoading(false);
-                return;
-            }
-            const { data: orgData } = await supabase.from("organizations").select("id,name,org_type").eq("id", membership.organization_id).maybeSingle();
-            if (!active) return;
-            if (!orgData) {
-                setNotice("Kurum bilgisi alınamadı.");
-                setLoading(false);
-                return;
-            }
-            const current = orgData as Org;
-            const mode = logisticsMode(current.org_type, membership.role);
+            if (!organizationId || !organizationName || !organizationType || !userId || !role) { setLoading(false); return; }
+            const mode = logisticsMode(organizationType, role);
             if (!mode) { setLoading(false); return; }
-            const availableDrivers = await loadDrivers(current.id, user.id, mode);
-            if (!active) return;
-            const currentScope = {organization:current,userId:user.id,mode,driverIds:availableDrivers.map(driver => driver.id),role:membership.role};
+            const currentScope: Scope = {organization:{id:organizationId,name:organizationName,org_type:organizationType as Org['org_type']},userId,mode,driverIds:[],role};
             scopeRef.current = currentScope;
             setScope(currentScope);
-            setDrivers(availableDrivers);
-            await loadShipments(currentScope);
+            await refreshQueue(false);
             if (!active) return;
-            shipmentChannel = supabase.channel(`logistics-${current.id}`)
-                .on("postgres_changes", { event: "*", schema: "public", table: "shipments" }, () => void loadShipments(currentScope))
+            const realtimeFilter = mode === 'participant' ? {} : {filter:`courier_org_id=eq.${organizationId}`};
+            shipmentChannel = supabase.channel(`logistics-${organizationId}`)
+                .on("postgres_changes", { event: "*", schema: "public", table: "shipments", ...realtimeFilter }, () => void loadShipments())
                 .subscribe();
             setLoading(false);
         }
@@ -267,11 +245,22 @@ function LogisticsWorkspace() {
         return () => {
             active = false;
             scopeRef.current = null;
-            sessionChange.subscription.unsubscribe();
             if (shipmentChannel)
                 void supabase.removeChannel(shipmentChannel);
         };
-    }, [router]);
+    }, [organizationId, organizationName, organizationType, userId, role]);
+    useEffect(() => {
+        setFilter('all');
+        setSearch('');
+    }, [view]);
+    useEffect(() => {
+        if (view !== 'map') return;
+        const request = new AbortController();
+        void fetch('/api/maps/route', {signal:request.signal, cache:'no-store'}).then(response => response.ok ? response.json() : null)
+            .then(value => { if (!request.signal.aborted) setRoutesConfigured(value?.configured === true); })
+            .catch(() => { if (!request.signal.aborted) setRoutesConfigured(false); });
+        return () => request.abort();
+    }, [view]);
     useLayoutEffect(() => {
         selectedShipmentRef.current = selectedId;
         selectionSequence.current += 1;
@@ -317,25 +306,28 @@ function LogisticsWorkspace() {
         };
     }, [selectedId]);
     useEffect(() => {
-        if (!trackingActive || !selectedId)
+        if (!trackingActive || !selectedId || !routesConfigured)
             return;
         const timer = window.setInterval(() => void loadRoute(selectedId, false), 90000);
         return () => window.clearInterval(timer);
-    }, [trackingActive, selectedId]);
+    }, [trackingActive, selectedId, routesConfigured]);
     async function loadShipments(currentScope = scopeRef.current) {
         if (!currentScope || currentScope !== scopeRef.current) return;
         const sequence = ++listSequence.current;
         const isCurrent = () => currentScope === scopeRef.current && sequence === listSequence.current;
         const organizationId = currentScope.organization.id;
         if (currentScope.mode === 'driver' && !currentScope.driverIds.length) {
+            setShipments([]);
             setLoadedCount(0);
+            setRefreshFailed(false);
+            setUpdatedAt(new Date().toISOString());
             return;
         }
         let query = supabase.from('shipments').select(SHIPMENT_SELECT, {count:'exact'});
         if (currentScope.mode === 'participant') query = query.or(`from_org_id.eq.${organizationId},to_org_id.eq.${organizationId}`);
         else query = query.eq('courier_org_id', organizationId);
         if (currentScope.mode === 'driver') query = query.in('courier_driver_id', currentScope.driverIds);
-        const { data, error, count } = await query.order('updated_at', {ascending:false}).limit(ROW_LIMIT);
+        const { data, error, count } = await query.order('updated_at', {ascending:false}).limit(ROW_LIMIT).abortSignal(AbortSignal.timeout(12000));
         if (!isCurrent()) return;
         if (error) {
             setNotice(dentayaError(error));
@@ -346,21 +338,50 @@ function LogisticsWorkspace() {
         const orgIds = [...new Set(rows.flatMap(x => [x.from_org_id, x.to_org_id, x.courier_org_id].filter(Boolean) as string[]))];
         const caseIds = currentScope.mode === 'participant' ? [...new Set(rows.map(x => x.case_id))] : [];
         const [organizations, cases] = await Promise.all([
-            orgIds.length ? supabase.from('organizations').select('id,name,org_type').in('id', orgIds) : {data:[]},
-            caseIds.length ? supabase.from('cases').select('id,case_number,status').in('id', caseIds) : {data:[]},
+            orgIds.length ? supabase.from('organizations').select('id,name,org_type').in('id', orgIds).abortSignal(AbortSignal.timeout(8000)) : {data:[]},
+            caseIds.length ? supabase.from('cases').select('id,case_number,status').in('id', caseIds).abortSignal(AbortSignal.timeout(8000)) : {data:[]},
         ]);
         if (!isCurrent()) return;
         setShipments(rows);
         setLoadedCount(count ?? rows.length);
         setRefreshFailed(false);
+        setUpdatedAt(new Date().toISOString());
         setOrgMap(new Map(((organizations.data ?? []) as Org[]).map(item => [item.id, item])));
         setCaseMap(new Map(((cases.data ?? []) as CaseRow[]).map(item => [item.id, item])));
     }
+    async function refreshQueue(announce = true) {
+        const current = scopeRef.current;
+        if (!current || queueRefreshLock.current === current) return;
+        queueRefreshLock.current = current;
+        let refreshed = current;
+        setRefreshing(true);
+        if (announce) setNotice('');
+        try {
+            const roster = await loadDrivers(current.organization.id, current.userId, current.mode);
+            if (scopeRef.current !== current) return;
+            const driverIds = roster.map(driver => driver.id);
+            setDrivers(roster);
+            if (driverIds.length !== current.driverIds.length || driverIds.some(id => !current.driverIds.includes(id))) {
+                refreshed = {...current, driverIds};
+                scopeRef.current = refreshed;
+                setScope(refreshed);
+                queueRefreshLock.current = refreshed;
+            }
+            await loadShipments(refreshed);
+        } catch (error) {
+            if (scopeRef.current !== refreshed) return;
+            setNotice(dentayaError(error));
+            setRefreshFailed(true);
+        } finally {
+            if (queueRefreshLock.current === refreshed) queueRefreshLock.current = null;
+            if (scopeRef.current === refreshed) setRefreshing(false);
+        }
+    }
     async function loadDrivers(orgId: string, userId: string, mode: LogisticsMode) {
         if (mode === 'participant') return [];
-        let query = supabase.from('courier_drivers').select('id,full_name,vehicle_type,plate,status').eq('organization_id', orgId);
+        let query = supabase.from('courier_drivers').select('id,user_id,full_name,vehicle_type,plate,status').eq('organization_id', orgId);
         if (mode === 'driver') query = query.eq('user_id', userId);
-        const { data, error } = await query.order('full_name').limit(100);
+        const { data, error } = await query.order('full_name').limit(100).abortSignal(AbortSignal.timeout(12000));
         if (error) throw error;
         return (data ?? []) as Driver[];
     }
@@ -424,11 +445,12 @@ function LogisticsWorkspace() {
             if (isCurrent()) setRouteError("Oturum doğrulaması bulunamadı.");
             return;
         }
-            const response = await fetchWithRetry("/api/maps/route", {
+            const response = await fetch("/api/maps/route", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ shipmentId }),
-            }, { attempts: 3 });
+                signal: AbortSignal.timeout(15000),
+            });
             const payload = (await response.json()) as RouteResponse & {
                 error?: string;
             };
@@ -694,11 +716,18 @@ function LogisticsWorkspace() {
     const locationAgeMs = location ? Math.max(0, nowMs - new Date(location.recorded_at).getTime()) : null;
     const freshLocation = locationAgeMs != null && locationAgeMs <= 120000;
     const visibleEta = isActiveShipment(selected?.status ?? 'cancelled') && freshLocation ? route ? route.etaAt : selected?.eta_at : null;
+    const plannedDistance = route?.planned.distanceMeters ?? selected?.planned_distance_meters;
+    const plannedDuration = route?.planned.durationSeconds ?? selected?.planned_duration_seconds;
+    const remainingDistance = freshLocation ? route?.active?.distanceMeters ?? selected?.remaining_distance_meters : null;
+    const remainingDuration = freshLocation ? route?.active?.durationSeconds ?? selected?.remaining_duration_seconds : null;
     const freshness = locationAgeMs == null ? workspaceCopy.missing : locationAgeMs <= 120000 ? workspaceCopy.recent : locationAgeMs <= 600000 ? workspaceCopy.delayed : workspaceCopy.old;
     const navigationHref = selected && isActiveShipment(selected.status) ? buildNavigationHref(selected, locationAgeMs != null && locationAgeMs <= 120000 ? location : null) : null;
     const mayAssignNetwork = scope?.mode === 'participant' && selected && ['created','pickup_requested'].includes(selected.status)
         && (org?.org_type === 'clinic' ? ['owner','admin','dentist','assistant'].includes(scope.role) : ['owner','admin','technician'].includes(scope.role))
         && caseMap.has(selected.case_id);
+    const title = view === 'home' ? workspaceCopy.title
+        : scope?.mode === 'dispatcher' && view === 'tasks' ? workspaceCopy.tasks : workspaceCopy.views[view];
+    const filteredByInput = search.trim() !== '' || filter !== 'all';
     const displayMode = scope?.mode === 'dispatcher' ? workspaceCopy.dispatchTitle : scope?.mode === 'driver' ? workspaceCopy.driverTitle : workspaceCopy.participantTitle;
     function chooseSort(column: SortColumn) {
         setSort(before => ({column,direction:before.column === column && before.direction === 'ascending' ? 'descending' : 'ascending'}));
@@ -712,8 +741,11 @@ function LogisticsWorkspace() {
     if (loading) return <LoadingExperience title="Lojistik verileri yükleniyor…"/>;
     return <UiNode as="main" className="logistics-page" translateChildren={false}>
       <UiNode as="header" className="logistics-header" translateChildren={false}>
-        <UiNode as="div" translateChildren={false}><UiNode as="h1">{workspaceCopy.title}</UiNode>{scope && <UiNode as="p"><UserText>{org?.name}</UserText> · {displayMode}</UiNode>}</UiNode>
-        {scope && <UiNode as="button" type="button" disabled={busy || deliveryFormOpen} onClick={() => {setNotice('');void loadShipments();}}>{workspaceCopy.refresh}</UiNode>}
+        <UiNode as="div" translateChildren={false}><UiNode as="h1">{title}</UiNode>{scope && <UiNode as="p"><UserText>{org?.name}</UserText> · {displayMode}</UiNode>}</UiNode>
+        {scope && <UiNode as="div" className="logistics-header-tools">
+          {updatedAt && <UiNode as="span" className="logistics-refreshed">{workspaceCopy.refreshed} <UiNode as="time" dateTime={updatedAt}>{fmtTime(updatedAt,intlLocale())}</UiNode></UiNode>}
+          <UiNode as="button" type="button" disabled={refreshing || busy || deliveryFormOpen} onClick={() => void refreshQueue()}><DentayaIcon name="history" size={14}/>{refreshing ? workspaceCopy.refreshing : workspaceCopy.refresh}</UiNode>
+        </UiNode>}
       </UiNode>
       {notice && <UiNode as="div" role="status" className="logistics-notice"><UserText>{notice}</UserText></UiNode>}
       {!scope ? <UiNode as="p" className="logistics-notice">{workspaceCopy.denied}</UiNode> : <>
@@ -730,98 +762,90 @@ function LogisticsWorkspace() {
           {loadedCount > shipments.length && <UiNode as="p" className="logistics-notice">{workspaceCopy.shownSubset(shipments.length,loadedCount)}</UiNode>}
           <UiNode as="section" className="logistics-shell" style={{'--logistics-detail-width':`${detailWidth}px`} as CSSProperties} translateChildren={false}>
             <UiNode as="section" className="logistics-queue" translateChildren={false}>
-              <UiNode as="div" className="logistics-section-head" translateChildren={false}><UiNode as="h2">{view === 'home' ? workspaceCopy.homeTasks : workspaceCopy.tasks}</UiNode><UiNode as="span">{workspaceCopy.records} · {filtered.length.toLocaleString(intlLocale())}</UiNode></UiNode>
+              <UiNode as="div" className="logistics-section-head" translateChildren={false}><UiNode as="h2">{view === 'home' ? workspaceCopy.homeTasks : workspaceCopy.tasks}</UiNode><UiNode as="span">{workspaceCopy.records(filtered.length, intlLocale())}</UiNode></UiNode>
+              {scope.mode === 'dispatcher' && view === 'dispatch' && <DriverProfileForm organizationId={org!.id} profiles={drivers.filter(driver => driver.user_id === null)} onLinked={() => void refreshQueue(false)}/>}
               <UiNode as="div" className="logistics-filters" translateChildren={false}>
-                <UiNode as="label" translateChildren={false}>{workspaceCopy.search}<UiNode as="input" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={workspaceCopy.searchPlaceholder} disabled={busy || deliveryFormOpen}/></UiNode>
-                <UiNode as="label" translateChildren={false}>{workspaceCopy.status}<UiNode as="select" value={filter} onChange={event => setFilter(event.target.value as ShipmentStatus | 'all')} disabled={busy || deliveryFormOpen}><UiNode as="option" value="all">{workspaceCopy.allStatuses}</UiNode>{STATUS_FILTERS.map(status => <UiNode as="option" key={status} value={status}>{uiText(statusLabel(status))}</UiNode>)}</UiNode></UiNode>
+                <UiNode as="label" translateChildren={false}><UiNode as="span">{workspaceCopy.search}</UiNode><UiNode as="input" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={scope.mode === 'participant' ? workspaceCopy.searchPlaceholder : workspaceCopy.tracking} disabled={busy || deliveryFormOpen}/></UiNode>
+                <UiNode as="label" translateChildren={false}>{workspaceCopy.status}<UiNode as="select" value={filter} onChange={event => setFilter(event.target.value as ShipmentStatus | 'all')} disabled={busy || deliveryFormOpen}><UiNode as="option" value="all">{workspaceCopy.allStatuses}</UiNode>{statusesInView.map(status => <UiNode as="option" key={status} value={status}>{uiText(statusLabel(status))}</UiNode>)}</UiNode></UiNode>
+                {filteredByInput && <UiNode as="button" type="button" disabled={busy || deliveryFormOpen} onClick={() => {setSearch('');setFilter('all');}}>{workspaceCopy.clearFilters}</UiNode>}
               </UiNode>
               <UiNode as="div" className="logistics-table-scroll" translateChildren={false}>
                 <UiNode as="table" className="logistics-table" translateChildren={false}>
                   <UiNode as="thead" translateChildren={false}><UiNode as="tr" translateChildren={false}>
                     <UiNode as="th" scope="col" aria-sort={sort.column === 'tracking' ? sort.direction : 'none'}><UiNode as="button" type="button" onClick={() => chooseSort('tracking')}>{workspaceCopy.tracking}</UiNode></UiNode>
                     {scope.mode === 'participant' && <UiNode as="th" scope="col">{workspaceCopy.caseNumber}</UiNode>}
-                    {(['status','eta','updated'] as const).map(column => <UiNode as="th" key={column} scope="col" aria-sort={sort.column === column ? sort.direction : 'none'}><UiNode as="button" type="button" onClick={() => chooseSort(column)}>{workspaceCopy[column]}</UiNode></UiNode>)}
+                    <UiNode as="th" scope="col">{workspaceCopy.from}</UiNode>
+                    <UiNode as="th" scope="col">{workspaceCopy.to}</UiNode>
+                    {(['status','updated'] as const).map(column => <UiNode as="th" key={column} scope="col" aria-sort={sort.column === column ? sort.direction : 'none'}><UiNode as="button" type="button" onClick={() => chooseSort(column)}>{workspaceCopy[column]}</UiNode></UiNode>)}
                   </UiNode></UiNode>
                   <UiNode as="tbody" translateChildren={false}>{filtered.map(shipment => <UiNode as="tr" key={shipment.id} data-selected={shipment.id === selectedId} translateChildren={false}>
                     <UiNode as="th" scope="row"><UiNode as="button" type="button" aria-pressed={shipment.id === selectedId} disabled={busy || deliveryFormOpen} onClick={() => setPreferredId(shipment.id)}><UserText>{shipment.tracking_code || shortId(shipment.id)}</UserText></UiNode></UiNode>
                     {scope.mode === 'participant' && <UiNode as="td"><UserText>{caseMap.get(shipment.case_id)?.case_number ?? '—'}</UserText></UiNode>}
+                    <UiNode as="td" className="logistics-route-cell"><UserText>{shipment.pickup_label || orgMap.get(shipment.from_org_id)?.name || '—'}</UserText></UiNode>
+                    <UiNode as="td" className="logistics-route-cell"><UserText>{shipment.dropoff_label || orgMap.get(shipment.to_org_id)?.name || '—'}</UserText></UiNode>
                     <UiNode as="td"><Status value={shipment.status}/></UiNode>
-                    <UiNode as="td">{shipment.id === selectedId && visibleEta ? fmtTime(visibleEta,intlLocale()) : '—'}</UiNode>
                     <UiNode as="td">{fmt(shipment.updated_at,intlLocale())}</UiNode>
                   </UiNode>)}</UiNode>
                 </UiNode>
               </UiNode>
-              {!filtered.length && <UiNode as="p" className="logistics-empty">{workspaceCopy.empty}</UiNode>}
+              {!filtered.length && <UiNode as="p" className="logistics-empty">{filteredByInput ? workspaceCopy.noMatches : workspaceCopy.empty}</UiNode>}
             </UiNode>
 
             <UiNode as="section" className="logistics-detail" aria-label={workspaceCopy.details} translateChildren={false}>
-              <UiNode as="label" className="logistics-detail-width" translateChildren={false}>{workspaceCopy.detailWidth}<UiNode as="input" type="range" min={360} max={760} value={detailWidth} onChange={event => setDetailWidth(Number(event.target.value))}/></UiNode>
         {selected ? <>
-          <UiNode as="div" className="logistics-section-head" translateChildren={false}>
+          <UiNode as="div" className="logistics-section-head logistics-detail-head" translateChildren={false}>
             <UiNode as="h2"><UserText>{selected.tracking_code || shortId(selected.id)}</UserText></UiNode>
-            <Status value={selected.status} large/>
+            <Status value={selected.status} />
+            <UiNode as="input" className="logistics-detail-width" aria-label={workspaceCopy.detailWidth} title={workspaceCopy.detailWidth} type="range" min={360} max={760} value={detailWidth} onChange={event => setDetailWidth(Number(event.target.value))}/>
           </UiNode>
-
-
-
           {mayAssignNetwork && <Link href={`/cases/${selected.case_id}`} className="logistics-case-link" translateChildren={false}>{workspaceCopy.openCase}</Link>}
-          {canOperate && isActiveShipment(selected.status) && <UiNode as="section" style={ui.operatorPanel}>
-            <UiNode as="div"><UiNode as="p" style={ui.eyebrow}>KURYE KONTROLÜ</UiNode><UiNode as="h3" style={ui.operatorTitle}>Operasyon aksiyonları</UiNode></UiNode>
-            {scope.mode === 'dispatcher' && <UiNode as="label" style={ui.field}><UiNode as="span">Sürücü</UiNode><UiNode as="select" value={selected.courier_driver_id ?? ""} onChange={e => void assignDriver(e.target.value)} disabled={busy || !["created", "pickup_requested"].includes(selected.status)} style={ui.select}><UiNode as="option" value="">Sürücü seç</UiNode>{drivers.filter(d => ['available','assigned'].includes(d.status) || d.id === selected.courier_driver_id).map(d => <UiNode as="option" key={d.id} value={d.id} disabled={!['available','assigned'].includes(d.status)}><UserText>{d.full_name}</UserText> · {vehicleLabel(d.vehicle_type)} {d.plate ? <UiMessage source="· {0}" values={[d.plate]} userValues={[0]}/> : ""}</UiNode>)}</UiNode></UiNode>}
-            <UiNode as="div" className="action-row" style={ui.actionRow}>
-              {nextStatus && <UiNode as="button" type="button" disabled={busy || nextActionBlockedByDriver} onClick={() => setStatus(nextStatus)} style={ui.primaryButton}>{nextActionBlockedByDriver ? "Önce sürücü seç" : nextStatusLabel(nextStatus)}</UiNode>}
-              {canShareLocation && <><UiNode as="button" type="button" disabled={busy || locationBusy || trackingActive} onClick={shareCurrentLocation} style={ui.secondaryButton}>{locationBusy ? "Konum alınıyor…" : "Konumumu paylaş"}</UiNode><UiNode as="button" type="button" disabled={busy || locationBusy} onClick={toggleLiveTracking} style={ui.secondaryButton}>{trackingActive ? "Canlı takibi durdur" : "Canlı takibi başlat"}</UiNode></>}
-              {navigationHref && <UiNode as="a" href={navigationHref} target="_blank" rel="noreferrer" style={ui.navigationLink}>Google Maps navigasyon ↗</UiNode>}
-              <UiNode as="button" type="button" disabled={routeBusy} onClick={() => void loadRoute(selected.id, true)} style={ui.secondaryButton}>{routeBusy ? "Rota hesaplanıyor…" : "ETA / rotayı yenile"}</UiNode>
-            </UiNode>
-          </UiNode>}
-
-          {canOperate && selected.status === "in_transit" && deliveryFormOpen && <UiNode as="section" style={ui.proofForm}>
-            <UiNode as="div"><UiNode as="p" style={ui.eyebrow}>TESLİMAT KANITI</UiNode><UiNode as="h3" style={ui.operatorTitle}>Teslimatı kapat</UiNode><UiNode as="p" style={ui.formHint}>Teslim alan kişi zorunlu. Kod, fotoğraf ve not opsiyoneldir.</UiNode></UiNode>
-            <UiNode as="div" style={ui.formGrid}>
-              <UiNode as="label" style={ui.field}><UiNode as="span">Teslim alan kişi *</UiNode><UiNode as="input" style={ui.searchInput} value={recipientName} onChange={e => setRecipientName(e.target.value)} maxLength={160} placeholder="Ad Soyad / Resepsiyon"/></UiNode>
-              <UiNode as="label" style={ui.field}><UiNode as="span">Teslim kodu / PIN</UiNode><UiNode as="input" style={ui.searchInput} value={confirmationCode} onChange={e => setConfirmationCode(e.target.value)} maxLength={12} inputMode="numeric" placeholder="Opsiyonel"/></UiNode>
-            </UiNode>
-            <UiNode as="label" style={ui.field}><UiNode as="span">Kurye notu</UiNode><UiNode as="textarea" style={ui.textarea} value={deliveryNote} onChange={e => setDeliveryNote(e.target.value)} maxLength={2000} placeholder="Teslimatla ilgili not…"/></UiNode>
-            <UiNode as="label" style={ui.fileField}><UiNode as="span">Fotoğraf kanıtı (JPG/PNG, max 8 MB)</UiNode><UiNode as="input" type="file" accept="image/jpeg,image/png" onChange={e => setDeliveryPhoto(e.target.files?.[0] ?? null)}/>{deliveryPhoto && <UiNode as="small">{deliveryPhoto.name} · {(deliveryPhoto.size / 1024 / 1024).toFixed(1)} MB</UiNode>}</UiNode>
-            <UiNode as="div" className="action-row" style={ui.actionRow}><UiNode as="button" type="button" disabled={busy} onClick={() => void completeDelivery()} style={ui.primaryButton}>{busy ? uiText("Kaydediliyor…") : "Teslimatı kanıtla ve tamamla"}</UiNode><UiNode as="button" type="button" disabled={busy} onClick={closeProofForm} style={ui.secondaryButton}>Vazgeç</UiNode></UiNode>
-          </UiNode>}
-
-          <UiNode as="div" className="route-metrics" style={ui.routeMetrics}>
-            <MetricCard label="PLANLANAN LAB → KLİNİK" value={route ? formatDistance(route.planned.distanceMeters) : formatDistance(selected.planned_distance_meters)} detail={route ? formatDuration(route.planned.durationSeconds) : formatDuration(selected.planned_duration_seconds)}/>
-            <MetricCard label={route?.activeTarget === "pickup" ? "KURYE → ALIM" : "KALAN ROTA"} value={formatDistance(freshLocation ? route ? route.active?.distanceMeters : selected.remaining_distance_meters : null)} detail={formatDuration(freshLocation ? route ? route.active?.durationSeconds : selected.remaining_duration_seconds : null)}/>
-            <MetricCard label="TAHMİNİ VARIŞ" value={visibleEta ? fmtTime(visibleEta, intlLocale()) : "—"} detail={visibleEta ? workspaceCopy.estimateFromLocation : workspaceCopy.noCurrentEstimate}/>
+          <UiNode as="dl" className="logistics-addresses">
+            <Info label="Alım noktası" value={selected.pickup_label || orgMap.get(selected.from_org_id)?.name || "Başlangıç kurum"} detail={selected.pickup_address_text}/>
+            <Info label="Teslim noktası" value={selected.dropoff_label || orgMap.get(selected.to_org_id)?.name || "Varış kurum"} detail={selected.dropoff_address_text}/>
           </UiNode>
 
-          <UiNode as="div" className="route-card" style={ui.routeCard}>
-            <UiNode as="div" style={ui.routePoint}><UiNode as="span" style={ui.routeDot}/><UiNode as="div" className="dy-title-detail"><UiNode as="small">ALIM NOKTASI</UiNode><UiNode as="strong">{selected.pickup_label || orgMap.get(selected.from_org_id)?.name || "Başlangıç kurum"}</UiNode><UiNode as="span">{selected.pickup_address_text || "Kurum adresi henüz eklenmedi"}</UiNode><UiNode as="span">{selected.pickup_at ? fmt(selected.pickup_at, intlLocale()) : "Henüz alınmadı"}</UiNode></UiNode></UiNode>
-            <UiNode as="div" className="route-line" style={ui.routeLine}><UiNode as="span"/></UiNode>
-            <UiNode as="div" style={ui.routePoint}><UiNode as="span" style={{ ...ui.routeDot, background: selected.status === "delivered" ? dy.accent : dy.border }}/><UiNode as="div" className="dy-title-detail"><UiNode as="small">TESLİM NOKTASI</UiNode><UiNode as="strong">{selected.dropoff_label || orgMap.get(selected.to_org_id)?.name || "Varış kurum"}</UiNode><UiNode as="span">{selected.dropoff_address_text || "Kurum adresi henüz eklenmedi"}</UiNode><UiNode as="span">{selected.delivered_at ? fmt(selected.delivered_at, intlLocale()) : "Teslim bekleniyor"}</UiNode></UiNode></UiNode>
-          </UiNode>
+          {canOperate && isActiveShipment(selected.status) && <UiNode as="section" className="logistics-command-section">
+            {scope.mode === 'dispatcher' && <UiNode as="label" className="logistics-field"><UiNode as="span">Sürücü</UiNode><UiNode as="select" aria-label={uiText('Sürücü')} value={selected.courier_driver_id ?? ""} onChange={e => void assignDriver(e.target.value)} disabled={busy || !["created", "pickup_requested"].includes(selected.status)}><UiNode as="option" value="">Sürücü seç</UiNode>{drivers.filter(d => ['available','assigned'].includes(d.status) || d.id === selected.courier_driver_id).map(d => <UiNode as="option" key={d.id} value={d.id} disabled={!['available','assigned'].includes(d.status)}><UserText>{d.full_name}</UserText> · {vehicleLabel(d.vehicle_type)} {d.plate ? <UiMessage source="· {0}" values={[d.plate]} userValues={[0]}/> : ""}</UiNode>)}</UiNode></UiNode>}
+            <UiNode as="div" className="logistics-command-row">
+              {nextStatus && !nextActionBlockedByDriver && !deliveryFormOpen && <UiNode as="button" type="button" className="logistics-primary" disabled={busy} onClick={() => setStatus(nextStatus)}>{busy ? uiText("Kaydediliyor…") : nextStatusLabel(nextStatus)}</UiNode>}
+              {nextActionBlockedByDriver && <UiNode as="span">Önce sürücü seç</UiNode>}
+              {canShareLocation && <><UiNode as="button" type="button" disabled={busy || locationBusy || trackingActive} onClick={shareCurrentLocation}>{locationBusy ? "Konum alınıyor…" : "Konumumu paylaş"}</UiNode><UiNode as="button" type="button" aria-pressed={trackingActive} disabled={busy || locationBusy} onClick={toggleLiveTracking}>{trackingActive ? "Canlı takibi durdur" : "Canlı takibi başlat"}</UiNode></>}
+            </UiNode>
+          </UiNode>}
+          {navigationHref && view !== 'map' && <UiNode as="div" className="logistics-command-row logistics-directions"><UiNode as="a" className="logistics-command-link" href={navigationHref} target="_blank" rel="noreferrer"><DentayaIcon name="route" size={14}/>{workspaceCopy.mapDirections}</UiNode></UiNode>}
 
-          <UiNode as="div" className="detail-grid" style={ui.detailGrid}>
+          {canOperate && selected.status === "in_transit" && deliveryFormOpen && <UiNode as="form" className="logistics-proof-form" onSubmit={event => {event.preventDefault();void completeDelivery();}} onKeyDown={event => {if(event.key === 'Escape'){event.preventDefault();closeProofForm();}}}>
+            <UiNode as="h3">Teslimat kanıtı</UiNode>
+            <UiNode as="div" className="logistics-form-grid">
+              <UiNode as="label" className="logistics-field"><UiNode as="span">Teslim alan kişi *</UiNode><UiNode as="input" required minLength={2} value={recipientName} onChange={e => setRecipientName(e.target.value)} maxLength={160}/></UiNode>
+              <UiNode as="label" className="logistics-field"><UiNode as="span">Teslim kodu / PIN</UiNode><UiNode as="input" value={confirmationCode} onChange={e => setConfirmationCode(e.target.value)} maxLength={12} inputMode="numeric"/></UiNode>
+            </UiNode>
+            <UiNode as="label" className="logistics-field"><UiNode as="span">Kurye notu</UiNode><UiNode as="textarea" rows={3} value={deliveryNote} onChange={e => setDeliveryNote(e.target.value)} maxLength={2000}/></UiNode>
+            <UiNode as="label" className="logistics-field"><UiNode as="span">Fotoğraf kanıtı (JPG/PNG, max 8 MB)</UiNode><UiNode as="input" type="file" accept="image/jpeg,image/png" onChange={e => setDeliveryPhoto(e.target.files?.[0] ?? null)}/></UiNode>
+            <UiNode as="div" className="logistics-command-row"><UiNode as="button" type="submit" className="logistics-primary" disabled={busy}>{busy ? uiText("Kaydediliyor…") : "Teslimatı kanıtla ve tamamla"}</UiNode><UiNode as="button" type="button" disabled={busy} onClick={closeProofForm}>Vazgeç</UiNode></UiNode>
+          </UiNode>}
+
+          <UiNode as="dl" className="logistics-fields">
             <Info label="Kurye" value={selected.courier_name || orgMap.get(selected.courier_org_id ?? "")?.name || "Atanmadı"}/>
             <Info label="Son güncelleme" value={fmt(selected.updated_at, intlLocale())}/>
-            <Info label="Vaka durumu" value={caseMap.get(selected.case_id)?.status ?? "—"}/>
-            <Info label="Rota koordinatları" value={selected.pickup_lat != null && selected.dropoff_lat != null ? "Kurum adreslerinden hazır" : "Adres koordinatı eksik"}/>
-            <Info label="Canlı konum" value={location ? `${freshness} · ${relativeTime(location.recorded_at)}` : "Konum paylaşılmadı"}/>
-            {selected.status === "delivered" && <Info label="Gerçek taşıma" value={`${formatDistance(selected.actual_distance_meters)} · ${formatDuration(selected.actual_duration_seconds)}`}/>} 
+            {scope.mode === 'participant' && caseMap.has(selected.case_id) && <Info label="Vaka durumu" value={caseMap.get(selected.case_id)!.status}/>}
+            {selected.pickup_at && <Info label="Teslim alındı" value={fmt(selected.pickup_at, intlLocale())}/>}
+            {selected.delivered_at && <Info label="Teslim edildi" value={fmt(selected.delivered_at, intlLocale())}/>}
+            {location && <Info label={workspaceCopy.lastLocation} value={`${freshness} · ${relativeTime(location.recorded_at)}`}/>}
+            {view === 'map' && plannedDistance != null && <Info label={workspaceCopy.plannedRoute} value={`${formatDistance(plannedDistance)} · ${formatDuration(plannedDuration)}`}/>}
+            {view === 'map' && remainingDistance != null && <Info label={workspaceCopy.remainingRoute} value={`${formatDistance(remainingDistance)} · ${formatDuration(remainingDuration)}`}/>}
+            {visibleEta && <Info label={workspaceCopy.eta} value={fmtTime(visibleEta, intlLocale())}/>}
+            {selected.status === "delivered" && selected.actual_duration_seconds != null && <Info label="Gerçek taşıma" value={`${formatDistance(selected.actual_distance_meters)} · ${formatDuration(selected.actual_duration_seconds)}`}/>}
           </UiNode>
 
-          {location && <UiNode as="div" style={ui.locationCard}><UiNode as="div"><UiNode as="p" style={ui.eyebrow}>CANLI KONUM · {freshness.toUpperCase()}</UiNode><UiNode as="strong">{location.speed_kmh != null ? <UiMessage source="{0} km/sa" values={[location.speed_kmh.toFixed(0)]} userValues={[]}/> : "Konum güncellendi"}</UiNode><UiNode as="span">{fmt(location.recorded_at, intlLocale())} · doğruluk {location.accuracy_m != null ? <UiMessage source="{0} m" values={[location.accuracy_m.toFixed(0)]} userValues={[]}/> : "—"}</UiNode></UiNode><UiNode as="div" style={ui.coordinate}>{location.latitude.toFixed(5)}<UiNode as="br"/>{location.longitude.toFixed(5)}</UiNode></UiNode>}
-
-          <UiNode as="div" style={ui.progress}>{FLOW.map((step, index) => { const currentIndex = FLOW.indexOf(selected.status); const done = currentIndex >= index && selected.status !== "cancelled"; return <UiNode as="div" key={step} style={ui.progressStep}><UiNode as="span" style={{ ...ui.progressDot, background: done ? dy.accent : dy.surface2, borderColor: done ? dy.accent : dy.border }}>{index + 1}</UiNode><UiNode as="strong">{statusLabel(step)}</UiNode></UiNode>; })}</UiNode>
-
-          {proof && <UiNode as="section" style={ui.proofCard}>
-            <UiNode as="div" style={ui.proofHead}><UiNode as="div"><UiNode as="p" style={ui.eyebrow}>TESLİMAT KANITI</UiNode><UiNode as="h3" style={ui.operatorTitle}>{proof.recipient_name}</UiNode><UiNode as="span">{fmt(proof.created_at, intlLocale())}</UiNode></UiNode><UiNode as="strong" style={ui.proofBadge}>{workspaceCopy.proofRecorded}</UiNode></UiNode>
-            <UiNode as="div" className="detail-grid" style={ui.detailGrid}><Info label="Teslim alan" value={proof.recipient_name}/><Info label="Kod" value={proof.confirmation_code_last4 ? `•••• ${proof.confirmation_code_last4}` : "Kullanılmadı"}/></UiNode>
-            {proof.delivery_note && <UiNode data-dy-copy-stack as="div" style={ui.notes}><UiNode as="strong">Kurye notu</UiNode><UiNode as="span">{proof.delivery_note}</UiNode></UiNode>}
-            {proofPhotoUrl && <UiNode as="a" href={proofPhotoUrl} target="_blank" rel="noreferrer" style={ui.proofPhotoLink}>Teslimat fotoğrafını aç ↗</UiNode>}
+          {proof && <UiNode as="section" className="logistics-proof">
+            <UiNode as="h3">Teslimat kanıtı</UiNode>
+            <UiNode as="dl" className="logistics-fields"><Info label="Teslim alan" value={proof.recipient_name}/><Info label={workspaceCopy.proofRecorded} value={fmt(proof.created_at, intlLocale())}/>{proof.confirmation_code_last4 && <Info label="Kod" value={`•••• ${proof.confirmation_code_last4}`}/>}</UiNode>
+            {proof.delivery_note && <UiNode as="p"><UserText>{proof.delivery_note}</UserText></UiNode>}
+            {proofPhotoUrl && <UiNode as="a" className="logistics-command-link" href={proofPhotoUrl} target="_blank" rel="noreferrer">Teslimat fotoğrafını aç ↗</UiNode>}
           </UiNode>}
 
-          {view === 'map' && (
-          <CourierRouteMap key={selected.id} points={selectedMapPoints} trackingCode={selected.tracking_code || shortId(selected.id)} route={route} routeBusy={routeBusy} routeError={routeError} onRefresh={() => { void loadLocation(selected.id); void loadRoute(selected.id, true); }}/>
-          )}
+          {view === 'map' && <CourierRouteMap key={selected.id} points={selectedMapPoints} trackingCode={selected.tracking_code || shortId(selected.id)} directions={navigationHref} routesConfigured={routesConfigured} route={route} routeBusy={routeBusy} routeError={routeError} onRefresh={() => { void loadLocation(selected.id); void loadRoute(selected.id, true); }}/>}
           {shipmentEvents && shipmentEvents.length > 0 && <UiNode as="section" translateChildren={false} className="logistics-events" aria-label={workspaceCopy.events}>
             <UiNode as="h3">{workspaceCopy.events}</UiNode>
             <UiNode as="ol">{shipmentEvents.map(event => <UiNode as="li" key={event.id}>
@@ -829,7 +853,7 @@ function LogisticsWorkspace() {
               <UiNode as="span">{event.event_type === 'status_changed' ? uiText(statusLabel(event.to_status)) : workspaceCopy.eventLabels[event.event_type]}</UiNode>
             </UiNode>)}</UiNode>
           </UiNode>}
-          {participantNote && <UiNode data-dy-copy-stack as="div" style={ui.notes}><UiNode as="strong">Gönderi notu</UiNode><UiNode as="span"><UserText>{participantNote}</UserText></UiNode></UiNode>}
+          {participantNote && <UiNode as="div" className="logistics-note"><UiNode as="strong">Gönderi notu</UiNode><UiNode as="span"><UserText>{participantNote}</UserText></UiNode></UiNode>}
         </> : <UiNode as="p" className="logistics-empty">{workspaceCopy.choose}</UiNode>}
             </UiNode>
           </UiNode>
@@ -837,22 +861,12 @@ function LogisticsWorkspace() {
       </>}
     </UiNode>;
 }
-function Info({ label, value }: {
-    label: string;
-    value: string;
-}) { return <UiNode as="div" style={ui.info}><UiNode as="span">{label}</UiNode><UiNode as="strong">{value}</UiNode></UiNode>; }
-function MetricCard({ label, value, detail }: {
-    label: string;
-    value: string;
-    detail: string;
-}) {
-    const { t: uiText } = useTranslation();
-    return <UiNode as="div" style={ui.metricCard}><UiNode as="small">{uiText(label)}</UiNode><UiNode as="strong">{value}</UiNode><UiNode as="span">{detail}</UiNode></UiNode>;
+function Info({ label, value, detail }: {label:string; value:string; detail?:string|null}) {
+    return <UiNode as="div"><UiNode as="dt">{label}</UiNode><UiNode as="dd"><UserText>{value}</UserText>{detail && <UiNode as="address"><UserText>{detail}</UserText></UiNode>}</UiNode></UiNode>;
 }
-function Status({ value, large = false }: {
-    value: ShipmentStatus;
-    large?: boolean;
-}) { return <UiNode as="span" style={{ ...ui.status, fontSize: large ? 14 : 12, padding: large ? "7px 10px" : "5px 7px" }}>{statusLabel(value)}</UiNode>; }
+function Status({ value }: {value: ShipmentStatus}) {
+    return <UiNode as="span" className="logistics-status" data-status={value}>{statusLabel(value)}</UiNode>;
+}
 function statusLabel(v: ShipmentStatus) { return { created: "Oluşturuldu", pickup_requested: "Alım Bekliyor", picked_up: "Teslim Alındı", in_transit: "Yolda", delivered: "Teslim Edildi", cancelled: "İptal" }[v]; }
 function nextShipmentStatus(v: ShipmentStatus): ShipmentStatus | null { const next: Record<ShipmentStatus, ShipmentStatus | null> = { created: "pickup_requested", pickup_requested: "picked_up", picked_up: "in_transit", in_transit: "delivered", delivered: null, cancelled: null }; return next[v]; }
 function nextStatusLabel(v: ShipmentStatus) { return ({ pickup_requested: "Alım talebini başlat", picked_up: "Teslim aldım", in_transit: "Yola çıktım", delivered: "Teslimatı tamamla" } as Partial<Record<ShipmentStatus, string>>)[v] ?? "Sonraki adım"; }
@@ -903,12 +917,13 @@ function formatDuration(value: number | null | undefined) {
 function buildNavigationHref(shipment: Shipment, location: Location | null) {
     if (shipment.status === "delivered" || shipment.status === "cancelled")
         return null;
-    const target = (shipment.status === "created" || shipment.status === "pickup_requested")
-        ? shipment.pickup_lat != null && shipment.pickup_lng != null ? [shipment.pickup_lat, shipment.pickup_lng] : null
-        : shipment.dropoff_lat != null && shipment.dropoff_lng != null ? [shipment.dropoff_lat, shipment.dropoff_lng] : null;
-    if (!target)
-        return null;
-    const params = new URLSearchParams({ api: "1", destination: `${target[0]},${target[1]}`, travelmode: "driving", dir_action: "navigate" });
+    const pickup = shipment.status === "created" || shipment.status === "pickup_requested";
+    const latitude = pickup ? shipment.pickup_lat : shipment.dropoff_lat;
+    const longitude = pickup ? shipment.pickup_lng : shipment.dropoff_lng;
+    const address = pickup ? shipment.pickup_address_text : shipment.dropoff_address_text;
+    const destination = latitude != null && longitude != null ? `${latitude},${longitude}` : address?.trim();
+    if (!destination) return null;
+    const params = new URLSearchParams({api:"1", destination, travelmode:"driving", dir_action:"navigate"});
     if (location)
         params.set("origin", `${location.latitude},${location.longitude}`);
     return `https://www.google.com/maps/dir/?${params.toString()}`;
@@ -923,9 +938,11 @@ function buildMapPoints(shipment: Shipment, location: Location | null, orgMap: M
         points.push({ latitude: shipment.dropoff_lat, longitude: shipment.dropoff_lng, label: shipment.dropoff_label || orgMap.get(shipment.to_org_id)?.name || "Teslim noktası", kind: "dropoff" });
     return points;
 }
-function CourierRouteMap({ points, trackingCode, route, routeBusy, routeError, onRefresh }: {
+function CourierRouteMap({ points, trackingCode, directions, routesConfigured, route, routeBusy, routeError, onRefresh }: {
     points: MapPoint[];
     trackingCode: string;
+    directions: string | null;
+    routesConfigured: boolean;
     route: RouteResponse | null;
     routeBusy: boolean;
     routeError: string;
@@ -946,10 +963,11 @@ function CourierRouteMap({ points, trackingCode, route, routeBusy, routeError, o
             <UiNode as="h3">{copy.views.map}</UiNode>
             <UiNode as="div" className="logistics-route-actions">
                 {pickup && dropoff && googleMapsKey && <UiNode as="button" type="button" onClick={() => setShowMap(value => !value)}>{showMap ? copy.closeMap : copy.openMap}</UiNode>}
-                {pickup && dropoff && <UiNode as="button" type="button" disabled={routeBusy} onClick={onRefresh}>{copy.refreshRoute}</UiNode>}
+                {pickup && dropoff && routesConfigured && <UiNode as="button" type="button" disabled={routeBusy} onClick={onRefresh}>{copy.refreshRoute}</UiNode>}
+                {directions && <UiNode as="a" className="logistics-command-link" href={directions} target="_blank" rel="noreferrer">{copy.mapDirections}</UiNode>}
             </UiNode>
         </UiNode>
-        <UiNode as="p" role="status">{routeError || (route ? [copy.plannedRoute, formatDistance(route.planned.distanceMeters), formatDuration(route.planned.durationSeconds)].join(' · ') : pickup && dropoff ? copy.routeUnavailable : copy.routeMissing)}</UiNode>
+        <UiNode as="p" role="status">{routeError || (route ? [copy.plannedRoute, formatDistance(route.planned.distanceMeters), formatDuration(route.planned.durationSeconds)].join(' · ') : pickup && dropoff ? routesConfigured ? copy.routeUnavailable : copy.providerUnavailable : copy.routeMissing)}</UiNode>
         {mapHref && <UiNode as="iframe" title={mapTitle} src={mapHref} loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>}
         {points.length > 0 && <UiNode as="dl" className="logistics-route-points">
             {points.map(point => <UiNode as="div" key={point.kind} translateChildren={false}>
@@ -959,39 +977,3 @@ function CourierRouteMap({ points, trackingCode, route, routeBusy, routeError, o
         </UiNode>}
     </UiNode>;
 }
-const ui: Record<string, CSSProperties> = {
-    eyebrow: { margin: "14px 0 7px", color: dy.accent, fontSize: 13, fontWeight: 900, letterSpacing: ".15em" },
-    searchInput: { minHeight: 42, padding: "0 12px", borderRadius: 10, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, outline: "none" },
-    status: { borderRadius: 999, background: dy.accentSoft, color: dy.accent, fontWeight: 900, whiteSpace: "nowrap" },
-    routeMetrics: { marginTop: 10, display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 },
-    metricCard: { minHeight: 92, padding: 12, display: "grid", gap: 5, alignContent: "center", border: `1px solid ${dy.border}`, borderRadius: 12, background: dy.input },
-    routeCard: { marginTop: 10, padding: 16, display: "grid", gridTemplateColumns: "minmax(0,1fr) 100px minmax(0,1fr)", alignItems: "center", gap: 10, border: `1px solid ${dy.border}`, borderRadius: 14, background: dy.surface2 },
-    routePoint: { display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 },
-    routeDot: { width: 14, height: 14, marginTop: 5, borderRadius: 999, background: dy.accent, boxShadow: `0 0 0 5px ${dy.accentSoft}` },
-    routeLine: { height: 2, background: dy.border, position: "relative" },
-    detailGrid: { marginTop: 10, display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 8 },
-    info: { minHeight: 76, padding: 11, display: "grid", gap: 5, border: `1px solid ${dy.border}`, borderRadius: 11, background: dy.input, color: dy.muted, fontSize: 13 },
-    locationCard: { marginTop: 10, padding: 13, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", border: `1px solid ${dy.border}`, borderRadius: 12, background: dy.accentSoft },
-    coordinate: { fontFamily: "ui-monospace,SFMono-Regular,Menlo,monospace", color: dy.accent, fontSize: 13, textAlign: "right", whiteSpace: "nowrap" },
-    progress: { marginTop: 13, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(115px,1fr))", gap: 7 },
-    progressStep: { minHeight: 78, padding: 8, display: "grid", placeItems: "center", alignContent: "center", gap: 6, border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.surface2, textAlign: "center", fontSize: 13 },
-    progressDot: { width: 27, height: 27, display: "grid", placeItems: "center", borderRadius: 999, border: "1px solid", color: dy.accentContrast, fontWeight: 900 },
-    operatorPanel: { marginTop: 14, padding: 14, display: "grid", gap: 11, border: `1px solid ${dy.border}`, borderRadius: 14, background: dy.surface2 },
-    operatorTitle: { margin: "2px 0 0", fontSize: 19 },
-    field: { display: "grid", gap: 5, color: dy.muted, fontSize: 13, fontWeight: 750 },
-    select: { minHeight: 42, padding: "0 10px", borderRadius: 10, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, fontSize: 13 },
-    actionRow: { display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 7 },
-    primaryButton: { minHeight: 40, border: 0, borderRadius: 10, background: dy.accent, color: dy.accentContrast, fontWeight: 900, fontSize: 13, cursor: "pointer" },
-    secondaryButton: { minHeight: 40, border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.input, color: dy.text, fontWeight: 850, fontSize: 13, cursor: "pointer" },
-    navigationLink: { minHeight: 40, display: "grid", placeItems: "center", borderRadius: 10, background: dy.accentSoft, color: dy.accent, textDecoration: "none", fontWeight: 900, fontSize: 13 },
-    notes: { marginTop: 10, padding: 11, display: "grid", gap: 5, borderRadius: 11, border: `1px solid ${dy.border}`, background: dy.input, color: dy.muted, fontSize: 13 },
-    proofForm: { marginTop: 14, padding: 14, display: "grid", gap: 11, border: `1px solid ${dy.accent}`, borderRadius: 14, background: dy.accentSoft },
-    formHint: { margin: "6px 0 0", color: dy.muted, fontSize: 13 },
-    formGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 },
-    textarea: { minHeight: 96, padding: 12, borderRadius: 10, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, resize: "vertical", outline: "none" },
-    fileField: { display: "grid", gap: 6, padding: 12, border: `1px dashed ${dy.border}`, borderRadius: 10, color: dy.muted, fontSize: 13 },
-    proofCard: { marginTop: 14, padding: 14, display: "grid", gap: 10, border: `1px solid ${dy.border}`, borderRadius: 14, background: dy.surface2 },
-    proofHead: { display: "flex", justifyContent: "space-between", gap: 14, alignItems: "flex-start" },
-    proofBadge: { padding: "7px 9px", borderRadius: 999, background: dy.accentSoft, color: dy.accent, fontSize: 11, letterSpacing: ".08em" },
-    proofPhotoLink: { display: "inline-flex", width: "fit-content", padding: "9px 11px", borderRadius: 9, background: dy.accentSoft, color: dy.accent, textDecoration: "none", fontWeight: 900, fontSize: 13 },
-};
