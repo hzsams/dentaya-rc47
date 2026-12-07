@@ -8116,8 +8116,8 @@
     },
     {
       "path": "scripts/support/diagnose-desktop-account.ps1",
-      "size": 10388,
-      "sha256": "94aa5db2fcf33f6e22a365681ff01cac5f1e92bcbde7b1812bd6e6e4d715d83b"
+      "size": 10199,
+      "sha256": "9951b346f1ab8ea9f58e32f7d03323286762b8a12405c81ba995ec9a06972e74"
     },
     {
       "path": "scripts/ui-visible-keys.mjs",
@@ -8466,8 +8466,8 @@
     },
     {
       "path": "scripts/verify-desktop-account-diagnostic.mjs",
-      "size": 5283,
-      "sha256": "f591093522c038187e9def0b0fbd7c1e71ccb8d8d65b014a827af3fe314e1aeb"
+      "size": 5223,
+      "sha256": "cfcf2b6b2055972150a4add257ee63c9a39703a4f2e0f52caaf4c201bb5ee159"
     },
     {
       "path": "scripts/verify-desktop-brand.cjs",

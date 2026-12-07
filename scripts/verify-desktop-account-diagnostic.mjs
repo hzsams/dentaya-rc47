@@ -21,7 +21,6 @@ const server = createServer((request, response) => {
   } else if (request.url === '/auth/v1/signup' && request.method === 'OPTIONS') {
     response.writeHead(204, {
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': allow,
     }).end();
   } else if (request.url === '/auth/v1/settings' && request.method === 'GET') {

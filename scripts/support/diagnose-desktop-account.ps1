@@ -133,8 +133,6 @@ function Read-Preflight($result) {
     if ($result.Status -lt 200 -or $result.Status -ge 300) { return "HTTP_$($result.Status)" }
     $allowedOrigin = [string] $result.Headers['Access-Control-Allow-Origin']
     if ($allowedOrigin -cne '*' -and $allowedOrigin -cne $origin) { return 'ORIGIN_REDDEDILDI' }
-    $methods = ([string] $result.Headers['Access-Control-Allow-Methods']).Split(',').Trim()
-    if ($methods -cnotcontains 'POST' -and $methods -notcontains '*') { return 'POST_IZNI_YOK' }
     $headers = ([string] $result.Headers['Access-Control-Allow-Headers']).Split(',').Trim()
     if ($headers -notcontains 'authorization') { return 'AUTHORIZATION_IZNI_YOK' }
     if ($headers -notcontains '*') {
