@@ -36,8 +36,8 @@
     },
     {
       "path": ".github/workflows/windows-release.yml",
-      "size": 14697,
-      "sha256": "c1b29e10acfc8de0d9c00f9ac348f1d3c90ea2f4232e9a25a2ca774998350119"
+      "size": 15181,
+      "sha256": "75298d54d6b676d79937d3f7a1e0b8da570a9a56e85b5f3aed333c8fe01534eb"
     },
     {
       "path": ".gitignore",
@@ -10606,8 +10606,8 @@
     },
     {
       "path": "src/lib/public-connection.ts",
-      "size": 2977,
-      "sha256": "60c27f9c7029b441739b8353329008b9e6c0dc08bf817e8d9804cbfdea690328"
+      "size": 3064,
+      "sha256": "1820b34d4a05e4d6b843610b143f473ae8b4f24a5c63454da36f94d56ff3932f"
     },
     {
       "path": "src/lib/release.ts",

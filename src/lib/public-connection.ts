@@ -29,11 +29,13 @@ export function resolvePublicConnection(input: PublicConnectionInput) {
   };
 }
 
-const builtInConnection = resolvePublicConnection({
-  url: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-});
+function readBuiltInConnection() {
+  return resolvePublicConnection({
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
+}
 
 export function readRuntimeDesktopAccountConnection(env: NodeJS.ProcessEnv = process.env): DesktopAccountConnection | null {
   const publishable = env.DENTAYA_RUNTIME_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -52,6 +54,7 @@ function readDesktopAccountBootstrap(): DesktopAccountConnection | null {
 }
 
 export function getPublicConnection() {
+  const builtInConnection = readBuiltInConnection();
   if (builtInConnection.isConfigured) return builtInConnection;
   const runtime = typeof document === 'undefined' ? readRuntimeDesktopAccountConnection() : readDesktopAccountBootstrap();
   if (!runtime) return builtInConnection;
@@ -62,7 +65,7 @@ export function getPublicConnection() {
 }
 
 export function desktopAccountBootstrapJson() {
-  if (builtInConnection.isConfigured) return null;
+  if (readBuiltInConnection().isConfigured) return null;
   const runtime = readRuntimeDesktopAccountConnection();
   return runtime ? JSON.stringify(runtime).replace(/</g, '\\u003c') : null;
 }

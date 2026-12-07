@@ -67,7 +67,16 @@ jobs:
       - name: Install the exact lockfile dependencies
         run: npm ci --no-audit --no-fund
       - name: Run all source checks and production build
-        run: npm run verify
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'dentaya-source-checks.log'
+          npm run verify 2>&1 | Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          if ($result -ne 0) {
+            $test = Select-String -Path $log -Pattern '^> dentaya-production-rc@[0-9A-Za-z.-]+ [0-9A-Za-z:_-]+$' | Select-Object -Last 1
+            Write-Output "::error title=Source verification failed::$($test.Line) exited with code $result"
+            exit $result
+          }
       - name: Build with the configured account service
         if: ${{ inputs.connected_accounts && github.ref != 'refs/heads/codex/rc64-account-recovery' }}
         shell: pwsh
