@@ -1,10 +1,10 @@
 {
   "release": "1.0.0-rc.64",
-  "status": "development-candidate-courier-repair",
-  "date": "2026-12-07",
+  "status": "development-candidate-cad-workspace",
+  "date": "2026-12-11",
   "baseRelease": "1.0.0-rc.62",
   "baseCommit": "5dc533b3713faa87c541ef9eccd5b130c4f1cbfc",
-  "branch": "codex/rc64-kurye-onarimi",
+  "branch": "codex/rc64-cad-calismasi",
   "handoff": "HANDOFF_RC64.md",
   "windowsBuildEvidence": "See exact-commit Windows workflow and installer receipt for verification results",
   "liveOrganizationBackendVerified": false,
@@ -36,8 +36,8 @@
     },
     {
       "path": ".github/workflows/windows-release.yml",
-      "size": 15640,
-      "sha256": "97df3679afe41f334ae5453c49a5827413bd1b5abec5f0c539f90992391d0f9d"
+      "size": 15876,
+      "sha256": "93c7c970c31ef9190bed8f1884d259387e091ecf5aeb88473b39f27c89193941"
     },
     {
       "path": ".gitignore",
@@ -221,8 +221,8 @@
     },
     {
       "path": "HANDOFF_RC64.md",
-      "size": 12775,
-      "sha256": "795897f0ac4551a37f33d895bdebc083c2046d51ece247f65dd5b8ac63d3a346"
+      "size": 13773,
+      "sha256": "c60663adbbd751688789bef8cd415aac1d08180f8936e96e9c69bb6183478105"
     },
     {
       "path": "KURULUM.txt",
@@ -8381,8 +8381,8 @@
     },
     {
       "path": "scripts/verify-cad-display.ts",
-      "size": 2053,
-      "sha256": "b3b249f271fc3c2697fc4de75689cb8c08408f1f8842fa80211eb797559c8557"
+      "size": 3271,
+      "sha256": "2dde46993b5b587b0266256240458fb929808612b7b41eab902f8856e0b05c28"
     },
     {
       "path": "scripts/verify-cad-form-library.ts",
@@ -8391,8 +8391,8 @@
     },
     {
       "path": "scripts/verify-cad-guided-browser.mjs",
-      "size": 34725,
-      "sha256": "452f448017016267b5a67d13d7cd7df41981156c4424abf003912983b5eb11ac"
+      "size": 35106,
+      "sha256": "0d259d759e8768ff61129fffcc88cc359d54d0fcda7614c716befc869fd9ddd0"
     },
     {
       "path": "scripts/verify-cad-guided.ts",
@@ -8446,8 +8446,8 @@
     },
     {
       "path": "scripts/verify-cad-restoration-browser.mjs",
-      "size": 33947,
-      "sha256": "da9608d06ef3e18de8cfdc881c4fee8c692cbc47932732a684cec1ae053f6471"
+      "size": 34962,
+      "sha256": "56052d9765aab602543033c630aa620435573725fa274a72a01acf8f171475f4"
     },
     {
       "path": "scripts/verify-cad-restoration-surface.ts",
@@ -9201,8 +9201,8 @@
     },
     {
       "path": "src/app/design/CadCommandPalette.tsx",
-      "size": 11484,
-      "sha256": "6f5f0957fb95fe8aa973c61defd9aa41711b9350d6d62ba8381c7d37f6e5fb0d"
+      "size": 13784,
+      "sha256": "20bc17fa3725c27ff4bb5b336f2ec0c215f3a100c08f4573b18ae7efe4ed96df"
     },
     {
       "path": "src/app/design/CadContextMenu.tsx",
@@ -9231,8 +9231,8 @@
     },
     {
       "path": "src/app/design/CadSceneControls.tsx",
-      "size": 7584,
-      "sha256": "c52f162005c04ab2b63a237c545f65f108320913df8b6db25b2ecc7cadc19afd"
+      "size": 7823,
+      "sha256": "2fbd98f989b4166c94dc05175334bab92cfdb3dc463fca1097fadccea1b9631c"
     },
     {
       "path": "src/app/design/CadToolPalette.tsx",
@@ -9251,18 +9251,23 @@
     },
     {
       "path": "src/app/design/DesignStudioClient.tsx",
-      "size": 174311,
-      "sha256": "be72419f81eac4828f2b4dd82bc07b9d04fd1e4a3408a1122db96a077bf67da9"
+      "size": 175086,
+      "sha256": "69c67d91008d3939be303642a009c1d0da0eeee8710881716a188e2cedcefdd0"
     },
     {
       "path": "src/app/design/DesignViewport.tsx",
-      "size": 152478,
-      "sha256": "d0b8434f537c686b30c1b5ac5d975ae9ac37636d8d56acf20927a811fc278093"
+      "size": 152395,
+      "sha256": "30d15d9099e032f439b07eaff376d66960020b4bb5fc11defca941d3e596244e"
+    },
+    {
+      "path": "src/app/design/cad-command-palette.css",
+      "size": 4877,
+      "sha256": "5bf06d8839e3ae3baa34cc0a5c21d763ff82c9b4703d8a20dd6258514b6138e6"
     },
     {
       "path": "src/app/design/cad-workspace.css",
-      "size": 59702,
-      "sha256": "714b1db698765cf999e2feb7e4eb2a9fbad9fa7863df07c9de8ed82f52f0db93"
+      "size": 56860,
+      "sha256": "36eee0576e141ce35cf31454a12aa09f7e42417cc63b6e5e22305ff41247e711"
     },
     {
       "path": "src/app/design/page.tsx",
@@ -9746,8 +9751,8 @@
     },
     {
       "path": "src/lib/cad-display.ts",
-      "size": 1562,
-      "sha256": "8ada3f4acaca31083bb70aa6507e39ce8f09e296e6e5bb9d86234685a0a74071"
+      "size": 3027,
+      "sha256": "e42b2f5cdb52036079664ffba64b1bf89fa2cc3e7c98034e6dee28d20e4cadb8"
     },
     {
       "path": "src/lib/cad-export.ts",

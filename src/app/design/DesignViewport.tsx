@@ -16,7 +16,7 @@ import {normalizeCadInspection, cadSectionPlane, createCadNormalLines, cadCamera
 import { playExperienceCue } from '@/lib/experience-audio';
 import * as THREE from "three";
 import {workingJaw,oppositeJaw,cadScanColor,jawOpening,antagonistAutoHidden,unitDisplayState,EMPTY_CAD_SCENE,type CadSceneState} from '@/lib/cad-view-state';
-import { applyMeshDisplay, layerState, visibleCadTarget, isContextClick } from "@/lib/cad-display";
+import { applyMeshDisplay, createCadLighting, layerState, visibleCadTarget, isContextClick } from "@/lib/cad-display";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
@@ -886,16 +886,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         controls.mouseButtons.LEFT = toolRef.current === "orbit" ? THREE.MOUSE.ROTATE : (-1 as never);
         controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
         controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x383838, 1.8));
-        const key = new THREE.DirectionalLight(0xffffff, 2.7);
-        key.position.set(4, 7, 5);
-        scene.add(key);
-        const rim = new THREE.DirectionalLight(0xffffff, 1.1);
-        rim.position.set(-6, 2, -4);
-        scene.add(rim);
-        const fill = new THREE.DirectionalLight(0xffffff, .75);
-        fill.position.set(0, -5, 3);
-        scene.add(fill);
+        const updateLighting = createCadLighting(scene);
         const flashlight = new THREE.SpotLight(0xffffff, 2.4, 0, THREE.MathUtils.degToRad(26), .35, 0);
         flashlight.name = 'DentAYA inspection flashlight';
         flashlight.visible = false;
@@ -1491,6 +1482,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         renderer.domElement.addEventListener('wheel', cancelCameraMotion, true);
         let frame = 0;
         let animating = false;
+        let previousLighting = '';
         function animate() {
             if (document.hidden) {
                 animating = false;
@@ -1508,6 +1500,11 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             }
             else
                 controls.update();
+            const lighting = updateLighting(settingsRef.current.render_palette, viewModeRef.current, camera.quaternion);
+            if (lighting !== previousLighting) {
+                previousLighting = lighting;
+                hostElement.dataset.cadLighting = lighting;
+            }
             applyLayerDisplay();
             syncInspectionRendering();
             renderer.render(scene, camera);
@@ -1529,7 +1526,6 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const handleThemeChange = () => {
             scene.background = new THREE.Color(readThemeColor("--dy-bg", "#081019"));
             applyWorkspaceDisplay();
-            rim.color.setHex(0xffffff);
         };
         window.addEventListener("dentaya-customization-change", handleThemeChange);
         window.addEventListener("dentaya-theme-change", handleThemeChange);

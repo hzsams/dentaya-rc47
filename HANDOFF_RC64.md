@@ -48,6 +48,10 @@ Kesin sürümler, indirme bağlantıları ve SHA-256 değerleri `electron/aya/mo
 
 ## CAD, SCAN ve kimlik
 
+`codex/rc64-cad-calismasi` dalı, kurye onarımını içeren `3202713` üzerine kuruldu. CAD vaka seçimi, iş tanımı, etkin aşama ve kayıt durumu kendi üst çubuğunda bulunur. Sol bölmede katman görünürlüğü ve yüzde değerleri, model görünümü ve diş seçimi bir aradadır. Kamera ile analiz araçları sahnenin alt kenarındadır. Araçlar paleti açıkken sahne çalışır, aynı CAD komutlarını kullanır ve kullanıcı paleti konumlandırabilir. Doğal ve Seramik görünümler, restorasyon yüzeyindeki ayrıntıyı belirginleştiren kamera yönüne bağlı aydınlatma kullanır. Bu görünüm tercihleri kayıtlı mesh geometrisini değiştirmez.
+
+Karşılaştırma ekranları aynı sentetik FDI 46 restorasyonu üzerinde alınır. Yerel denetimler `verify:cad-panel`, `verify:cad-display`, `verify:cad-guided-browser` ve `verify:cad-restoration-browser` ile yürütülür. 4K tarayıcı görüntüsü, fiziksel Windows DPI veya klinik üretim kabulü yerine geçmez.
+
 - CAD Araçlar paneli sahne içinde açılır. Arama, aşama filtresi, sürükleme, boyutlandırma, sabitleme, seçili araç ve ESC davranışını mevcut CAD komut yönlendirmesiyle kullanır. Manuel modelleme, geri alma ve kayıt akışı önceki CAD motoruyla çalışır. Geometri ve implant üretim kabulü açık.
 - SCAN üst çene, alt çene ve kapanış aşamalarını kullanır. Klinik ve laboratuvar kayıtlarına seçili kurum yetkisi uygulanır. Klinik vaka bağlamında CAD yerine vaka teslim adımı sunulur. Fiziksel tarayıcı ve klinik tarama doğrulaması açık.
 - `/tooth-setup-preview` ayrı prototip. 32 FDI bağımsız seçilebilir. 28 atlas geometrisi ve dört temsilî üçüncü molar kullanır. İzinsiz üretim entegrasyonu yapılmadı. Mevcut form kütüphanesi korunur. Prototip parametreleri üretim geometrisine uygulanmaz.

@@ -143,6 +143,8 @@ try {
   assert.equal(await page.locator('[data-cad-tool=orbit]').getAttribute('aria-pressed'),'true');
   assert.equal(await task(),'files');
   const scene = await page.locator('canvas').boundingBox();
+  const documentBar = await page.locator('.cad-session-strip').boundingBox();
+  assert.ok(scene && documentBar && scene.y >= documentBar.y + documentBar.height, 'The document bar leaves the whole canvas available.');
   const openContext = async() => { await page.mouse.click(scene.x+scene.width*.5,scene.y+scene.height*.6,{button:'right'});await page.getByRole('menu').waitFor(); };
   await openContext();
   assert.equal(await page.getByRole('menuitem',{name:'Ekle',exact:true}).count(),0);
@@ -211,19 +213,24 @@ try {
   await page.keyboard.press('Numpad8');await page.keyboard.press('Numpad5');
   await page.evaluate(async()=>{for(let n=0;n<25;n++)await new Promise(requestAnimationFrame);});
   const marginCount=async()=>Number((await inspector.textContent()).match(/(\d+) nokta · en az 3 nokta gerekli/)?.[1]||0);
-  let marginCenter;
-  for(const y of [.35,.45,.55,.65,.75]) {
-    for(const x of [.32,.4,.48,.56,.64,.7]) {
-      const px=scene.x+scene.width*x,py=scene.y+scene.height*y,before=await marginCount();
-      await page.mouse.click(px,py);
-      if(await marginCount()>before){marginCenter=[px,py];break;}
+  const marginScene = await page.locator('canvas').boundingBox();
+  // Try closed strokes on the real scan. Picking the first on-mesh pixel may pick an edge
+  // where the remainder of the contour falls outside the model after a viewport resize.
+  for(const y of [.6,.68,.5,.4]) {
+    for(const x of [.5,.57,.64,.38,.7]) {
+      if (await marginCount()) await inspector.getByRole('button',{name:'Temizle',exact:true}).click();
+      const px=marginScene.x+marginScene.width*x, py=marginScene.y+marginScene.height*y, radius=14;
+      await page.mouse.move(px+radius,py);
+      await page.mouse.down();
+      for (let i=1;i<=16;i++) {
+        const angle=i*Math.PI/8;
+        await page.mouse.move(px+radius*Math.cos(angle),py+radius*Math.sin(angle));
+      }
+      await page.mouse.up();
+      if (await marginCount()>=4) break;
     }
-    if(marginCenter)break;
+    if (await marginCount()>=4) break;
   }
-  assert.ok(marginCenter,'The public scan must accept a real margin point');
-  await inspector.getByRole('button',{name:'Temizle',exact:true}).click();
-  // A closed contour has area; three samples along a straight stroke do not.
-  for(let i=0;i<16;i++){const angle=i*Math.PI/8;await page.mouse.click(marginCenter[0]+30*Math.cos(angle),marginCenter[1]+30*Math.sin(angle));}
   assert.ok(await marginCount()>=3,'Real scan must accept a drawn contour');
   const recordedMargin=await marginCount();
   holdSave=new Promise(resolve=>{releaseHeldSave=resolve;});

@@ -114,6 +114,23 @@ try{
   await camera(spec.code==='16'?'Arkadan':'Önden');await picture('DentAYA_'+spec.code+'_'+spec.type+'_occlusal.png');
   await camera('İzometrik');await picture('DentAYA_'+spec.code+'_'+spec.type+'_placed.png');
   if(review4k)await page.setViewportSize(normalViewport);
+  if (i === 0) {
+   const viewport = page.locator('[data-cad-inspection-state]');
+   const palette = page.getByRole('combobox',{name:'Model görünümü',exact:true});
+   const original = await state();
+   async function lighting(preset, expected) {
+    await palette.selectOption(preset);
+    await page.waitForFunction(value => document.querySelector('[data-cad-inspection-state]')?.getAttribute('data-cad-lighting') === value, expected);
+    const current = await state();
+    assert.deepEqual(current.geometry, original.geometry, 'Changing lighting must preserve scan and restoration geometry');
+    assert.deepEqual(current.camera, original.camera, 'Changing lighting must preserve camera position');
+    assert.deepEqual(current.history, original.history, 'Changing lighting does not create an edit');
+   }
+   assert.equal(await viewport.getAttribute('data-cad-lighting'),'studio');
+   await lighting('technical','technical');
+   await lighting('ceramic','studio');
+   await lighting('natural','studio');
+  }
   await anatomyTab();
   for(const height of [.84,1.2]){
    const input=page.getByRole('spinbutton',{name:'Tüberkül yüksekliği sayısal değer',exact:true});await input.fill(String(height));await input.press('Enter');await frames();

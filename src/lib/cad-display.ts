@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { CadColorPreset } from './cad-color-groups';
 export type DisplayLayer='upper'|'lower'|'scan'|'design';
 export type LayerPreferences={show_upper?:boolean;show_lower?:boolean;upper_opacity?:number;lower_opacity?:number;scan_opacity?:number;show_scan:boolean;show_design:boolean;opacity:number;show_annotations?:boolean;show_connectors?:boolean};
 export function layerState(settings:LayerPreferences,layer:DisplayLayer){
@@ -17,3 +18,38 @@ export function applyMeshDisplay(mesh:THREE.Mesh|null,state:{visible:boolean;opa
 }
 export function visibleCadTarget(object:THREE.Object3D|null):object is THREE.Object3D{return Boolean(object?.visible);}
 export function isContextClick(start:{x:number;y:number;pointer:number}|null,end:{x:number;y:number;pointer:number}){return Boolean(start&&start.pointer===end.pointer&&Math.hypot(start.x-end.x,start.y-end.y)<5);}
+
+export function createCadLighting(scene: THREE.Scene) {
+ const ambient = new THREE.HemisphereLight(0xffffff, 0x383838);
+ const key = new THREE.DirectionalLight(0xffffff);
+ const rim = new THREE.DirectionalLight(0xffffff);
+ const fill = new THREE.DirectionalLight(0xffffff);
+ scene.add(ambient, key, rim, fill);
+ let studioLighting: boolean | undefined;
+
+ return (palette: CadColorPreset | undefined, view: string, cameraRotation: THREE.Quaternion) => {
+  const studio = view === 'natural' && (palette === 'natural' || palette === 'ceramic');
+  if (studio !== studioLighting) {
+   studioLighting = studio;
+   ambient.intensity = studio ? .85 : 1.8;
+   key.intensity = studio ? 2.45 : 2.7;
+   rim.intensity = studio ? .85 : 1.1;
+   fill.intensity = studio ? .42 : .75;
+   key.color.setHex(studio ? 0xfff5e9 : 0xffffff);
+   rim.color.setHex(studio ? 0xf2f6ff : 0xffffff);
+   if (!studio) {
+    key.position.set(4, 7, 5);
+    rim.position.set(-6, 2, -4);
+    fill.position.set(0, -5, 3);
+   }
+  }
+  if (studio) {
+   // A high, off-axis key makes existing cusp and fissure normals visible
+   // from any camera orientation. No geometry, normal or texture is generated.
+   key.position.set(-5, 6, 5).applyQuaternion(cameraRotation);
+   rim.position.set(5, 1, -4).applyQuaternion(cameraRotation);
+   fill.position.set(1, -3, 4).applyQuaternion(cameraRotation);
+  }
+  return studio ? 'studio' : 'technical';
+ };
+}

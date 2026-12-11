@@ -312,6 +312,17 @@ export default function DesignStudioClient() {
     const [toolPanelVisible, setToolPanelVisible] = useState(true);
     const [commandRailPinned, setCommandRailPinned] = useState(false);
     const commandRailLabel = locale === 'tr' ? 'Komut şeridini sabitle' : 'Pin command rail';
+    useEffect(() => {
+        try {
+            const preference = localStorage.getItem('dentaya:cad-command-rail');
+            setCommandRailPinned(preference === null ? window.innerWidth >= 1000 : preference === 'pinned');
+        } catch { setCommandRailPinned(window.innerWidth >= 1000); }
+    }, []);
+    function toggleCommandRail() {
+        const pinned = !commandRailPinned;
+        setCommandRailPinned(pinned);
+        try { localStorage.setItem('dentaya:cad-command-rail', pinned ? 'pinned' : 'auto'); } catch { /* This window can still use the selected layout. */ }
+    }
     const [cadReady, setCadReady] = useState(false);
     const [panelTab, setPanelTab] = useState<CadPanelTab>("files");
     const [objectPanelCollapsed, setObjectPanelCollapsed] = useState(false);
@@ -918,6 +929,11 @@ export default function DesignStudioClient() {
             });
         }
         function onKeyDown(event: KeyboardEvent) {
+            if (event.key === 'Escape' && toolLibraryOpen && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+                event.preventDefault();
+                closeToolPalette();
+                return;
+            }
             if (exiting || submitting || isTypingTarget(event.target) || event.altKey || event.defaultPrevented || setupOpen || contextPoint || document.querySelector('dialog[open]'))
                 return;
             const key = event.key.toLowerCase();
@@ -1089,7 +1105,7 @@ export default function DesignStudioClient() {
         };
         // Shortcut handlers intentionally track active tool/workflow state.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeStepIndex, activeTools, activeViews, activeStepId, panelTab, workspaceMode, stagePolicy.tabs, hasBridge, jobSetup.complete, gates.source, gates.margin, project?.workflow_stage, shortcutBindings, tool, setupOpen, contextPoint, cadReady, exiting]);
+    }, [activeStepIndex, activeTools, activeViews, activeStepId, panelTab, workspaceMode, stagePolicy.tabs, hasBridge, jobSetup.complete, gates.source, gates.margin, project?.workflow_stage, shortcutBindings, tool, setupOpen, contextPoint, cadReady, exiting, toolLibraryOpen, closeToolPalette]);
     async function saveProject(showMessage = true):Promise<boolean> {
         const requestedProject=project?.id;if(!requestedProject)return false;
         const task=async()=>{
@@ -1808,17 +1824,23 @@ export default function DesignStudioClient() {
         </UiNode>
       </UiNode>);
     }
-    return (<UiNode as="main" className="cad-page cad-professional" data-workspace-mode={workspaceMode} data-cad-task={panelTab}>
+    return (<UiNode as="main" className="cad-page cad-professional" data-workspace-mode={workspaceMode} data-cad-task={panelTab} data-cad-document="active">
       <ConnectionStatus />
       <CadContextMenu point={contextPoint} onClose={closeContextMenu} onTool={selectManualTool} onView={selectViewMode} onAction={runContextAction} tools={activeTools} views={activeViews} tool={tool} viewMode={viewMode} ready={cadReady} canUndo={historyState.undoCount > 0} canRedo={historyState.redoCount > 0} shortcuts={shortcutBindings}/>
       <CadJobSetupPanel open={setupOpen} caseNumber={selectedCase?.case_number} caseTitle={selectedCase?.title} setup={jobSetup} onChange={changeJobSetup} onClose={() => setSetupOpen(false)} onConfirm={confirmJobSetup} onOpenLibrary={setLibraryTarget} libraryNames={Object.fromEntries(Object.values(settings.cad_library_assets??{}).map(f=>[f.id,f.name]))}/>
       <CadLibraryDialog open={libraryTarget!==null} onClose={()=>setLibraryTarget(null)} ownerId={user?.id??''} anatomyCode={jobSetup.units.find(u=>u.id===libraryTarget)?.anatomy_code} projectForms={Object.values(settings.cad_library_assets??{})} onSelect={libraryTarget?selectLibraryForm:undefined}/>
+      <UiNode as="header" className="cad-session-strip">
+        <UiNode as="div" className="cad-document-brand"><BrandLogo width={116} height={24} priority surface="dark"/><UiNode as="strong">CAD</UiNode></UiNode>
+        <UiNode as="select" aria-label="Çalışma vakası" className="cad-case-select" value={selectedCaseId} disabled={saving||exiting||submitting||contextLoading} onChange={event=>void switchCase(event.target.value)}>{cases.map(item => <UiNode as="option" key={item.id} value={item.id}><UserText>{item.case_number} · {item.title}</UserText></UiNode>)}</UiNode>
+        <UiNode as="button" type="button" className="cad-button" aria-label="İş tanımı" title="İş tanımı" onClick={() => setSetupOpen(true)} data-required={!jobSetup.complete}><CadIcon name="design" size={16}/><UiNode as="span">İş tanımı</UiNode></UiNode>
+        <UiNode as="div" className="cad-document-task" aria-current="step"><CadIcon name={activeStepId} size={16}/><UiNode as="span">{activeTaskLabel}</UiNode></UiNode>
+        <UiNode as="div" className="cad-case-material"><UiNode as="span">{selectedCase?.material || '—'}</UiNode><UiNode as="b">{selectedCase?.shade || '—'}</UiNode><StatusBadge value={project?.status ?? 'draft'}/></UiNode>
+        <UiNode as="span" className="cad-save-state" data-save-state={saving?'saving':hasUnsavedChanges?'dirty':'saved'} translateChildren={false} title={saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:cadCopy.saved}><CadIcon name={saving?'save':hasUnsavedChanges?'save':'check'} size={14}/><UiNode as="span">{saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:uiText('Kaydedildi')}</UiNode></UiNode>
+      </UiNode>
       <UiNode as="header" className="cad-main-header" data-rail-pinned={commandRailPinned} data-rail-overlay={toolLibraryOpen||libraryTarget!==null||ayaOpen||workspaceMode==='expert'&&inspectionOpen}>
-        <UiNode as="button" type="button" className="cad-rail-toggle" aria-label={commandRailLabel} title={commandRailLabel} aria-pressed={commandRailPinned} onClick={()=>setCommandRailPinned(pinned=>!pinned)}><CadIcon name={commandRailPinned?'next':'back'} size={16}/></UiNode>
+        <UiNode as="button" type="button" className="cad-rail-toggle" aria-label={commandRailLabel} title={commandRailLabel} aria-pressed={commandRailPinned} onClick={toggleCommandRail}><CadIcon name={commandRailPinned?'next':'back'} size={16}/></UiNode>
         <UiNode as="button" type="button" className="cad-button cad-button--primary" aria-label={saving ? 'Kaydediliyor…' : 'Kaydet'} title="Kaydet" disabled={saving || !project} onClick={() => void saveProject(true)}><CadIcon name="save" size={18}/><UiNode as="span">{saving ? 'Kaydediliyor…' : 'Kaydet'}</UiNode></UiNode>
         <UiNode as="button" type="button" className="cad-button cad-tool-command" data-cad-open-palette aria-label="Araç kataloğu" title="Araç kataloğu" aria-expanded={toolLibraryOpen} aria-controls={toolLibraryOpen?'cad-command-palette':undefined} onClick={() => setToolLibraryOpen(open=>!open)}><CadIcon name="tools" size={27}/><UiNode as="span">Araçlar</UiNode></UiNode>
-        <UiNode as="button" type="button" className="cad-hub-link" title="DentAYA Hub" disabled={saving||exiting} onClick={()=>void saveAndExit()}><CadIcon name="back" size={19}/></UiNode>
-        <UiNode as="div" className="cad-product"><BrandLogo width={122} height={27}/><UiNode as="strong">CAD</UiNode></UiNode>
       <UiNode as="details" name="cad-chrome" className="cad-chrome-menu cad-workflow" data-cad-menu="workflow"><UiNode as="summary" aria-label="Tasarım adımları" title="Tasarım adımları"><CadIcon name="design" size={27}/><UiNode as="span">Tasarım adımları</UiNode></UiNode><UiNode as="nav" className="cad-workflow-list" aria-label="Tasarım adımları">{workspaceMode === 'expert' ? STEPS.map(step => <UiNode as="button" type="button" key={step.id} data-cad-stage={step.id} data-complete={step.index - 1 < activeStepIndex} aria-current={step.id === activeStep.id ? 'step' : undefined} disabled={!project || !cadReady} onClick={() => { closeChromeMenus(); void setStage(step.id); }}><UiNode as="span" className="cad-step-index">{step.index - 1 < activeStepIndex ? <CadIcon name="check" size={13}/> : step.index}</UiNode><CadIcon name={step.id} size={18}/><UiNode as="span">{step.label}</UiNode></UiNode>) : CAD_GUIDED_TASKS.map((task, index) => <UiNode as="button" type="button" key={task.tab} data-cad-task-step={task.tab} data-complete={index < activeTaskIndex} aria-current={task.tab === panelTab ? 'step' : undefined} disabled={!project || index > activeTaskIndex + 1 || (!cadReady && index > activeTaskIndex)} onClick={() => { closeChromeMenus(); void setStage(task.stage, task.tab); }}><UiNode as="span" className="cad-step-index">{index < activeTaskIndex ? <CadIcon name="check" size={13}/> : index + 1}</UiNode><UiNode as="span">{cadTaskLabel(task.tab)}</UiNode></UiNode>)}<UiNode as="span" className="cad-workflow-progress">{workspaceMode === 'wizard' ? `${activeTaskIndex + 1} / ${CAD_GUIDED_TASKS.length}` : `${progress}%`}</UiNode></UiNode></UiNode>
         <UiNode as="button" type="button" className="cad-button cad-module-command" translateChildren={false} aria-label={desktopCopy.modules} onClick={() => window.dispatchEvent(new Event('dentaya:open-modules'))}><CadIcon name="file" size={27}/><UiNode as="span">{desktopCopy.modules}</UiNode></UiNode>
         <UiNode as="details" className="cad-chrome-menu cad-app-menu" name="cad-chrome" data-cad-menu="app">
@@ -1826,7 +1848,6 @@ export default function DesignStudioClient() {
           <UiNode as="div" className="cad-menu-content">
             <UiNode as="div" className="cad-mode-switch"><UiNode as="button" type="button" aria-pressed={workspaceMode === 'wizard'} onClick={() => { setWorkspaceMode('wizard'); setPanelTab(cadTaskForStage(activeStep.id, settings.guided_task)); closeChromeMenus(); }}>Adım adım</UiNode><UiNode as="button" type="button" aria-pressed={workspaceMode === 'expert'} onClick={() => { setWorkspaceMode('expert'); closeChromeMenus(); }}>Uzman</UiNode></UiNode>
             <UiNode as="button" type="button" onClick={() => { closeChromeMenus(); window.dispatchEvent(new Event('dentaya:open-preferences')); }}><CadIcon name="settings" size={17}/><UiNode as="span">Görünüm ve ses ayarları</UiNode></UiNode>
-            <UiNode as="button" type="button" data-cad-open-palette onClick={() => { closeChromeMenus(); setToolLibraryOpen(true); }}><CadIcon name="tools" size={17}/><UiNode as="span">Araç kataloğu</UiNode></UiNode>
             <UiNode as="button" type="button" onClick={() => { closeChromeMenus(); setShortcutHelpOpen(v => !v); }}><CadIcon name="help" size={17}/><UiNode as="span">Kısayollar</UiNode></UiNode>
             <UiNode as="button" type="button" onClick={() => { closeChromeMenus(); setToolPanelVisible(true); setFocusMode(false); window.dispatchEvent(new Event('dentaya:reset-cad-panel')); }}><CadIcon name="reset" size={17}/><UiNode as="span">Panel konumunu sıfırla</UiNode></UiNode>
             <UiNode as="button" type="button" aria-pressed={focusMode} onClick={() => { closeChromeMenus(); setFocusMode(v => !v); }}><CadIcon name="expand" size={17}/><UiNode as="span">Odak görünümü</UiNode></UiNode>
@@ -1841,18 +1862,11 @@ export default function DesignStudioClient() {
       {contextLoadError&&<UiNode as="div" role="alert" className="cad-context-error"><UserText>{contextLoadError}</UserText><UiNode as="button" type="button" onClick={()=>{if(selectedCase&&org&&user){setContextLoadError('');void loadCaseContext(selectedCase,org,user);}}}>Tekrar dene</UiNode><UiNode as="button" type="button" onClick={()=>setContextLoadError('')}>Kapat</UiNode></UiNode>}
       <UiNode as="section" className="cad-shell" aria-label="Üç boyutlu CAD çalışma alanı">
         <UiNode as="div" className="cad-viewport-frame">
-<UiNode as="div" className="cad-session-strip">
-        <UiNode as="button" type="button" className="cad-button" aria-label="İş tanımı" title="İş tanımı" onClick={() => setSetupOpen(true)} data-required={!jobSetup.complete}><CadIcon name="design" size={18}/><UiNode as="span">İş tanımı</UiNode></UiNode>
-        <UiNode as="select" aria-label="Çalışma vakası" className="cad-case-select" value={selectedCaseId} disabled={saving||exiting||submitting||contextLoading} onChange={event=>void switchCase(event.target.value)}>{cases.map(item => <UiNode as="option" key={item.id} value={item.id}><UserText>{item.case_number} · {item.title}</UserText></UiNode>)}</UiNode>
-        <UiNode as="span" className="cad-save-state" data-save-state={saving?'saving':hasUnsavedChanges?'dirty':'saved'} translateChildren={false} title={saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:cadCopy.saved}><CadIcon name={saving?'save':hasUnsavedChanges?'save':'check'} size={14}/>{saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:uiText('Kaydedildi')}</UiNode>
-        <UiNode as="div" className="cad-case-material"><UiNode as="span">{selectedCase?.material || '—'}</UiNode><UiNode as="b">{selectedCase?.shade || '—'}</UiNode><StatusBadge value={project?.status ?? 'draft'}/></UiNode>
-</UiNode>
       <CadFloatingPanel visible={!focusMode && toolPanelVisible} revealKey={`${workspaceMode}:${activeStep.id}:${panelTab}`} onClose={() => setToolPanelVisible(false)} title={workspaceMode === 'wizard' ? activeTaskLabel : panelTab === 'freeform' || panelTab === 'anatomy' ? 'Serbest şekillendirme' : 'Tasarım araçları'}>
         <UiNode as="div" className="cad-viewport-toolbar">
           <UiNode as="div" className="cad-history-actions"><CadCommand label="Geri al" icon="undo" shortcut="Ctrl Z" disabled={historyState.undoCount === 0} onClick={() => viewportRef.current?.undo()}/><CadCommand label="Yinele" icon="redo" shortcut="Ctrl Y" disabled={historyState.redoCount === 0} onClick={() => viewportRef.current?.redo()}/><UiNode as="span" className="cad-history-count">{historyState.undoCount} / {historyState.redoCount}</UiNode></UiNode>
           {workspaceMode === 'expert' && <CadToolPalette compact tools={activeTools} tool={tool} onSelect={selectManualTool} shortcuts={shortcutBindings} disabled={!cadReady}/>}
         </UiNode>
-        {workspaceMode === 'wizard' && <UiNode as="div" className="cad-stage-brief"><UiNode as="span">{activeTaskIndex + 1} / {CAD_GUIDED_TASKS.length}</UiNode><UiNode as="p">{activeStep.label}</UiNode></UiNode>}
         {workspaceMode === 'wizard' && <UiNode as="div" className="cad-task-tools"><CadToolPalette tools={activeTools} tool={tool} onSelect={selectManualTool} shortcuts={shortcutBindings} disabled={!cadReady}/></UiNode>}
         {workspaceMode === 'expert' && <UiNode as="div" className="cad-panel-tabs" role="tablist" aria-label="Tasarım araç grupları" onKeyDown={event => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
@@ -2243,8 +2257,21 @@ export default function DesignStudioClient() {
           {!focusMode && <UiNode as="aside" className={`cad-object-panel${objectPanelCollapsed ? ' cad-object-panel--collapsed' : ''}`} aria-label="Nesne yöneticisi">
             <UiNode as="div" className="cad-object-panel-title"><CadIcon name="eye" size={18}/>{!objectPanelCollapsed && <UiNode as="strong">Görünürlük</UiNode>}<CadCommand label={objectPanelCollapsed ? 'Nesne panelini aç' : 'Nesne panelini daralt'} icon={objectPanelCollapsed ? 'layers' : 'collapse'} onClick={() => setObjectPanelCollapsed(v => !v)}/></UiNode>
             {!objectPanelCollapsed && <>
-              <CadSceneControls settings={settings} patch={patch => setSettings(s => ({ ...s, ...patch }))} sources={sources} referenceKeys={referenceKeys} onReference={(arch, value) => patchSetting(`reference_${arch}_key`, value)} reset={restoreVisibility} scene={sceneState} onBite={showRecordedBite}/>
-              <UiNode as="section" className="cad-unit-selector" aria-label="Çalışma ünitesi"><UiNode as="header"><UiNode as="strong">Çalışma ünitesi</UiNode></UiNode><UiNode as="div">{jobSetup.units.map(unit => <UiNode as="button" type="button" key={unit.id} aria-label={`Diş ${unit.tooth_code}`} aria-pressed={jobSetup.active_unit_id === unit.id} data-role={unit.role} onClick={() => changeJobSetup({ ...jobSetup, active_unit_id: unit.id })} uiMessages={{ "aria-label": { source: "Di\u015F {0}", values: [unit.tooth_code], userValues: [] } }}><CadIcon name="design" size={22}/><UiNode as="b">{unit.tooth_code}</UiNode><UiNode as="small">{unit.role === 'pontic' ? 'Gövde' : 'Ünite'}</UiNode></UiNode>)}</UiNode><UiNode as="p">{activeJobUnit ? cadRestorationLabel(activeJobUnit.design_type) : 'İş tanımını tamamlayın'}</UiNode></UiNode>
+              <CadSceneControls settings={settings} patch={patch => setSettings(s => ({ ...s, ...patch }))} sources={sources} referenceKeys={referenceKeys} onReference={(arch, value) => patchSetting(`reference_${arch}_key`, value)} reset={restoreVisibility} scene={sceneState} onBite={showRecordedBite}>
+                <UiNode as="section" className="cad-unit-selector" aria-label="Çalışma ünitesi">
+                  <UiNode as="header"><UiNode as="strong">Çalışma ünitesi</UiNode></UiNode>
+                  <UiNode as="div">{jobSetup.units.map(unit => (
+                    <UiNode as="button" type="button" key={unit.id} aria-label={`Diş ${unit.tooth_code}`}
+                      aria-pressed={jobSetup.active_unit_id === unit.id} data-role={unit.role}
+                      onClick={() => changeJobSetup({...jobSetup, active_unit_id:unit.id})}
+                      uiMessages={{"aria-label":{source:"Diş {0}", values:[unit.tooth_code], userValues:[]}}}>
+                      <CadIcon name="design" size={14}/><UiNode as="b">{unit.tooth_code}</UiNode>
+                      {unit.role === 'pontic' && <UiNode as="small">Gövde</UiNode>}
+                    </UiNode>
+                  ))}</UiNode>
+                  <UiNode as="p">{activeJobUnit ? cadRestorationLabel(activeJobUnit.design_type) : 'İş tanımını tamamlayın'}</UiNode>
+                </UiNode>
+              </CadSceneControls>
               <UiNode as="details" className="cad-scene-files"><UiNode as="summary">Tasarım sürümleri <UiNode as="b">{versions.length}</UiNode></UiNode>{versions.map(version => <UiNode as="div" key={version.id}><UiNode as="b">v{version.version_number}</UiNode><UiNode as="span">{statusLabel(version.status)}</UiNode><UiNode as="small">{formatDate(version.created_at, intlLocale())}</UiNode></UiNode>)}</UiNode>
             </>}
           </UiNode>}
@@ -2303,7 +2330,7 @@ export default function DesignStudioClient() {
         <UiNode as="footer" className="cad-status-bar"><UiNode as="span" role="status">{contextLoading ? 'Vaka yükleniyor…' : status}</UiNode><UiNode as="span">{activeSource?.source.fileName ? <UserText>{activeSource.source.fileName}</UserText> : 'Kaynak seçilmedi'} · mm</UiNode><UiNode as="span" title={performanceInfo ? `${performanceInfo.sourceTriangles} kaynak / ${performanceInfo.renderTriangles} görünüm / ${performanceInfo.kernelTriangles} analiz üçgeni` : undefined}>{performanceInfo ? <UiMessage source="{0} üçgen" values={[performanceInfo.renderTriangles.toLocaleString(intlLocale())]} userValues={[]}/> : ''}{localRecoverySavedAt && !recoveryDecisionPending ? <UiMessage source=" · Yerel {0}" values={[formatRecoveryTime(localRecoverySavedAt, intlLocale())]} userValues={[]}/> : ''}</UiNode></UiNode>
 
       </UiNode>
-      <CadCommandPalette open={toolLibraryOpen} ready={cadReady} items={availableCommands} tool={tool} view={viewMode} onActivate={activateMatrixTool} onClose={closeToolPalette}/>
+      <CadCommandPalette open={toolLibraryOpen} ready={cadReady} items={availableCommands} tool={tool} view={viewMode} taskLabel={activeTaskLabel} onActivate={activateMatrixTool} onClose={closeToolPalette}/>
 
     </UiNode>);
 }

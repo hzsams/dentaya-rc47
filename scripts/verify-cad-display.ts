@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {applyMeshDisplay,layerState,isContextClick} from '../src/lib/cad-display';
+import {applyMeshDisplay,createCadLighting,layerState,isContextClick} from '../src/lib/cad-display';
 const settings={show_scan:true,show_design:true,opacity:1,show_upper:true,show_lower:true,upper_opacity:.4,lower_opacity:.8};
 assert.deepEqual(layerState(settings,'upper'),{visible:true,opacity:.4});
 assert.equal(layerState({...settings,show_upper:false},'upper').visible,false);
@@ -20,4 +20,20 @@ assert.equal(lower.boundingBox!.getCenter(new THREE.Vector3()).z,-40);
 assert.equal(isContextClick({x:10,y:10,pointer:1},{x:12,y:12,pointer:1}),true);
 assert.equal(isContextClick({x:10,y:10,pointer:1},{x:30,y:10,pointer:1}),false);
 assert.equal(isContextClick({x:10,y:10,pointer:1},{x:10,y:10,pointer:2}),false);
-console.log('PASS: per-layer visibility, opacity bounds/depth, geometry unchanged, shared jaw coordinates, context click threshold.');
+const scene=new THREE.Scene(), applyLighting=createCadLighting(scene), rotation=new THREE.Quaternion();
+const [ambient,key,rim,fill]=scene.children as [THREE.HemisphereLight,THREE.DirectionalLight,THREE.DirectionalLight,THREE.DirectionalLight];
+assert.equal(applyLighting('technical','natural',rotation),'technical');
+assert.deepEqual([ambient.intensity,key.intensity,rim.intensity,fill.intensity],[1.8,2.7,1.1,.75]);
+const technicalKey=key.position.clone();
+assert.equal(applyLighting('natural','natural',rotation),'studio');
+assert.ok(ambient.intensity<key.intensity,'A directional key preserves shape cues over the fill');
+const studioKey=key.position.clone();
+rotation.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2);
+assert.equal(applyLighting('ceramic','natural',rotation),'studio');
+assert.ok(key.position.distanceTo(studioKey.applyQuaternion(rotation))<1e-6,'Studio lighting follows the viewing angle');
+for (const view of ['section','thickness','contact','undercut','wireframe']) {
+ assert.equal(applyLighting('natural',view,rotation),'technical');
+ assert.deepEqual(key.position.toArray(), technicalKey.toArray());
+ assert.equal(key.color.getHex(),0xffffff);
+}
+console.log('PASS: per-layer visibility, opacity bounds/depth, geometry unchanged, shared jaw coordinates, context click threshold and inspection lighting.');
