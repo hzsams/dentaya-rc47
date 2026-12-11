@@ -268,6 +268,7 @@ try {
   for(const [label,color] of [['Çalışma çenesi rengi','#91d2bf'],['Restorasyon rengi','#edc4a5']])await page.getByLabel(label,{exact:true}).evaluate((input,color)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,color);input.dispatchEvent(new Event('input',{bubbles:true}));},color);
   await page.waitForFunction(()=>{const r=JSON.parse(document.querySelector('[data-cad-render-state]').dataset.cadRenderState);return r.lower?.color==='#91d2bf'&&r.design?.color==='#edc4a5';});
   await page.getByRole('button',{name:'AYA',exact:true}).click();const liveAya=page.locator('.cad-aya-panel');await page.waitForFunction(()=>document.querySelector('[data-check-id=position]')?.dataset.checkState==='ready');assert.equal(await liveAya.locator('[data-check-id=marginStep]').getAttribute('data-check-state'),'ready');
+  await liveAya.getByLabel('Yanıt kaynağı',{exact:true}).selectOption('guide');
   await liveAya.getByLabel('AYA’ya mesajınız',{exact:true}).fill('0,8 mm kaç mikron');await liveAya.getByRole('button',{name:'Gönder',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.cad-aya-messages')?.textContent?.includes('800 µm'));if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,'RC44_CAD_AYA.png'),animations:'disabled'});
   await liveAya.getByRole('button',{name:'Kapat',exact:true}).click();
   await page.locator('.cad-main-header').getByRole('button',{name:'Kaydet',exact:true}).click();

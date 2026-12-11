@@ -8391,8 +8391,8 @@
     },
     {
       "path": "scripts/verify-cad-guided-browser.mjs",
-      "size": 35106,
-      "sha256": "0d259d759e8768ff61129fffcc88cc359d54d0fcda7614c716befc869fd9ddd0"
+      "size": 35189,
+      "sha256": "70bc14dd764f3afa146e08dfd952b51a6235be8ce7c9db7157c1bfde596fa65b"
     },
     {
       "path": "scripts/verify-cad-guided.ts",
