@@ -9301,8 +9301,8 @@
     },
     {
       "path": "src/app/design/cad-job-setup.css",
-      "size": 5728,
-      "sha256": "a1b6872f2dfca9d8410f5437b87180dd4413061f58d2c514374f9b30335fbae5"
+      "size": 5776,
+      "sha256": "158d649de8e5adc81dd818b5d7c3fbefbd1309bb9e77ab36f3837512b2ab7a9d"
     },
     {
       "path": "src/app/design/cad-workspace.css",
