@@ -1,6 +1,6 @@
 {
   "locale": "hi",
-  "hash": "9b6f3ab3cc7d6a1607002b477f8e19d0cb23a92b60e1c74ff3d57d00b66c7c80",
+  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
   "entries": {
     "(isteğe bağlı)": "(वैकल्पिक)",
     "(örneklem)": "(नमूना)",
@@ -4865,7 +4865,12 @@
     "Üretim / QC kaydını aç": "Open the production / QC record",
     "Teslimat durumunu incele": "Review delivery status",
     "Tamamlanan vakayı aç": "Open the completed case",
-    "Kabul ve planlamayı aç": "Open acceptance and planning"
+    "Kabul ve planlamayı aç": "Open acceptance and planning",
+    "Arama ve filtreler": "खोज और फ़िल्टर",
+    "Demo puanı": "डेमो रेटिंग",
+    "Hizmetler": "सेवाएँ",
+    "Sırala": "इसके अनुसार क्रमबद्ध करें",
+    "Teslimat bölgeleri": "वितरण क्षेत्र"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

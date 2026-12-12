@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "ja",
-  "hash": "9b6f3ab3cc7d6a1607002b477f8e19d0cb23a92b60e1c74ff3d57d00b66c7c80",
+  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4868,7 +4868,12 @@
     "Üretim / QC kaydını aç": "Open the production / QC record",
     "Teslimat durumunu incele": "Review delivery status",
     "Tamamlanan vakayı aç": "Open the completed case",
-    "Kabul ve planlamayı aç": "Open acceptance and planning"
+    "Kabul ve planlamayı aç": "Open acceptance and planning",
+    "Arama ve filtreler": "検索と絞り込み",
+    "Demo puanı": "デモ評価",
+    "Hizmetler": "サービス",
+    "Sırala": "並べ替え",
+    "Teslimat bölgeleri": "配送エリア"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",
