@@ -222,7 +222,7 @@
     {
       "path": "HANDOFF_RC64.md",
       "size": 16548,
-      "sha256": "9233d6c9111f5586c930b6e104cabfaeab92d0d3280de5a34ad57e7ecdf26f09"
+      "sha256": "ce3810d4f088477ff776e3650367fa529ce509d08e1ddbb3fb9576967441a4a3"
     },
     {
       "path": "KURULUM.txt",
@@ -8641,8 +8641,8 @@
     },
     {
       "path": "scripts/verify-professional-modules-browser.mjs",
-      "size": 40278,
-      "sha256": "2f1616eb08f70ec0d146deec5bc29e5324e4320ef89e7ef171912127aa72e54f"
+      "size": 40253,
+      "sha256": "32850e65cc810b74b0250da243f978b2cd85c3a7aca61cf10cb00d943ddf4475"
     },
     {
       "path": "scripts/verify-professional-shell-browser.mjs",
@@ -8666,8 +8666,8 @@
     },
     {
       "path": "scripts/verify-rc64-desktop-surfaces.mjs",
-      "size": 14070,
-      "sha256": "c87f80986f9ef5588b796c58fbc12db0106e1abb46f150ca74908f2d47a40536"
+      "size": 15855,
+      "sha256": "d278e4470dbb46da86ac60d7981592f223ded7e80f3b68a4e223b9dc896dff51"
     },
     {
       "path": "scripts/verify-release-env.mjs",
@@ -9261,8 +9261,8 @@
     },
     {
       "path": "src/app/design/CadJobSetupPanel.tsx",
-      "size": 24136,
-      "sha256": "9eb3bfae90d0b85303f6c78b92c49af4bc020b43071f9b0b5310158cb1279edf"
+      "size": 16238,
+      "sha256": "b623f1b7999db1b59151b9b086ed0df5356069ab0a28c70e31b56c0181062ca6"
     },
     {
       "path": "src/app/design/CadSceneControls.tsx",
@@ -9298,6 +9298,11 @@
       "path": "src/app/design/cad-command-palette.css",
       "size": 4877,
       "sha256": "5bf06d8839e3ae3baa34cc0a5c21d763ff82c9b4703d8a20dd6258514b6138e6"
+    },
+    {
+      "path": "src/app/design/cad-job-setup.css",
+      "size": 5728,
+      "sha256": "a1b6872f2dfca9d8410f5437b87180dd4413061f58d2c514374f9b30335fbae5"
     },
     {
       "path": "src/app/design/cad-workspace.css",

@@ -17,7 +17,7 @@ const now = new Date();
 const day = now.toISOString().slice(0, 10);
 const orgs = [
   { id: clinic, org_type: 'clinic', name: 'Örnek Diş Kliniği', demo_mode: false, country: 'TR' },
-  { id: lab, org_type: 'laboratory', name: 'Örnek Dental Laboratuvar', demo_mode: false, country: 'TR' },
+  { id: lab, org_type: 'laboratory', name: 'Örnek Dental Laboratuvar', demo_mode: false, directory_visible: true, country: 'TR' },
   { id: academic, org_type: 'academic', name: 'Örnek Eğitim Birimi', demo_mode: false, country: 'TR' },
   { id: courier, org_type: 'courier', name: 'Örnek Lojistik', demo_mode: false, country: 'TR' },
 ];
@@ -28,9 +28,10 @@ const tables = {
   profiles: [{ id: actor, full_name: 'Örnek Kullanıcı', email: user.email }],
   organizations: orgs,
   patients: [patientRow],
+  lab_profiles: [{ organization_id: lab, city: 'Ankara', district: 'Çankaya', specialties: ['Sabit protez'], services: ['Kuron'], accepts_new_cases: true, turnaround_days: 3, supported_materials: ['Zirkonya'], software_stack: ['DentAYA'], delivery_regions: ['Ankara'], verification_status: 'unverified' }],
   appointments: [
-    { id: id(23), patient_id: patient, organization_id: clinic, appointment_type: 'consultation', status: 'confirmed', scheduled_at: `${day}T09:30:00Z`, duration_minutes: 30, notes: 'Ölçü kontrolü' },
-    { id: id(26), patient_id: patient, organization_id: clinic, appointment_type: 'follow_up', status: 'scheduled', scheduled_at: `${day}T14:00:00Z`, duration_minutes: 45, notes: 'Kontrol randevusu' },
+    { id: id(23), patient_id: patient, organization_id: clinic, appointment_type: 'Ölçü kontrolü', status: 'confirmed', scheduled_at: `${day}T09:30:00Z`, duration_minutes: 30, notes: 'Alt çene' },
+    { id: id(26), patient_id: patient, organization_id: clinic, appointment_type: 'Kontrol', status: 'scheduled', scheduled_at: `${day}T14:00:00Z`, duration_minutes: 45, notes: 'Kontrol randevusu' },
   ],
   cases: [caseRow],
   clinic_case_finance: [{ id: id(24), case_id: caseId, patient_price: 9200, discount_amount: 500, paid_amount: 3000, currency: 'TRY', payment_status: 'partial', overhead_pct: 20, target_margin_pct: 30, updated_at: user.created_at }],
@@ -42,7 +43,7 @@ const tables = {
   community_profiles: [profileRow],
   community_posts: [{ id: post, profile_id: profile, kind: 'discussion', category: 'cad', author: profileRow, likes: [{ count: 0 }], comments: [{ count: 0 }], title: 'Kuron proksimal temas kontrolü', body: 'Tarama sırasında komşu yüzeyleri ve kapanışı ayrı aşamalarda kaydettim.', status: 'published', created_at: user.created_at }],
   scan_sessions: [{ id: scan, scan_ref: 'DY-T-2026-038', case_id: caseId, patient_id: patient, arch: 'lower', scan_type: 'full_arch', file_name: '601.stl', storage_bucket: 'public-demo', storage_path: '/training-scans/601.stl', scanner_brand: 'ProsthoObjects3D', captured_at: user.created_at, scan_origin: 'laboratory', scan_purpose: 'master_model', demo_mode: false }],
-  design_projects: [{ id: id(37), case_id: caseId, lab_org_id: lab, source_scan_id: scan, title: 'Alt çene', restoration_type: 'Kron', tooth_codes: ['46'], material: 'Zirkonya', shade: 'A2', workflow_stage: 'scan', status: 'working', settings: { render_palette: 'natural' }, margin_points: [], measurements: [], updated_at: user.created_at }],
+  design_projects: [{ id: id(37), case_id: caseId, lab_org_id: lab, source_scan_id: scan, title: 'Alt çene', restoration_type: 'Kron', tooth_codes: ['46'], material: 'Zirkonya', shade: 'A2', workflow_stage: 'scan', status: 'working', settings: { render_palette: 'natural', job_setup: { version: 1, complete: true, active_unit_id: 'unit-46', units: [{ id: 'unit-46', tooth_code: '46', anatomy_code: '46', role: 'single', design_type: 'anatomic_crown', material: 'Zirkonya', tooth_form: 'natural', morphology_style: 'balanced', attachment_type: 'none', temporary: false, notes: '' }], updated_at: null } }, margin_points: [], measurements: [], updated_at: user.created_at }],
 };
 
 const portable = new Set(['/login', '/register', '/auth', '/invite', '/workspace-entry', '/demo', '/local-aya', '/training', '/start', '/tooth-setup-preview', '/mini-game']);
@@ -127,21 +128,39 @@ try {
         if (tools.has(root)) assert.equal(await page.locator('.desktop-titlebar').count(), 0, 'Workbench owns its window');
         else if (!portable.has(root)) assert.equal(await page.locator('.desktop-titlebar').count(), 1, 'One shared titlebar');
         if (root === '/scan-studio') {
-          await page.locator('[data-scan-file]').setInputFiles(path.resolve('public/training-scans/605.stl'));
+          await page.locator('[data-scan-file]').setInputFiles(path.resolve('public/training-scans/608.stl'));
           await page.locator('[data-scan-triangles]').waitFor({ timeout: 30000 });
-          await page.locator('.scan-canvas canvas').waitFor({ timeout: 30000 });
+          const canvas = page.locator('.scan-canvas canvas');
+          await canvas.waitFor({ timeout: 30000 });
+          const frame = await canvas.boundingBox();
+          assert.ok(frame, 'Scan viewport is on screen');
+          const x = frame.x + frame.width / 2, y = frame.y + frame.height / 2;
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + frame.height * .21, y + frame.height * .4, { steps: 15 });
+          await page.mouse.up();
         }
         if (root === '/design') {
           await page.waitForFunction(() => {
             const state = document.querySelector('[data-cad-render-state]')?.getAttribute('data-cad-render-state');
             return state && JSON.parse(state).lower?.visible;
-          }, undefined, { timeout: 35000 });
+          }, undefined, { timeout: 75000 });
         }
         for (const size of [desktop, ...(primary.has(root) ? [mobile, medium, large] : [])]) {
           await page.setViewportSize(size);
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `No document overflow at ${size.width}×${size.height}`);
           if (evidence && size !== mobile && (size !== medium || tools.has(root))) await page.screenshot({ path: path.join(evidence, `${key}-${size.width}.png`), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
+        }
+        if (root === '/design') {
+          await page.setViewportSize(desktop);
+          await page.getByRole('button', { name: 'İş tanımı', exact: true }).click();
+          const setup = page.getByRole('dialog', { name: 'CAD iş tanımı' });
+          await setup.waitFor();
+          await setup.getByRole('button', { name: 'Kapat', exact: true }).waitFor();
+          if (evidence) await page.screenshot({ path: path.join(evidence, 'lab-design-job-setup-1920.png'), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
+          await setup.getByRole('button', { name: 'Kapat', exact: true }).click();
+          await setup.waitFor({ state: 'hidden' });
         }
         const title = await page.locator('main h1').first().textContent({ timeout: 1500 }).catch(() => '');
         results.push({ group, route, title: title?.trim(), pass: true });

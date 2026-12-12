@@ -230,7 +230,7 @@ try {
   await caseSend.click(); await retryCaseRequest; await settleRenderer(casePage);
   assert.equal(fixture.caseWrites.length, 2); assert.equal(fixture.caseWrites[1].p_request_id, failedCaseIdentity, 'An unchanged case retry reuses its idempotency identity');
   casePage.once('dialog', dialog => dialog.accept());
-  await casePage.getByRole('link', { name: 'Muhasebe', exact: true }).evaluate(link => link.click());
+  await casePage.locator('.workspace-module-links a[href="/finance"]').evaluate(link => link.click());
   await casePage.waitForURL(`${base}/finance`); await casePage.locator('.finance-case').first().waitFor();
   const lateCaseResponse = casePage.waitForResponse(response => response.url().includes('/rpc/create_case_from_patient'));
   fixture.releaseCase(); fixture.holdCase = null; await (await lateCaseResponse).finished(); await settleRenderer(casePage);
@@ -279,7 +279,7 @@ try {
     assert.equal(await appointmentModal.isVisible(), true, `Dismissing ${label} keeps the appointment modal open`);
     assert.equal(await appointmentNotes.inputValue(), appointmentDraft, `Dismissing ${label} preserves the appointment draft`);
   }
-  await dismissedConfirmation(appointmentPage, () => appointmentPage.getByRole('link', { name: '← Klinik Merkezi', exact: true }).evaluate(link => link.click()), 'route link');
+  await dismissedConfirmation(appointmentPage, () => appointmentPage.locator('.apt-back[href="/clinic"]').evaluate(link => link.click()), 'route link');
   assert.equal(new URL(appointmentPage.url()).pathname, '/appointments');
   assert.equal(await appointmentNotes.inputValue(), appointmentDraft, 'A dismissed route confirmation preserves the appointment form');
   await dismissedConfirmation(appointmentPage, () => appointmentPage.evaluate(() => window.dispatchEvent(new Event('dentaya:before-navigation', { cancelable: true }))).then(allowed => assert.equal(allowed, false)), 'module launcher navigation');
