@@ -4,18 +4,18 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { getLocale, useTranslation } from '@/lib/i18n';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, } from "react";
+import { useEffect, useMemo, useRef, useState, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
-import NotificationCenter from "@/app/NotificationCenter";
-import EmptyStateCard from "@/app/EmptyStateCard";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { cents, moneyInput, paymentStateError } from "@/lib/workflow-safety";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
-import { dy, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import DentayaIcon from "@/app/DentayaIcon";
+import "./finance-workspace.css";
 type Org = {
     id: string;
     name: string;
@@ -305,7 +305,7 @@ export default function FinancePage() {
     }
     if (loading) return <LoadingExperience title="Fiyatlandırma verileri yükleniyor…"/>;
     if (!org) {
-        return (<UiNode as="main" style={ui.center}>
+        return (<UiNode as="main" className="finance-empty">
         {message ||
                 "Muhasebe alanı açılamadı."}
       </UiNode>);
@@ -325,172 +325,80 @@ export default function FinancePage() {
             netPatient) *
             100
         : 0;
-    return (<UiNode as="main" style={ui.page}>
+    return (<UiNode as="main" className="finance-workspace">
       <ConnectionStatus />
-      <style>{`
-        * { box-sizing: border-box; }
-
-        .finance-case {
-          transition:
-            transform var(--dy-motion-fast,150ms) ease,
-            border-color var(--dy-motion-fast,150ms) ease;
-        }
-
-        .finance-case:hover {
-          transform: translateX(2px);
-          border-color: var(--dy-accent,#6de2cf) !important;
-        }
-
-        @media(max-width: 980px) {
-          .finance-shell {
-            grid-template-columns: 1fr !important;
-          }
-
-          .finance-stats {
-            grid-template-columns: repeat(2,1fr) !important;
-          }
-
-          .finance-header {
-            flex-direction: column !important;
-            align-items: flex-start !important;
-          }
-        }
-
-        @media(max-width: 620px) {
-          .finance-stats,
-          .finance-two {
-            grid-template-columns: 1fr !important;
-          }
-        }
-      `}</style>
-
-      <UiNode as="header" className="finance-header" style={ui.header}>
-        <UiNode as="div">
-          <Link href={isClinic
-            ? "/clinic"
-            : "/lab"} style={ui.back}>
-            ←{" "}
-            {isClinic
-            ? "Klinik Merkezi"
-            : "Laboratuvar Merkezi"}
-          </Link>
-
-          <UiNode as="p" style={ui.eyebrow}>
-            FİYATLANDIRMA & MUHASEBE
-          </UiNode>
-
-          <UiNode as="h1" style={ui.title}>
-            {isClinic
-            ? "Klinik Hesapları"
-            : "Laboratuvar Fiyatlandırması"}
-          </UiNode>
-
-          <UiNode as="p" style={ui.subtitle}>
-            {isClinic
-            ? "Laboratuvar maliyetini, hastaya verilen fiyatı, indirimi ve tahsilatı ayrı tut. Laboratuvar hastaya verdiğin fiyatı göremez."
-            : "Kliniğe vereceğin laboratuvar fiyatını vaka bazında belirle. Hastanın klinikten aldığı fiyat bu alanda gösterilmez."}
-          </UiNode>
-        </UiNode>
-
-        <UiNode as="div" style={ui.actions}>
-          <NotificationCenter />
-          <Link href="/cases" style={ui.secondary}>
-            {uiText(" Vakalar ")}</Link>
-
-          <Link href="/ai" style={ui.secondary}>
-            AYA Copilot
-          </Link>
+      <UiNode as="header" className="finance-header">
+        <UiNode as="h1">{isClinic ? "Klinik Hesapları" : "Laboratuvar Fiyatlandırması"}</UiNode>
+        <UiNode as="div" className="finance-actions">
+          <Link href="/cases" className="finance-secondary"><DentayaIcon name="case" size={14}/>{uiText("Vakalar")}</Link>
+          <UiNode as="button" type="button" disabled={saving || refreshing}
+            onClick={() => {
+                if (!dirty || window.confirm(uiText(copy("Kaydedilmemiş değişikliklerden vazgeçip güncel kayıtları yüklemek istiyor musunuz?")))) {
+                    setMessage("");
+                    void loadAll(org);
+                }
+            }}
+            className="finance-secondary"><DentayaIcon name="history" size={14}/>{copy("Güncel kayıtları yükle")}</UiNode>
         </UiNode>
       </UiNode>
 
-      {message && (<UiNode as="div" style={ui.notice}>
-          {message}
-        </UiNode>)}
-
-      {(!dataReady || !canEdit) && <UiNode as="div" style={ui.notice} role="status">{!canEdit ? copy("Bu rol muhasebe kayıtlarını görüntüleyebilir; düzenleme için yetkili ekip üyesine başvurun.") : copy("Kayıtlar tam yüklenmedi. Güncel veri alınana kadar kayıt işlemleri kapalı.")}</UiNode>}
-      <UiNode as="button" type="button" disabled={saving || refreshing} onClick={() => { if (!dirty || window.confirm(uiText(copy("Kaydedilmemiş değişikliklerden vazgeçip güncel kayıtları yüklemek istiyor musunuz?")))) { setMessage(""); void loadAll(org); } }} style={ui.secondary}>{copy("Güncel kayıtları yükle")}</UiNode>
-      <UiNode as="section" className="finance-stats" style={ui.stats}>
+      {message && <UiNode as="div" className="finance-notice" role="status">{message}</UiNode>}
+      {(!dataReady || !canEdit) && <UiNode as="div" className="finance-notice" role="status">{!canEdit ? copy("Bu rol muhasebe kayıtlarını görüntüleyebilir; düzenleme için yetkili ekip üyesine başvurun.") : copy("Kayıtlar tam yüklenmedi. Güncel veri alınana kadar kayıt işlemleri kapalı.")}</UiNode>}
+      <UiNode as="dl" className="finance-stats">
         {isClinic ? (<>
             <Stat label="Lab maliyeti" value={comparableCost ? money(labCost, intlLocale(), financeCurrency) : copy("Para birimi farklı")} detail="Labın kliniğe verdiği fiyat"/>
             <Stat label="Hasta fiyatı" value={money(netPatient, intlLocale(), financeCurrency)} detail="İndirim sonrası"/>
             <Stat label="Brüt fark" value={comparableCost ? money(grossProfit, intlLocale(), financeCurrency) : "—"} detail="Vergi ve diğer giderler hariç"/>
             <Stat label="Brüt marj" value={comparableCost ? `${grossMargin.toFixed(1)}%` : "—"} detail="Kural tabanlı iş hesabı"/>
           </>) : (<>
-            <Stat label={uiText("Aktif vaka")} value={String(cases.length)} detail="Fiyatlandırılabilir işler"/>
-            <Stat label="Teklifli" value={String(quotes.length)} detail="Kaydedilmiş lab fiyatı"/>
-            <Stat label="Gönderilmiş" value={String(quotes.filter((item) => item.status ===
-                "sent").length)} detail="Kliniğe iletilmiş"/>
-            <Stat label="Kabul edilmiş" value={String(quotes.filter((item) => item.status ===
-                "accepted").length)} detail="Onaylı lab fiyatı"/>
+            <Stat label="Aktif vaka" value={String(cases.length)}/>
+            <Stat label="Teklifli" value={String(quotes.length)}/>
+            <Stat label="Gönderilmiş" value={String(quotes.filter(item => item.status === "sent").length)}/>
+            <Stat label="Kabul edilmiş" value={String(quotes.filter(item => item.status === "accepted").length)}/>
           </>)}
       </UiNode>
 
-      <UiNode as="section" className="finance-shell" style={ui.shell}>
-        <UiNode as="aside" style={ui.caseList}>
-          <SectionTitle title={uiText("Vakalar")} description="Fiyatı düzenlemek için bir vaka seç."/>
-
-          <UiNode as="div" style={ui.caseStack}>
-            {cases.map((item) => {
-            const quote = quotes.find((quoteItem) => quoteItem.case_id ===
-                item.id);
-            const finance = finances.find((financeItem) => financeItem.case_id ===
-                item.id);
-            return (<UiNode as="button" key={item.id} type="button" className="finance-case" disabled={saving || refreshing} onClick={() => chooseCase(item.id)} style={{
-                    ...ui.caseButton,
-                    borderColor: selectedId ===
-                        item.id
-                        ? dy.accent
-                        : dy.border,
-                    background: selectedId ===
-                        item.id
-                        ? dy.accentSoft
-                        : dy.surface2,
-                }}>
-                    <UiNode as="span" style={ui.caseNumber}>
-                      {item.case_number}
+      <UiNode as="section" className="finance-shell">
+        <UiNode as="aside" className="finance-case-list" aria-labelledby="finance-case-heading">
+          <UiNode as="h2" id="finance-case-heading">{uiText("Vakalar")}</UiNode>
+          {cases.length ? <UiNode as="div" className="finance-case-stack">
+            <UiNode as="table" className="finance-case-table">
+              <UiNode as="thead"><UiNode as="tr">
+                <UiNode as="th" scope="col">{uiText("Vaka")}</UiNode>
+                <UiNode as="th" scope="col">{isClinic ? "Hasta fiyatı" : "Lab fiyatı"}</UiNode>
+              </UiNode></UiNode>
+              <UiNode as="tbody">{cases.map(item => {
+                  const quote = quotes.find(quoteItem => quoteItem.case_id === item.id);
+                  const finance = finances.find(financeItem => financeItem.case_id === item.id);
+                  const price = isClinic
+                      ? finance && money(finance.patient_price - finance.discount_amount, intlLocale(), finance.currency)
+                      : quote && money(quote.amount, intlLocale(), quote.currency);
+                  return <UiNode as="tr" key={item.id} data-selected={selectedId === item.id}>
+                    <UiNode as="th" scope="row">
+                      <UiNode as="button" type="button" className="finance-case" aria-pressed={selectedId === item.id}
+                        disabled={saving || refreshing} onClick={() => chooseCase(item.id)}>
+                        <UiNode as="span" className="finance-case-number"><UserText>{item.case_number}</UserText></UiNode>
+                        <UiNode as="strong"><UserText>{item.title}</UserText></UiNode>
+                      </UiNode>
                     </UiNode>
-
-                    <UiNode as="strong">
-                      {item.title}
-                    </UiNode>
-
-                    <UiNode as="small">
-                      <UserText>{item.patient_reference}</UserText>{" "}
-                      ·{" "}
-                      {item.material ??
-                    "Materyal yok"}
-                    </UiNode>
-
-                    <UiNode as="b" style={ui.priceMini}>
-                      {isClinic
-                    ? finance
-                        ? money(finance.patient_price -
-                            finance.discount_amount, intlLocale(), finance.currency)
-                        : "Hasta fiyatı yok"
-                    : quote
-                        ? money(quote.amount, intlLocale(), quote.currency)
-                        : "Teklif yok"}
-                    </UiNode>
-                  </UiNode>);
-        })}
-
-            {!cases.length && (<EmptyStateCard eyebrow={uiText("FİYATLANDIRMA")} title={isClinic ? "Fiyatlandırılacak vaka yok" : "Lab fiyatı verilecek vaka yok"} description={isClinic
-                ? "Önce bir vaka oluştur. Laboratuvar maliyeti ve hastaya verilen fiyat bu vaka üzerinden ayrı ayrı tutulur."
-                : "Klinikten vaka geldiğinde laboratuvar fiyatını bu vaka üzerinden oluşturabilirsin."} actionLabel="Vakalara Git" actionHref="/cases" secondaryLabel="Başlangıç Rehberi" secondaryHref="/start"/>)}
-          </UiNode>
+                    <UiNode as="td" className="finance-amount">{price || "—"}</UiNode>
+                  </UiNode>;
+              })}</UiNode>
+            </UiNode>
+          </UiNode> : <UiNode as="p" className="finance-empty">{isClinic ? "Fiyatlandırılacak vaka yok" : "Lab fiyatı verilecek vaka yok"}</UiNode>}
         </UiNode>
 
-        <UiNode as="section" style={ui.detail}>
-          {selected ? (<UiNode as="fieldset" disabled={saving || refreshing || !canEdit || !dataReady} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-              <UiNode as="div" style={ui.detailHead}>
+        <UiNode as="section" className="finance-detail">
+          {selected ? (<UiNode as="fieldset" disabled={saving || refreshing || !canEdit || !dataReady} className="finance-editor">
+              <UiNode as="div" className="finance-detail-head">
                 <UiNode as="div">
-                  <UiNode as="span" style={ui.caseNumber}>
+                  <UiNode as="span" className="finance-case-number">
                     {selected.case_number}
                   </UiNode>
-                  <UiNode as="h2" style={ui.detailTitle}>
+                  <UiNode as="h2" className="finance-detail-title">
                     {selected.title}
                   </UiNode>
-                  <UiNode as="p" style={ui.detailSub}>
+                  <UiNode as="p" className="finance-detail-sub">
                     <UserText>{selected.patient_reference}</UserText> ·{" "}
                     {selected.case_type} ·{" "}
                     {selected.material ??
@@ -499,24 +407,15 @@ export default function FinancePage() {
                   </UiNode>
                 </UiNode>
 
-                <UiNode as="span" style={ui.status}>
+                <UiNode as="span" className="finance-record-status">
                   {statusLabel(selected.status)}
                 </UiNode>
               </UiNode>
 
               {isClinic ? (<>
-                  <UiNode data-dy-copy-stack as="div" style={ui.infoBox}>
-                    <UiNode as="strong">
-                      Fiyat ayrımı
-                    </UiNode>
-                    <UiNode as="span">
-                      Lab fiyatı, laboratuvarın kliniğe verdiği maliyettir. Hasta fiyatı yalnızca klinik hesabında tutulur ve laboratuvar tarafından görülmez.
-                    </UiNode>
-                  </UiNode>
+                  <SectionTitle title="Hasta fiyatını oluştur" description="Öneri, laboratuvar maliyeti + genel gider + hedef marj formülüyle hesaplanır. Son fiyatı klinik belirler."/>
 
-                  <SectionTitle title="DentAYA Fiyat Asistanı" description="Öneri, laboratuvar maliyeti + genel gider + hedef marj formülüyle hesaplanır. Son fiyatı klinik belirler."/>
-
-                  <UiNode as="div" className="finance-two" style={ui.two}>
+                  <UiNode as="div" className="finance-two">
                     <ReadOnly label="Lab maliyeti" value={currentQuote
                     ? money(currentQuote.amount, intlLocale(), currentQuote.currency)
                     : `${money(suggestedLabQuote(selected), intlLocale())} tahmini`}/>
@@ -524,39 +423,41 @@ export default function FinancePage() {
                     <ReadOnly label="Önerilen hasta fiyatı" value={comparableCost ? money(suggestedPatientPrice(labCost, Number(overhead || 0), Number(targetMargin || 0)), intlLocale(), financeCurrency) : copy("Para birimleri farklı; öneri hesaplanmadı")}/>
                   </UiNode>
 
-                  <UiNode as="div" className="finance-two" style={ui.two}>
+                  <UiNode as="div" className="finance-two">
                     <Field label="Genel gider (%)">
                       <UiNode as="input" type="number" min={0} max={500} value={overhead} onChange={(event) => setOverhead(event.target
-                    .value)} style={ui.input}/>
+                    .value)} className="finance-input"/>
                     </Field>
 
                     <Field label="Hedef marj (%)">
                       <UiNode as="input" type="number" min={0} max={99} value={targetMargin} onChange={(event) => setTargetMargin(event.target
-                    .value)} style={ui.input}/>
+                    .value)} className="finance-input"/>
                     </Field>
                   </UiNode>
 
-                  <UiNode as="div" className="finance-two" style={ui.two}>
+                  <SectionTitle title="Fiyat & Tahsilat"/>
+
+                  <UiNode as="div" className="finance-two">
                     <Field label={copy("Hastaya verilen fiyat ({0})", [financeCurrency])}>
                       <UiNode as="input" type="number" min={0} step="0.01" value={patientPrice} onChange={(event) => setPatientPrice(event.target
-                    .value)} style={ui.input}/>
+                    .value)} className="finance-input"/>
                     </Field>
 
                     <Field label={copy("İndirim ({0})", [financeCurrency])}>
                       <UiNode as="input" type="number" min={0} step="0.01" value={discount} onChange={(event) => setDiscount(event.target
-                    .value)} style={ui.input}/>
+                    .value)} className="finance-input"/>
                     </Field>
                   </UiNode>
 
-                  <UiNode as="div" className="finance-two" style={ui.two}>
+                  <UiNode as="div" className="finance-two">
                     <Field label={copy("Tahsil edilen ({0})", [financeCurrency])}>
                       <UiNode as="input" type="number" min={0} step="0.01" value={paid} onChange={(event) => setPaid(event.target
-                    .value)} style={ui.input}/>
+                    .value)} className="finance-input"/>
                     </Field>
 
                     <Field label="Ödeme durumu">
                       <UiNode as="select" value={paymentStatus} onChange={(event) => setPaymentStatus(event.target
-                    .value as ClinicFinance["payment_status"])} style={ui.input}>
+                    .value as ClinicFinance["payment_status"])} className="finance-input">
                         <UiNode as="option" value="quote">
                           Fiyat verildi
                         </UiNode>
@@ -577,42 +478,35 @@ export default function FinancePage() {
 
                   <Field label="Muhasebe notu">
                     <UiNode as="textarea" value={financeNotes} onChange={(event) => setFinanceNotes(event.target
-                    .value)} style={ui.textarea} placeholder="Ödeme, indirim veya özel fiyat notu…"/>
+                    .value)} className="finance-textarea" placeholder="Ödeme, indirim veya özel fiyat notu…"/>
                   </Field>
 
-                  <UiNode as="button" type="button" onClick={() => void saveClinicFinance()} disabled={saving || refreshing || !canEdit || !dataReady} style={ui.primaryButton}>
+                  <UiNode as="button" type="button" onClick={() => void saveClinicFinance()} disabled={saving || refreshing || !canEdit || !dataReady} className="finance-primary">
                     {saving
                     ? uiText("Kaydediliyor…")
                     : "Klinik Fiyatını Kaydet"}
                   </UiNode>
                 </>) : (<>
-                  <UiNode data-dy-copy-stack as="div" style={ui.infoBox}>
-                    <UiNode as="strong">
-                      Klinik ve hasta fiyatı ayrıdır
-                    </UiNode>
-                    <UiNode as="span">
-                      Buradaki fiyat yalnızca laboratuvarın kliniğe verdiği iş fiyatıdır. Klinikte hastaya verilen fiyat bu ekranda tutulmaz.
-                    </UiNode>
-                  </UiNode>
-
                   <SectionTitle title="Lab Fiyat Asistanı" description="İş türü, materyal, diş sayısı ve önceliğe göre kural tabanlı bir başlangıç önerisi üretir. Teknisyen veya yönetici son fiyatı belirler."/>
 
-                  <UiNode as="div" className="finance-two" style={ui.two}>
+                  <UiNode as="div" className="finance-two">
                     <ReadOnly label="Sistem önerisi" value={money(suggestedLabQuote(selected), intlLocale())}/>
 
                     <ReadOnly label="Diş / ünite" value={String(Math.max(1, selected.tooth_codes
                     .length))}/>
                   </UiNode>
 
-                  <UiNode as="div" className="finance-two" style={ui.two}>
+                  <SectionTitle title="Teklif"/>
+
+                  <UiNode as="div" className="finance-two">
                     <Field label={copy("Laboratuvar fiyatı ({0})", [quoteCurrency])}>
                       <UiNode as="input" type="number" min={0} step="0.01" value={quoteAmount} onChange={(event) => setQuoteAmount(event.target
-                    .value)} style={ui.input}/>
+                    .value)} className="finance-input"/>
                     </Field>
 
                     <Field label="Teklif durumu">
                       <UiNode as="select" value={quoteStatus} onChange={(event) => setQuoteStatus(event.target
-                    .value as LabQuote["status"])} style={ui.input}>
+                    .value as LabQuote["status"])} className="finance-input">
                         <UiNode as="option" value="draft">
                           {uiText(" Taslak ")}</UiNode>
                         <UiNode as="option" value="sent">
@@ -628,16 +522,16 @@ export default function FinancePage() {
 
                   <Field label="Teknik / fiyat notu">
                     <UiNode as="textarea" value={quoteNotes} onChange={(event) => setQuoteNotes(event.target
-                    .value)} style={ui.textarea} placeholder="Materyal, özel komponent, express üretim veya ek iş notu…"/>
+                    .value)} className="finance-textarea" placeholder="Materyal, özel komponent, express üretim veya ek iş notu…"/>
                   </Field>
 
-                  <UiNode as="button" type="button" onClick={() => void saveLabQuote()} disabled={saving || refreshing || !canEdit || !dataReady} style={ui.primaryButton}>
+                  <UiNode as="button" type="button" onClick={() => void saveLabQuote()} disabled={saving || refreshing || !canEdit || !dataReady} className="finance-primary">
                     {saving
                     ? uiText("Kaydediliyor…")
                     : "Lab Fiyatını Kaydet"}
                   </UiNode>
                 </>)}
-            </UiNode>) : (<UiNode as="div" style={ui.empty}>
+            </UiNode>) : (<UiNode as="div" className="finance-empty">
               Bir vaka seç.
             </UiNode>)}
         </UiNode>
@@ -719,34 +613,19 @@ function statusLabel(value: string) {
 }
 function SectionTitle({ title, description, }: {
     title: string;
-    description: string;
+    description?: string;
 }) {
     const { t: uiText } = useTranslation();
-    return (<UiNode data-dy-copy-stack as="div" style={ui.sectionTitle}>
-      <UiNode as="strong">
-        {uiText(title)}
-      </UiNode>
-      <UiNode as="span">
-        {description}
-      </UiNode>
+    return (<UiNode as="div" className="finance-section-heading">
+      <UiNode as="h3">{uiText(title)}</UiNode>
+      {description && <UiNode as="span">{description}</UiNode>}
     </UiNode>);
 }
-function Stat({ label, value, detail, }: {
-    label: string;
-    value: string;
-    detail: string;
-}) {
+function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
     const { t: uiText } = useTranslation();
-    return (<UiNode as="article" style={ui.stat}>
-      <UiNode as="span">
-        {uiText(label)}
-      </UiNode>
-      <UiNode as="strong">
-        {value}
-      </UiNode>
-      <UiNode as="small">
-        {detail}
-      </UiNode>
+    return (<UiNode as="div" className="finance-stat" title={detail}>
+      <UiNode as="dt">{uiText(label)}</UiNode>
+      <UiNode as="dd">{value}</UiNode>
     </UiNode>);
 }
 function Field({ label, children, }: {
@@ -754,7 +633,7 @@ function Field({ label, children, }: {
     children: React.ReactNode;
 }) {
     const { t: uiText } = useTranslation();
-    return (<UiNode as="label" style={ui.field}>
+    return (<UiNode as="label" className="finance-field">
       <UiNode as="span">
         {uiText(label)}
       </UiNode>
@@ -765,7 +644,7 @@ function ReadOnly({ label, value, }: {
     label: string;
     value: string;
 }) {
-    return (<UiNode as="div" style={ui.readOnly}>
+    return (<UiNode as="div" className="finance-calculation">
       <UiNode as="span">
         {label}
       </UiNode>
@@ -774,246 +653,3 @@ function ReadOnly({ label, value, }: {
       </UiNode>
     </UiNode>);
 }
-const ui: Record<string, CSSProperties> = {
-    page: {
-        minHeight: "100vh",
-        padding: "24px clamp(18px,3.5vw,50px) 58px",
-        background: dy.bg,
-        color: dy.text,
-        fontFamily: "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",
-        fontSize: 15,
-    },
-    center: {
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        padding: 24,
-        background: dy.bg,
-        color: dy.muted,
-    },
-    header: {
-        maxWidth: 1440,
-        margin: "0 auto 18px",
-        display: "flex",
-        alignItems: "flex-end",
-        justifyContent: "space-between",
-        gap: 22,
-    },
-    back: {
-        color: dy.muted,
-        textDecoration: "none",
-        fontSize: 13,
-    },
-    eyebrow: {
-        margin: "14px 0 6px",
-        color: dy.accent,
-        fontSize: 12,
-        fontWeight: 900,
-        letterSpacing: ".14em",
-    },
-    title: {
-        margin: "0 0 8px",
-        fontSize: "clamp(34px,4vw,52px)",
-        letterSpacing: "-.04em",
-    },
-    subtitle: {
-        maxWidth: 860,
-        margin: 0,
-        color: dy.muted,
-        fontSize: 15,
-        lineHeight: 1.6,
-    },
-    actions: {
-        display: "flex",
-        gap: 8,
-        flexWrap: "wrap",
-    },
-    secondary: {
-        minHeight: 42,
-        display: "grid",
-        placeItems: "center",
-        padding: "0 14px",
-        borderRadius: 10,
-        border: `1px solid ${dy.border}`,
-        background: dy.surface,
-        color: dy.text,
-        textDecoration: "none",
-        fontWeight: 800,
-        fontSize: 14,
-    },
-    notice: {
-        maxWidth: 1440,
-        margin: "0 auto 12px",
-        padding: "12px 14px",
-        borderRadius: 11,
-        border: `1px solid ${dy.border}`,
-        background: dy.surface2,
-        color: dy.muted,
-        fontSize: 14,
-    },
-    stats: {
-        maxWidth: 1440,
-        margin: "0 auto 12px",
-        display: "grid",
-        gridTemplateColumns: "repeat(4,1fr)",
-        gap: 8,
-    },
-    stat: {
-        minHeight: 105,
-        padding: 14,
-        display: "grid",
-        alignContent: "space-between",
-        gap: 4,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 14,
-        background: dy.surface,
-    },
-    shell: {
-        maxWidth: 1440,
-        margin: "0 auto",
-        display: "grid",
-        gridTemplateColumns: "340px minmax(0,1fr)",
-        gap: 12,
-        alignItems: "start",
-    },
-    caseList: {
-        padding: 13,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 16,
-        background: dy.surface,
-    },
-    caseStack: {
-        display: "grid",
-        gap: 7,
-        marginTop: 11,
-    },
-    caseButton: {
-        width: "100%",
-        minHeight: 112,
-        padding: 12,
-        display: "grid",
-        gap: 5,
-        textAlign: "left",
-        border: "1px solid",
-        borderRadius: 12,
-        color: dy.text,
-        cursor: "pointer",
-    },
-    caseNumber: {
-        color: dy.accent,
-        fontSize: 12,
-        fontWeight: 900,
-    },
-    priceMini: {
-        marginTop: 3,
-        color: dy.accent,
-        fontSize: 14,
-    },
-    detail: {
-        minHeight: 620,
-        padding: 18,
-        display: "grid",
-        alignContent: "start",
-        gap: 13,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 16,
-        background: dy.surface,
-    },
-    detailHead: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-start",
-        gap: 14,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${dy.border}`,
-    },
-    detailTitle: {
-        margin: "4px 0",
-        fontSize: 28,
-    },
-    detailSub: {
-        margin: 0,
-        color: dy.muted,
-        fontSize: 14,
-    },
-    status: {
-        padding: "6px 9px",
-        borderRadius: 999,
-        background: dy.accentSoft,
-        color: dy.accent,
-        fontSize: 12,
-        fontWeight: 900,
-    },
-    infoBox: {
-        padding: 12,
-        display: "grid",
-        gap: 4,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 11,
-        background: dy.accentSoft,
-        color: dy.muted,
-    },
-    sectionTitle: {
-        display: "grid",
-        gap: 3,
-    },
-    two: {
-        display: "grid",
-        gridTemplateColumns: "1fr 1fr",
-        gap: 9,
-    },
-    field: {
-        display: "grid",
-        gap: 6,
-        color: dy.muted,
-        fontSize: 13,
-        fontWeight: 750,
-    },
-    input: {
-        minHeight: 43,
-        width: "100%",
-        padding: "0 11px",
-        borderRadius: 10,
-        border: `1px solid ${dy.border}`,
-        background: dy.input,
-        color: dy.text,
-        outline: "none",
-    },
-    textarea: {
-        minHeight: 94,
-        padding: 11,
-        resize: "vertical",
-        borderRadius: 10,
-        border: `1px solid ${dy.border}`,
-        background: dy.input,
-        color: dy.text,
-        outline: "none",
-    },
-    readOnly: {
-        minHeight: 72,
-        padding: 11,
-        display: "grid",
-        gap: 5,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 11,
-        background: dy.surface2,
-        color: dy.muted,
-    },
-    primaryButton: {
-        minHeight: 46,
-        border: 0,
-        borderRadius: 11,
-        background: dy.accent,
-        color: dy.accentContrast,
-        fontWeight: 900,
-        fontSize: 14,
-        cursor: "pointer",
-    },
-    empty: {
-        minHeight: 180,
-        display: "grid",
-        placeItems: "center",
-        color: dy.muted,
-        textAlign: "center",
-    },
-};

@@ -14,6 +14,8 @@ import { getActiveMembership } from "@/lib/workspace-membership";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import { canAccessWorkspaceRoute } from "../../../../electron/workspace-policy.cjs";
 import NotificationCenter from "@/app/NotificationCenter";
+import DentayaIcon from "@/app/DentayaIcon";
+import "./case-workspace.css";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { dy, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
@@ -742,247 +744,47 @@ export default function CaseCommandCenterPage() {
         ? clinicFinance.patient_price -
             clinicFinance.discount_amount
         : null;
-    return (<UiNode as="main" style={ui.page}>
-      <style>{`
-        * { box-sizing: border-box; }
-
-        .case-tab {
-          transition:
-            background var(--dy-motion-fast,150ms) ease,
-            color var(--dy-motion-fast,150ms) ease,
-            border-color var(--dy-motion-fast,150ms) ease;
-        }
-
-        .case-file:hover,
-        .case-scan:hover,
-        .case-message:hover {
-          border-color: var(--dy-accent,#6de2cf) !important;
-        }
-
-        @media(max-width:1050px) {
-          .case-command-header {
-            grid-template-columns: 1fr !important;
-          }
-
-          .case-command-grid {
-            grid-template-columns: 1fr !important;
-          }
-
-          .case-summary-grid {
-            grid-template-columns:
-              repeat(2,minmax(0,1fr)) !important;
-          }
-        }
-
-        @media(max-width:720px) {
-          .case-command-top {
-            flex-direction:column !important;
-            align-items:flex-start !important;
-          }
-
-          .case-summary-grid,
-          .case-two {
-            grid-template-columns:1fr !important;
-          }
-
-          .case-tabs {
-            overflow-x:auto !important;
-            flex-wrap:nowrap !important;
-          }
-
-          .case-tabs button {
-            min-width:max-content;
-          }
-
-          .case-workflow {
-            grid-template-columns:1fr !important;
-          }
-
-          .case-message-row {
-            grid-template-columns:1fr !important;
-          }
-
-          .case-delivery-launch {
-            grid-template-columns:1fr !important;
-          }
-        }
-      `}</style>
-
-      <UiNode as="header" className="case-command-top" style={ui.topbar}>
-        <UiNode as="div">
-          <Link href="/cases" style={ui.back}>
-            {uiText(" ← Vakalar ")}</Link>
-
-          <UiNode as="div" style={ui.caseRefRow}>
-            <UiNode as="span" style={ui.caseRef}>
-              {caseRow.case_number}
-            </UiNode>
-
-            <UiNode as="span" style={statusPill(caseRow.status)}>
-              {caseStatusLabel(caseRow.status)}
-            </UiNode>
-
-            <UiNode as="span" style={priorityPill(caseRow.priority)}>
-              {priorityLabel(caseRow.priority)}
-            </UiNode>
-          </UiNode>
-
-          <UiNode as="h1" style={ui.title}>
-            <UserText>{caseRow.title}</UserText>
-          </UiNode>
-
-          <UiNode as="p" style={ui.subtitle}>
-            <UserText>{caseRow.patient_reference}</UserText>
-            {" · "}
-            {caseTypeLabel(caseRow.case_type)}
-            {" · FDI "}
-            {caseRow.tooth_codes
-            .join(", ") ||
-            "—"}
-          </UiNode>
+    return (<UiNode as="main" className="case-workspace">
+      <UiNode as="header" className="case-command-top">
+        <Link href="/cases" className="case-workspace-back">{uiText("Vakalar")}</Link>
+        <DentayaIcon name="case" size={18}/>
+        <UiNode as="div" className="case-workspace-title">
+          <UiNode as="span" className="case-workspace-reference"><UserText>{caseRow.case_number}</UserText></UiNode>
+          <UiNode as="h1"><UserText>{caseRow.title}</UserText></UiNode>
         </UiNode>
-
-        <UiNode as="div" style={ui.headerActions}>
-          <NotificationCenter />
-
-          {(isClinic || isLab) && (<Link href={`/ai?case=${caseId}`} style={ui.secondaryLink}>
-              ◇ AYA Analiz
-            </Link>)}
-
-          <PrimaryAction caseRow={caseRow} isClinic={isClinic} isLab={isLab} canReview={canReview} canLabOperate={canLabOperate} latestReview={latestReview} busy={busy} onAccept={() => void updateCaseStatus("accepted")} onOpenCad={canDesign ? () => router.push(`/design?case=${caseId}`) : undefined} onOpenScan={() => router.push(`/scan-studio?case=${caseId}`)} onOpenApproval={() => setActiveTab("cad")} onQc={() => void updateCaseStatus("qc")} onReady={() => void updateCaseStatus("ready")} onDelivery={() => router.push("/logistics")}/>
+        <UiNode as="span" className="case-workspace-status" data-status={caseRow.status}>{caseStatusLabel(caseRow.status)}</UiNode>
+        <UiNode as="div" className="case-workspace-actions">
+          <NotificationCenter/>
+          {(isClinic || isLab) && <Link href={`/ai?case=${caseId}`} style={ui.secondaryLink}>{uiText("AYA")}</Link>}
+          <PrimaryAction caseRow={caseRow} isClinic={isClinic} isLab={isLab} canReview={canReview} canLabOperate={canLabOperate} latestReview={latestReview} busy={busy}
+            onAccept={() => void updateCaseStatus("accepted")} onOpenCad={canDesign ? () => router.push(`/design?case=${caseId}`) : undefined}
+            onOpenScan={() => router.push(`/scan-studio?case=${caseId}`)} onOpenApproval={() => setActiveTab("cad")}
+            onQc={() => void updateCaseStatus("qc")} onReady={() => void updateCaseStatus("ready")} onDelivery={() => router.push("/logistics")}/>
         </UiNode>
       </UiNode>
 
-      {message && (<UiNode as="div" style={ui.notice}>
-          {message}
-        </UiNode>)}
+      {message && <UiNode as="p" className="case-workspace-notice" role="status">{message}</UiNode>}
 
-      <UiNode as="section" className="case-command-header" style={ui.headerGrid}>
-        <UiNode as="div" style={ui.heroCard}>
-          <UiNode as="div">
-            <UiNode as="p" style={ui.eyebrow}>
-              VAKA KOMUTA MERKEZİ
-            </UiNode>
+      <UiNode as="ol" className="case-workflow" aria-label="Üretim Akışı">
+        {["Yeni", "Kabul", "Tasarım", "Onay", "Üretim", "Kalite", "Hazır", "Teslim"].map((label, index) => (
+          <UiNode as="li" key={label} data-complete={index < workflowIndex}
+            aria-current={index === workflowIndex ? "step" : undefined}>{uiText(label)}</UiNode>
+        ))}
+      </UiNode>
 
-            <UiNode as="h2" style={ui.heroTitle}>
-              Tek vaka, tek çalışma alanı
-            </UiNode>
-
-            <UiNode as="p" style={ui.heroText}>
-              Tarama, mesaj, CAD,
-              onay, fiyat,
-              teslimat ve geçmiş
-              aynı vaka altında
-              birbirine bağlanır.
-            </UiNode>
-          </UiNode>
-
-          <UiNode as="div" className="case-workflow" style={ui.workflow}>
-            {[
-            "Yeni",
-            "Kabul",
-            "Tasarım",
-            "Onay",
-            "Üretim",
-            "Kalite",
-            "Hazır",
-            "Teslim",
-        ].map((label, index) => (<UiNode as="div" key={label} style={{
-                ...ui.workflowStep,
-                borderColor: index <=
-                    workflowIndex
-                    ? dy.accent
-                    : dy.border,
-                background: index ===
-                    workflowIndex
-                    ? dy.accentSoft
-                    : dy.surface2,
-            }}>
-                  <UiNode as="span">
-                    {String(index + 1).padStart(2, "0")}
-                  </UiNode>
-
-                  <UiNode as="strong">
-                    {label}
-                  </UiNode>
-                </UiNode>))}
-          </UiNode>
+      <UiNode as="div" className="case-workspace-body">
+        <UiNode as="nav" className="case-tabs" aria-label="Vaka bilgileri">
+          {tabs.map(tab => (
+            <UiNode as="button" key={tab.id} type="button" className="case-tab" aria-pressed={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}>{tab.label}</UiNode>
+          ))}
         </UiNode>
 
-        <UiNode as="aside" style={ui.sideCard}>
-          <SectionTitle title="Taraflar" description="Bu vakada yetkili kurumlar."/>
-
-          <InfoRow label={uiText("Klinik")} value={clinicName}/>
-
-          <InfoRow label={uiText("Laboratuvar")} value={labName}/>
-
-          <InfoRow label="Termin" value={caseRow.due_date
-            ? formatDateOnly(caseRow.due_date, intlLocale())
-            : "Belirtilmedi"}/>
-
-          <InfoRow label="Materyal" value={caseRow.material ??
-            "Belirtilmedi"}/>
-
-          <InfoRow label={uiText("Renk")} value={caseRow.shade ??
-            "Belirtilmedi"}/>
-        </UiNode>
-      </UiNode>
-
-      <UiNode as="section" className="case-summary-grid" style={ui.summaryGrid}>
-        <SummaryCard label={uiText("Taramalar")} value={String(scans.length)} detail={scans[0]
-            ? `${scanPurposeLabel(scans[0]
-                .scan_purpose)} · ${formatDateTime(scans[0]
-                .captured_at, intlLocale())}`
-            : "Henüz tarama yok"} onClick={() => setActiveTab("scans")}/>
-
-        <SummaryCard label={uiText("Mesajlar")} value={String(messages.length)} detail={messages.at(-1)
-            ? `Son mesaj ${formatDateTime(messages.at(-1)!
-                .created_at, intlLocale())}`
-            : "Henüz mesaj yok"} onClick={() => setActiveTab("messages")}/>
-
-        <SummaryCard label="CAD" value={latestReview
-            ? `v${latestReview.version_number}`
-            : designProject
-                ? "Aktif"
-                : "—"} detail={latestReview
-            ? reviewStatusLabel(latestReview.status)
-            : designProject
-                ? designStatusLabel(designProject.status)
-                : "Proje yok"} onClick={() => setActiveTab("cad")}/>
-
-        <SummaryCard label={isClinic
-            ? "Hasta Fiyatı"
-            : "Lab Fiyatı"} value={isClinic
-            ? patientNet !==
-                null
-                ? money(patientNet, intlLocale())
-                : "—"
-            : labQuote
-                ? money(labQuote.amount, intlLocale())
-                : "—"} detail={isClinic
-            ? labQuote
-                ? `Lab maliyeti ${money(labQuote.amount, intlLocale())}`
-                : "Lab fiyatı bekleniyor"
-            : labQuote
-                ? quoteStatusLabel(labQuote.status)
-                : "Teklif oluşturulmadı"} onClick={() => setActiveTab("finance")}/>
-      </UiNode>
-
-      <UiNode as="nav" className="case-tabs" style={ui.tabs}>
-        {tabs.map((tab) => (<UiNode as="button" key={tab.id} type="button" className="case-tab" onClick={() => setActiveTab(tab.id)} style={{
-                ...ui.tab,
-                ...(activeTab ===
-                    tab.id
-                    ? ui.tabActive
-                    : {}),
-            }}>
-              {tab.label}
-            </UiNode>))}
-      </UiNode>
-
-      <UiNode as="section" style={ui.panel}>
-        {activeTab ===
-            "overview" && (<OverviewTab caseRow={caseRow} clinicName={clinicName} labName={labName} scans={scans} messages={messages} latestReview={latestReview} shipment={latestShipment} isClinic={isClinic} patientNet={patientNet} labQuote={labQuote} setActiveTab={setActiveTab}/>)}
+        <UiNode as="section" className="case-workspace-document">
+          {activeTab === "overview" && (
+            <OverviewTab caseRow={caseRow} scans={scans} messages={messages} latestReview={latestReview}
+              shipment={latestShipment} isClinic={isClinic} patientNet={patientNet} labQuote={labQuote}/>
+          )}
 
         {activeTab ===
             "scans" && (<ScansTab scans={scans} caseId={caseId} patientId={caseRow.patient_id} canDesign={canDesign}/>)}
@@ -1001,8 +803,28 @@ export default function CaseCommandCenterPage() {
 
         {activeTab ===
             "history" && (<HistoryTab events={events}/>)}
+        </UiNode>
+        <UiNode as="aside" className="case-workspace-properties" aria-labelledby="case-workspace-details">
+          <UiNode as="h2" id="case-workspace-details">Vaka bilgisi</UiNode>
+          <UiNode as="dl">
+            <CaseProperty label="Vaka / Hasta Ref" value={<UserText>{caseRow.patient_reference}</UserText>}/>
+            <CaseProperty label="Vaka türü" value={caseTypeLabel(caseRow.case_type)}/>
+            <CaseProperty label="FDI:" value={caseRow.tooth_codes.join(", ") || "—"}/>
+            <CaseProperty label={uiText("Klinik")} value={<UserText>{clinicName}</UserText>}/>
+            <CaseProperty label={uiText("Laboratuvar")} value={<UserText>{labName}</UserText>}/>
+            <CaseProperty label="Termin" value={caseRow.due_date ? formatDateOnly(caseRow.due_date, intlLocale()) : uiText("Belirtilmedi")}/>
+            <CaseProperty label="Materyal" value={caseRow.material ? <UserText>{caseRow.material}</UserText> : uiText("Belirtilmedi")}/>
+            <CaseProperty label={uiText("Renk")} value={caseRow.shade ? <UserText>{caseRow.shade}</UserText> : uiText("Belirtilmedi")}/>
+            <CaseProperty label="Öncelik" value={priorityLabel(caseRow.priority)}/>
+          </UiNode>
+        </UiNode>
       </UiNode>
     </UiNode>);
+}
+
+function CaseProperty({ label, value }: { label: string; value: React.ReactNode }) {
+    const { t: uiText } = useTranslation();
+    return <UiNode as="div"><UiNode as="dt">{uiText(label)}</UiNode><UiNode as="dd">{value}</UiNode></UiNode>;
 }
 function PrimaryAction({ caseRow, isClinic, isLab, canReview, canLabOperate, latestReview, busy, onAccept, onOpenCad, onOpenScan, onOpenApproval, onQc, onReady, onDelivery, }: {
     caseRow: CaseRow;
@@ -1101,10 +923,8 @@ function PrimaryAction({ caseRow, isClinic, isLab, canReview, canLabOperate, lat
     }
     return null;
 }
-function OverviewTab({ caseRow, clinicName, labName, scans, messages, latestReview, shipment, isClinic, patientNet, labQuote, setActiveTab, }: {
+function OverviewTab({ caseRow, scans, messages, latestReview, shipment, isClinic, patientNet, labQuote }: {
     caseRow: CaseRow;
-    clinicName: string;
-    labName: string;
     scans: ScanRow[];
     messages: MessageRow[];
     latestReview: ReviewRow | null;
@@ -1112,54 +932,35 @@ function OverviewTab({ caseRow, clinicName, labName, scans, messages, latestRevi
     isClinic: boolean;
     patientNet: number | null;
     labQuote: LabQuote | null;
-    setActiveTab: (tab: Tab) => void;
 }) {
-    const { intlLocale } = useTranslation();
-    return (<UiNode as="div" style={ui.tabStack}>
-      <SectionTitle title="Vaka özeti" description="Bu ekran yalnızca karar vermek için gereken temel bilgileri gösterir."/>
-
-      <UiNode as="div" className="case-two" style={ui.two}>
-        <InfoCard title="Klinik isteği" text={displayClinicalNotes(caseRow.clinical_notes, caseRow.tooth_codes) ||
-            "Klinik notu eklenmemiş."}/>
-
-        <InfoCard title="Laboratuvar notu" text={caseRow.lab_notes ??
-            "Laboratuvar notu eklenmemiş."}/>
-      </UiNode>
-
-      <UiNode as="div" style={ui.actionCards}>
-        <ActionCard title="Tarama" detail={scans.length
-            ? `${scans.length} kayıt · Son: ${scanPurposeLabel(scans[0]
-                .scan_purpose)}`
-            : "Henüz vaka taraması yok"} action="Taramaları aç" onClick={() => setActiveTab("scans")}/>
-
-        <ActionCard title="Hekim ↔ Teknisyen" detail={messages.length
-            ? `${messages.length} mesaj`
-            : "Konuşma başlatılmadı"} action="Mesajları aç" onClick={() => setActiveTab("messages")}/>
-
-        <ActionCard title="CAD & Onay" detail={latestReview
-            ? `v${latestReview.version_number} · ${reviewStatusLabel(latestReview.status)}`
-            : "Onaya gönderilmiş tasarım yok"} action="CAD alanını aç" onClick={() => setActiveTab("cad")}/>
-
-        <ActionCard title={isClinic
-            ? "Hasta & Lab Fiyatı"
-            : "Lab Fiyatı"} detail={isClinic
-            ? `Hasta ${patientNet !== null ? money(patientNet, intlLocale()) : "—"} · Lab ${labQuote ? money(labQuote.amount, intlLocale()) : "—"}`
-            : labQuote
-                ? `${money(labQuote.amount, intlLocale())} · ${quoteStatusLabel(labQuote.status)}`
-                : "Fiyat oluşturulmadı"} action="Fiyatı aç" onClick={() => setActiveTab("finance")}/>
-
-        <ActionCard title="Kurye" detail={shipment
-            ? `${shipmentStatusLabel(shipment.status)} · ${shipment.tracking_code ?? "Takip kodu yok"}`
-            : "Gönderi oluşturulmadı"} action="Teslimatı aç" onClick={() => setActiveTab("delivery")}/>
-
-        <ActionCard title="Taraflar" detail={`${clinicName} ↔ ${labName}`} action="Vaka bilgisi" onClick={() => {
-            window.scrollTo({
-                top: 0,
-                behavior: "smooth",
-            });
-        }}/>
-      </UiNode>
-    </UiNode>);
+    const { intlLocale, t: uiText } = useTranslation();
+    const scan = scans[0];
+    const lastMessage = messages.at(-1);
+    return (
+        <UiNode as="div" className="case-overview">
+            <UiNode as="h2">Vaka özeti</UiNode>
+            <UiNode as="section" className="case-overview-notes" aria-label="Notlar">
+                <InfoCard title="Klinik isteği" text={displayClinicalNotes(caseRow.clinical_notes, caseRow.tooth_codes) || "Klinik notu eklenmemiş."}/>
+                <InfoCard title="Laboratuvar notu" text={caseRow.lab_notes ?? "Laboratuvar notu eklenmemiş."}/>
+            </UiNode>
+            <UiNode as="dl" className="case-overview-records">
+                <CaseProperty label={uiText("Taramalar")} value={scan ?
+                    <UiMessage source="{0} kayıt · Son: {1}" values={[scans.length, scanPurposeLabel(scan.scan_purpose)]} userValues={[]}/>
+                    : uiText("Henüz vaka taraması yok")}/>
+                <CaseProperty label={uiText("Mesajlar")} value={lastMessage ?
+                    messages.length
+                    : uiText("Konuşma başlatılmadı")}/>
+                <CaseProperty label="CAD & Onay" value={latestReview ?
+                    `v${latestReview.version_number} · ${reviewStatusLabel(latestReview.status)}`
+                    : uiText("Onaya gönderilmiş tasarım yok")}/>
+                {isClinic && <CaseProperty label="Hasta Fiyatı" value={patientNet == null ? "—" : money(patientNet, intlLocale())}/>}
+                <CaseProperty label="Lab Fiyatı" value={labQuote ? money(labQuote.amount, intlLocale()) : uiText("Fiyat oluşturulmadı")}/>
+                <CaseProperty label="Kurye" value={shipment ?
+                    <><UiNode as="span">{shipmentStatusLabel(shipment.status)}</UiNode>{" · "}<UserText>{shipment.tracking_code || "—"}</UserText></>
+                    : uiText("Gönderi oluşturulmadı")}/>
+            </UiNode>
+        </UiNode>
+    );
 }
 function ScansTab({ scans, caseId, patientId, canDesign, }: {
     scans: ScanRow[];
@@ -1643,48 +1444,6 @@ function HistoryTab({ events, }: {
         </UiNode>) : (<Empty title="Geçmiş kaydı yok" text="Vaka durumları değiştikçe işlem geçmişi burada oluşur."/>)}
     </UiNode>);
 }
-function SummaryCard({ label, value, detail, onClick, }: {
-    label: string;
-    value: string;
-    detail: string;
-    onClick: () => void;
-}) {
-    return (<UiNode as="button" type="button" onClick={onClick} style={ui.summaryCard}>
-      <UiNode as="span">
-        {label}
-      </UiNode>
-
-      <UiNode as="strong">
-        {value}
-      </UiNode>
-
-      <UiNode as="small">
-        {detail}
-      </UiNode>
-    </UiNode>);
-}
-function ActionCard({ title, detail, action, onClick, }: {
-    title: string;
-    detail: string;
-    action: string;
-    onClick: () => void;
-}) {
-    return (<UiNode as="button" type="button" onClick={onClick} style={ui.actionCard}>
-      <UiNode data-dy-copy-stack as="div">
-        <UiNode as="strong">
-          {title}
-        </UiNode>
-
-        <UiNode as="span">
-          {detail}
-        </UiNode>
-      </UiNode>
-
-      <UiNode as="b">
-        {action} →
-      </UiNode>
-    </UiNode>);
-}
 function SectionTitle({ title, description, }: {
     title: string;
     description: string;
@@ -1697,20 +1456,6 @@ function SectionTitle({ title, description, }: {
 
       <UiNode as="span">
         {description}
-      </UiNode>
-    </UiNode>);
-}
-function InfoRow({ label, value, }: {
-    label: string;
-    value: string;
-}) {
-    return (<UiNode as="div" style={ui.infoRow}>
-      <UiNode as="span">
-        {label}
-      </UiNode>
-
-      <UiNode as="strong">
-        {value}
       </UiNode>
     </UiNode>);
 }
@@ -1957,7 +1702,7 @@ function statusPill(value: string): CSSProperties {
         alignItems: "center",
         minHeight: 28,
         padding: "4px 9px",
-        borderRadius: 999,
+        borderRadius: 3,
         border: `1px solid ${isSuccess
             ? "rgba(74,190,133,.42)"
             : isWarning
@@ -1978,26 +1723,7 @@ function statusPill(value: string): CSSProperties {
         whiteSpace: "nowrap",
     };
 }
-function priorityPill(value: string): CSSProperties {
-    return {
-        ...statusPill(value ===
-            "urgent"
-            ? "urgent"
-            : "normal"),
-        color: value === "urgent"
-            ? "#e8bd73"
-            : dy.muted,
-    };
-}
 const ui: Record<string, CSSProperties> = {
-    page: {
-        minHeight: "100vh",
-        padding: "24px clamp(18px,3.5vw,50px) 60px",
-        background: dy.bg,
-        color: dy.text,
-        fontFamily: "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",
-        fontSize: 15,
-    },
     center: {
         minHeight: "100vh",
         display: "grid",
@@ -2012,62 +1738,17 @@ const ui: Record<string, CSSProperties> = {
         gap: 10,
         padding: 22,
         border: `1px solid ${dy.border}`,
-        borderRadius: 16,
+        borderRadius: 3,
         background: dy.surface,
     },
-    topbar: {
-        maxWidth: 1480,
-        margin: "0 auto 16px",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-end",
-        gap: 22,
-    },
-    headerActions: {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "flex-end",
-        gap: 8,
-        flexWrap: "wrap",
-    },
-    back: {
-        color: dy.muted,
-        textDecoration: "none",
-        fontSize: 13,
-    },
-    caseRefRow: {
-        display: "flex",
-        alignItems: "center",
-        gap: 7,
-        flexWrap: "wrap",
-        margin: "13px 0 7px",
-    },
-    caseRef: {
-        color: dy.accent,
-        fontSize: 13,
-        fontWeight: 900,
-        letterSpacing: ".05em",
-    },
-    title: {
-        margin: "0 0 7px",
-        fontSize: "clamp(32px,4vw,50px)",
-        lineHeight: 1.04,
-        letterSpacing: "-.04em",
-    },
-    subtitle: {
-        margin: 0,
-        color: dy.muted,
-        fontSize: 15,
-        lineHeight: 1.55,
-    },
     primaryButton: {
-        minHeight: 44,
+        minHeight: 29,
         padding: "0 15px",
         border: 0,
-        borderRadius: 11,
+        borderRadius: 3,
         background: dy.accent,
         color: dy.accentContrast,
-        fontWeight: 900,
+        fontWeight: 650,
         fontSize: 14,
         cursor: "pointer",
     },
@@ -2076,11 +1757,11 @@ const ui: Record<string, CSSProperties> = {
         display: "inline-grid",
         placeItems: "center",
         padding: "0 15px",
-        borderRadius: 11,
+        borderRadius: 3,
         background: dy.accent,
         color: dy.accentContrast,
         textDecoration: "none",
-        fontWeight: 900,
+        fontWeight: 650,
         fontSize: 14,
     },
     secondaryLink: {
@@ -2088,160 +1769,42 @@ const ui: Record<string, CSSProperties> = {
         display: "inline-grid",
         placeItems: "center",
         padding: "0 13px",
-        borderRadius: 10,
+        borderRadius: 3,
         border: `1px solid ${dy.border}`,
         background: dy.surface2,
         color: dy.text,
         textDecoration: "none",
-        fontWeight: 800,
+        fontWeight: 600,
         fontSize: 14,
     },
     cancelled: {
         color: "#de7c7c",
-        fontWeight: 850,
+        fontWeight: 650,
     },
     done: {
         color: "#6fd5a0",
-        fontWeight: 850,
+        fontWeight: 650,
     },
     waiting: {
         color: dy.muted,
-        fontWeight: 850,
+        fontWeight: 650,
         padding: "10px 0",
-    },
-    notice: {
-        maxWidth: 1480,
-        margin: "0 auto 12px",
-        padding: "12px 14px",
-        border: `1px solid ${dy.border}`,
-        borderRadius: 11,
-        background: dy.surface2,
-        color: dy.muted,
-        fontSize: 14,
-    },
-    headerGrid: {
-        maxWidth: 1480,
-        margin: "0 auto",
-        display: "grid",
-        gridTemplateColumns: "minmax(0,1fr) 320px",
-        gap: 12,
-    },
-    heroCard: {
-        minHeight: 224,
-        padding: 18,
-        display: "grid",
-        gap: 16,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 17,
-        background: dy.surface,
-        boxShadow: `0 18px 52px ${dy.shadow}`,
-    },
-    sideCard: {
-        padding: 16,
-        display: "grid",
-        alignContent: "start",
-        gap: 8,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 17,
-        background: dy.surface,
     },
     eyebrow: {
         margin: "0 0 6px",
         color: dy.accent,
         fontSize: 12,
-        fontWeight: 900,
+        fontWeight: 650,
         letterSpacing: ".14em",
     },
-    heroTitle: {
-        margin: "0 0 7px",
-        fontSize: 25,
-        letterSpacing: "-.03em",
-    },
-    heroText: {
-        maxWidth: 780,
-        margin: 0,
-        color: dy.muted,
-        lineHeight: 1.6,
-    },
-    workflow: {
-        display: "grid",
-        gridTemplateColumns: "repeat(8,minmax(70px,1fr))",
-        gap: 6,
-        overflowX: "auto",
-    },
-    workflowStep: {
-        minHeight: 70,
-        padding: 9,
-        display: "grid",
-        alignContent: "space-between",
-        gap: 8,
-        border: "1px solid",
-        borderRadius: 11,
-    },
     infoRow: {
-        minHeight: 54,
+        minHeight: 42,
         padding: "8px 0",
         display: "grid",
         gap: 4,
         borderBottom: `1px solid ${dy.border}`,
         color: dy.muted,
         fontSize: 13,
-    },
-    summaryGrid: {
-        maxWidth: 1480,
-        margin: "10px auto 0",
-        display: "grid",
-        gridTemplateColumns: "repeat(4,minmax(0,1fr))",
-        gap: 8,
-    },
-    summaryCard: {
-        minHeight: 108,
-        padding: 13,
-        display: "grid",
-        alignContent: "space-between",
-        gap: 5,
-        textAlign: "left",
-        border: `1px solid ${dy.border}`,
-        borderRadius: 13,
-        background: dy.surface,
-        color: dy.text,
-        cursor: "pointer",
-    },
-    tabs: {
-        maxWidth: 1480,
-        margin: "12px auto 0",
-        display: "flex",
-        gap: 6,
-        flexWrap: "wrap",
-        padding: 6,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 13,
-        background: dy.surface,
-    },
-    tab: {
-        minHeight: 40,
-        padding: "0 12px",
-        border: "1px solid transparent",
-        borderRadius: 9,
-        background: "transparent",
-        color: dy.muted,
-        cursor: "pointer",
-        fontWeight: 800,
-        fontSize: 14,
-    },
-    tabActive: {
-        borderColor: dy.border,
-        background: dy.accentSoft,
-        color: dy.text,
-    },
-    panel: {
-        maxWidth: 1480,
-        margin: "8px auto 0",
-        minHeight: 480,
-        padding: 18,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 16,
-        background: dy.surface,
     },
     tabStack: {
         display: "grid",
@@ -2266,7 +1829,7 @@ const ui: Record<string, CSSProperties> = {
         alignItems: "end",
         gap: 18,
         border: `1px solid ${dy.accent}`,
-        borderRadius: 14,
+        borderRadius: 3,
         background: dy.accentSoft,
     },
     deliveryLaunchTitle: {
@@ -2283,13 +1846,13 @@ const ui: Record<string, CSSProperties> = {
         gap: 5,
         color: dy.muted,
         fontSize: 13,
-        fontWeight: 800,
+        fontWeight: 600,
     },
     select: {
-        minHeight: 42,
+        minHeight: 29,
         padding: "0 10px",
         border: `1px solid ${dy.border}`,
-        borderRadius: 10,
+        borderRadius: 3,
         background: dy.input,
         color: dy.text,
         fontSize: 13,
@@ -2305,43 +1868,25 @@ const ui: Record<string, CSSProperties> = {
         gap: 9,
     },
     infoCard: {
-        minHeight: 112,
+        minHeight: 42,
         padding: 13,
         border: `1px solid ${dy.border}`,
-        borderRadius: 12,
+        borderRadius: 3,
         background: dy.surface2,
-    },
-    actionCards: {
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))",
-        gap: 8,
-    },
-    actionCard: {
-        minHeight: 126,
-        padding: 13,
-        display: "grid",
-        alignContent: "space-between",
-        gap: 10,
-        textAlign: "left",
-        border: `1px solid ${dy.border}`,
-        borderRadius: 12,
-        background: dy.surface2,
-        color: dy.text,
-        cursor: "pointer",
     },
     list: {
         display: "grid",
         gap: 7,
     },
     listCard: {
-        minHeight: 92,
+        minHeight: 42,
         padding: 13,
         display: "flex",
         justifyContent: "space-between",
         alignItems: "flex-start",
         gap: 14,
         border: `1px solid ${dy.border}`,
-        borderRadius: 12,
+        borderRadius: 3,
         background: dy.surface2,
     },
     metaRow: {
@@ -2352,19 +1897,19 @@ const ui: Record<string, CSSProperties> = {
     },
     sourceTag: {
         padding: "4px 7px",
-        borderRadius: 999,
+        borderRadius: 3,
         background: dy.accentSoft,
         color: dy.accent,
         fontSize: 12,
-        fontWeight: 900,
+        fontWeight: 650,
     },
     lightTag: {
         padding: "4px 7px",
-        borderRadius: 999,
+        borderRadius: 3,
         border: `1px solid ${dy.border}`,
         color: dy.muted,
         fontSize: 12,
-        fontWeight: 800,
+        fontWeight: 600,
     },
     cardTitle: {
         display: "block",
@@ -2397,7 +1942,7 @@ const ui: Record<string, CSSProperties> = {
         gap: 8,
         padding: 8,
         border: `1px solid ${dy.border}`,
-        borderRadius: 12,
+        borderRadius: 3,
         background: dy.input,
     },
     messageRow: {
@@ -2407,7 +1952,7 @@ const ui: Record<string, CSSProperties> = {
     messageBubble: {
         padding: 12,
         border: "1px solid",
-        borderRadius: 13,
+        borderRadius: 3,
     },
     messageMeta: {
         display: "flex",
@@ -2431,11 +1976,11 @@ const ui: Record<string, CSSProperties> = {
     },
     textarea: {
         width: "100%",
-        minHeight: 92,
+        minHeight: 42,
         padding: 11,
         resize: "vertical",
         border: `1px solid ${dy.border}`,
-        borderRadius: 11,
+        borderRadius: 3,
         background: dy.input,
         color: dy.text,
         outline: "none",
@@ -2446,31 +1991,31 @@ const ui: Record<string, CSSProperties> = {
         display: "grid",
         gap: 11,
         border: `1px solid ${dy.accent}`,
-        borderRadius: 13,
+        borderRadius: 3,
         background: dy.accentSoft,
     },
     approveButton: {
-        minHeight: 43,
+        minHeight: 29,
         padding: "0 14px",
         border: 0,
-        borderRadius: 10,
+        borderRadius: 3,
         background: "#63cc98",
         color: "#062015",
-        fontWeight: 900,
+        fontWeight: 650,
         cursor: "pointer",
     },
     revisionButton: {
-        minHeight: 43,
+        minHeight: 29,
         padding: "0 14px",
         border: "1px solid rgba(228,167,88,.55)",
-        borderRadius: 10,
+        borderRadius: 3,
         background: "rgba(228,167,88,.12)",
         color: "#e8bd73",
-        fontWeight: 900,
+        fontWeight: 650,
         cursor: "pointer",
     },
     fileButton: {
-        minHeight: 72,
+        minHeight: 42,
         width: "100%",
         padding: 12,
         display: "flex",
@@ -2479,23 +2024,23 @@ const ui: Record<string, CSSProperties> = {
         gap: 12,
         textAlign: "left",
         border: `1px solid ${dy.border}`,
-        borderRadius: 11,
+        borderRadius: 3,
         background: dy.surface2,
         color: dy.text,
         cursor: "pointer",
     },
     openLabel: {
         color: dy.accent,
-        fontWeight: 900,
+        fontWeight: 650,
     },
     financeCard: {
-        minHeight: 112,
+        minHeight: 42,
         padding: 14,
         display: "grid",
         alignContent: "space-between",
         gap: 5,
         border: `1px solid ${dy.border}`,
-        borderRadius: 12,
+        borderRadius: 3,
         background: dy.surface2,
     },
     infoBox: {
@@ -2503,7 +2048,7 @@ const ui: Record<string, CSSProperties> = {
         display: "grid",
         gap: 5,
         border: `1px solid ${dy.border}`,
-        borderRadius: 12,
+        borderRadius: 3,
         background: dy.accentSoft,
         color: dy.muted,
     },
@@ -2513,7 +2058,7 @@ const ui: Record<string, CSSProperties> = {
     },
     timelineItem: {
         position: "relative",
-        minHeight: 92,
+        minHeight: 42,
         display: "grid",
         gridTemplateColumns: "28px minmax(0,1fr)",
         gap: 11,
@@ -2524,20 +2069,16 @@ const ui: Record<string, CSSProperties> = {
         width: 12,
         height: 12,
         marginTop: 4,
-        borderRadius: 999,
+        borderRadius: 3,
         background: dy.accent,
-        boxShadow: `0 0 0 5px ${dy.accentSoft}`,
     },
     empty: {
-        minHeight: 180,
+        minHeight: 0,
         display: "grid",
-        placeItems: "center",
-        alignContent: "center",
         gap: 6,
-        padding: 20,
-        textAlign: "center",
+        padding: "8px 0",
         color: dy.muted,
-        border: `1px dashed ${dy.border}`,
-        borderRadius: 12,
+        borderTop: `1px solid ${dy.border}`,
+        borderRadius: 3,
     },
 };

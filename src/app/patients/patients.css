@@ -1,0 +1,88 @@
+.patients-workspace {
+  --patient-font-scale: calc(var(--dy-font-scale, 1) * var(--dy-custom-text-scale, 1));
+  --patient-panel: var(--studio-panel, var(--dy-panel-surface));
+  --patient-inset: var(--studio-inset, var(--dy-surface2));
+  --patient-border: var(--studio-border, var(--dy-border));
+  --patient-text: var(--studio-text, var(--dy-text));
+  --patient-muted: var(--studio-muted, var(--dy-muted));
+  --patient-accent: var(--studio-accent, var(--dy-accent));
+  --patient-selected: var(--studio-accent-soft, var(--dy-accent-soft));
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  min-width: 0;
+  color: var(--patient-text);
+  background: var(--studio-shell, var(--dy-bg));
+  font: calc(13px * var(--patient-font-scale))/1.42 "Segoe UI", system-ui, sans-serif;
+}
+
+.patient-workspace-title, .patient-workspace-tools, .patient-record-status { display: flex; align-items: center; gap: 9px; padding: 7px 12px; background: var(--patient-inset); }
+.patient-workspace-title { min-height: 41px; border-bottom: 1px solid var(--patient-border); }
+.patient-workspace-title h1 { margin: 0; font-size: calc(17px * var(--patient-font-scale)); font-weight: 640; }
+.patient-clinic-link { margin-inline-start: 3px; padding-inline-start: 9px; border-inline-start: 1px solid var(--patient-border); color: var(--patient-muted); overflow-wrap: anywhere; }
+.patient-workspace-tools { flex-wrap: wrap; background: var(--patient-panel); border-bottom: 1px solid var(--patient-border); }
+.patient-command {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 31px;
+  padding: 4px 8px;
+  border: 1px solid var(--patient-border);
+  border-radius: 3px;
+  color: inherit;
+  background: var(--patient-inset);
+  text-decoration: none;
+  font: inherit;
+  font-weight: 560;
+  cursor: pointer;
+}
+.patient-command:hover, .patient-command-primary { background: var(--patient-selected); border-color: var(--patient-accent); }
+.patient-command:active { box-shadow: inset 0 1px 3px #0003; }
+.patients-workspace :is(input, button, a, select, textarea):focus-visible { outline: 2px solid var(--patient-accent); outline-offset: 2px; }
+.patient-search { display: flex; align-items: center; gap: 6px; width: min(330px, 100%); padding-inline: 7px; min-height: 31px; border: 1px solid var(--patient-border); border-radius: 3px; background: var(--dy-input, var(--patient-panel)); color: var(--patient-muted); }
+.patient-search:focus-within { border-color: var(--patient-accent); }
+.patient-search input { width: 100%; min-width: 0; min-height: 29px; border: 0; background: transparent; color: var(--patient-text); font: inherit; }
+.patient-search input:focus-visible { outline: 0; }
+
+.patient-records { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 31%); min-width: 0; min-height: min(56vh, 495px); background: var(--patient-panel); }
+.patient-register { min-width: 0; }
+.patient-table-overflow { overflow-x: auto; }
+.patient-table { width: 100%; min-width: 430px; border-collapse: collapse; text-align: start; font-variant-numeric: tabular-nums; }
+.patient-table :is(th,td) { padding: 6px 9px; text-align: start; border-bottom: 1px solid var(--patient-border); white-space: nowrap; }
+.patient-table th { background: var(--patient-inset); color: var(--patient-muted); font-weight: 600; font-size: calc(12px * var(--patient-font-scale)); }
+.patient-table th + th { border-inline-start: 1px solid var(--patient-border); }
+.patient-table td:last-child { width: 60px; text-align: end; }
+.patient-table .patient-row { cursor: pointer; }
+.patient-table .patient-row:hover,
+.patient-table .patient-row[data-selected=true] { background: var(--patient-selected); }
+.patient-row[data-selected=true] td:first-child { box-shadow: inset 2px 0 var(--patient-accent); }
+.patient-row button { display: block; width: 100%; padding: 0; border: 0; text-align: start; font: inherit; font-weight: 600; color: inherit; background: none; cursor: pointer; }
+
+.patient-record-pane { min-width: 0; border-inline-start: 1px solid var(--patient-border); }
+.patient-record-pane h2 { margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--patient-border); color: var(--patient-muted); background: var(--patient-inset); font-size: calc(12px * var(--patient-font-scale)); font-weight: 600; }
+.patient-record-body { padding: 12px; }
+.patient-record-body h3 { margin: 0; font-size: calc(16px * var(--patient-font-scale)); font-weight: 650; overflow-wrap: anywhere; }
+.patient-record-body small { color: var(--patient-muted); }
+.patient-record-body dl { margin: 10px 0; border-top: 1px solid var(--patient-border); }
+.patient-record-body dl > div { display: grid; grid-template-columns: minmax(86px, 33%) minmax(0, 1fr); gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--patient-border); }
+.patient-record-body dt { color: var(--patient-muted); }
+.patient-record-body dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.patient-record-actions, .patient-record-status { display: flex; flex-wrap: wrap; gap: 5px 8px; }
+.patient-record-status { border-top: 1px solid var(--patient-border); color: var(--patient-muted); }
+.patient-record-status strong { margin-inline-start: 4px; color: var(--patient-text); font-variant-numeric: tabular-nums; }
+.patient-record-status span + span { padding-inline-start: 8px; border-inline-start: 1px solid var(--patient-border); }
+.patient-empty, .patient-notice, .patient-access-message { margin: 0; padding: 8px 12px; }
+.patient-empty { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; color: var(--patient-muted); }
+.patient-notice { background: var(--patient-inset); border-inline-start: 2px solid var(--patient-accent); }
+.patient-access-message h1 { font-size: calc(17px * var(--patient-font-scale)); }
+.patient-dialog { width: min(100%, 560px); }
+.patient-dialog-case { width: min(100%, 790px); }
+
+@media (max-width: 740px) {
+  .patient-records { grid-template-columns: minmax(0, 1fr); min-height: initial; }
+  .patient-record-pane { border-inline-start: 0; border-top: 1px solid var(--patient-border); }
+}
+@media (max-width: 440px) {
+  .patient-dialog .patient-form-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}

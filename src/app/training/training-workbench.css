@@ -1,0 +1,141 @@
+.training-page.training-workbench {
+    --training-line: var(--studio-border, var(--dy-border));
+    --training-panel: var(--studio-panel, var(--dy-surface));
+    --training-toolbar: var(--studio-panel-strong, var(--dy-surface2));
+    --training-muted: var(--studio-muted, var(--dy-muted));
+    color: var(--studio-text, var(--dy-text));
+    font: 13px/1.5 "Segoe UI", sans-serif;
+    padding: 16px;
+}
+.training-workbench .training-heading {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0 0 9px;
+    gap: 6px;
+}
+.training-workbench .training-heading h1 { margin: 0; font-size: 21px; font-weight: 650; }
+.training-workbench .training-layout {
+    display: grid;
+    grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) minmax(175px, 250px);
+    gap: 0;
+    align-items: stretch;
+    border: 1px solid var(--training-line);
+    background: var(--training-panel);
+}
+.training-workbench .training-layout :is(nav, section, aside) { min-width: 0; }
+.training-workbench .training-layout nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-inline-end: 1px solid var(--training-line);
+    background: var(--training-toolbar);
+}
+.training-workbench .training-layout h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.training-workbench .training-layout nav h2 { padding: 8px; border-block-end: 1px solid var(--training-line); }
+.training-workbench :is(button, .training-links a, .training-heading a) {
+    border: 1px solid var(--training-line);
+    border-radius: 3px;
+    background: var(--training-toolbar);
+    color: inherit;
+    min-height: 30px;
+    padding: 4px 8px;
+    text-decoration: none;
+    font: inherit;
+}
+.training-workbench :is(button, .training-links a, .training-heading a):hover:not(:disabled) { background: var(--dy-accent-soft); }
+.training-workbench .training-layout nav button {
+    display: grid;
+    gap: 1px;
+    border: 0;
+    border-block-end: 1px solid var(--training-line);
+    border-inline-start: 3px solid transparent;
+    border-radius: 0;
+    background: var(--training-panel);
+    padding: 7px 8px;
+    line-height: 1.4;
+    text-align: start;
+}
+.training-workbench .training-layout nav button[aria-pressed=true] {
+    background: var(--dy-accent-soft);
+    border-inline-start-color: var(--dy-accent);
+}
+.training-workbench .training-layout nav span { font-size: 12px; color: var(--training-muted); }
+.training-document > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 10px;
+}
+.training-document > header span { font-size: 12px; color: var(--training-muted); }
+.training-workbench .training-links { gap: 4px; margin: 0; }
+.training-workbench .training-viewer { border: 0; border-radius: 0; background: var(--training-panel); color: inherit; }
+.training-workbench .training-view-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px 7px;
+    padding: 5px 8px;
+    background: var(--training-toolbar);
+    border-block: 1px solid var(--training-line);
+}
+.training-workbench .training-view-tools label { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; font-size: 12px; }
+.training-workbench .training-view-tools input { max-width: 92px; width: 100%; padding: 0; accent-color: var(--dy-accent); }
+.training-workbench .training-canvas {
+    height: clamp(300px, calc(100dvh - 330px), 980px);
+    background: #262a2d;
+    overflow: hidden;
+}
+.training-view-status {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+    min-height: 29px;
+    padding: 5px 8px;
+    border-block-end: 1px solid var(--training-line);
+    color: var(--training-muted);
+    font-size: 12px;
+}
+.training-workbench .training-source { padding: 5px 8px; font-size: 12px; background: var(--training-toolbar); }
+.training-workbench .training-source a { margin-inline: 4px; text-decoration: underline; }
+.training-inspector { background: var(--training-toolbar); border-inline-start: 1px solid var(--training-line); }
+.training-workbench :is(.training-brief, .training-checks, .training-missing) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: var(--training-panel);
+}
+.training-workbench .training-missing {
+    min-height: 180px;
+    padding: 12px;
+    border-block: 1px solid var(--training-line);
+    background: var(--training-toolbar);
+}
+.training-missing h3 { margin: 0; font-size: 14px; }
+.training-missing p { margin: 5px 0 0; }
+.training-workbench :is(.training-brief h2, .training-checks header) {
+    padding: 6px 8px;
+    border-block: 1px solid var(--training-line);
+    background: var(--training-toolbar);
+}
+.training-workbench .training-brief h2 { border-block-start: 0; }
+.training-brief p, .training-inspector > p, .training-workbench .training-checks small { color: var(--training-muted); margin: 0; padding: 6px 8px; }
+.training-workbench .training-checks header { display: flex; justify-content: space-between; gap: 5px; }
+.training-workbench .training-checks label { padding: 6px 8px; gap: 5px; border-block-end: 1px solid var(--training-line); }
+.training-workbench .training-checks input { accent-color: var(--dy-accent); }
+.training-workbench .training-checks small { display: block; margin: 0; }
+.training-notice { margin: 0 0 6px; padding: 5px 8px; border-inline-start: 3px solid var(--dy-accent); }
+@media (max-width: 1110px) {
+    .training-workbench .training-layout { grid-template-columns: minmax(150px, 185px) minmax(0, 1fr); }
+    .training-inspector { grid-column: 2; border-inline-start: 0; }
+}
+@media (max-width: 660px) {
+    .training-workbench .training-layout { grid-template-columns: minmax(0, 1fr); }
+    .training-inspector { grid-column: 1; }
+    .training-workbench .training-layout nav { max-height: 154px; overflow: auto; border-inline-end: 0; border-block-end: 1px solid var(--training-line); }
+    .training-workbench .training-canvas { height: max(270px, 45dvh); }
+}

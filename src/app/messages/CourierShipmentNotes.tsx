@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from 'react';
-import { dy } from '@/app/dentaya-theme';
+import { useEffect, useState } from 'react';
 import { logisticsMode } from '@/app/logistics/workspace';
 import { useTranslation } from '@/lib/i18n';
 import Link from '@/lib/i18n/UiLink';
@@ -69,11 +68,10 @@ export default function CourierShipmentNotes({ workspace }: { workspace: Workspa
         setRead({status:'loading', notes:[]});
         setRevision(value => value + 1);
     }
-    return <UiNode as="main" className="courier-shipment-notes" style={styles.page} translateChildren={false}>
-        <UiNode as="header" style={styles.header} translateChildren={false}>
-            <UiNode as="div" translateChildren={false}><UiNode as="h1" style={styles.heading}>{copy.heading}</UiNode>
-                <UiNode as="p" style={styles.summary}>{copy.summary}</UiNode></UiNode>
-            {allowed && <UiNode as="div" style={styles.actions} translateChildren={false}>
+    return <UiNode as="main" className="courier-shipment-notes" translateChildren={false}>
+        <UiNode as="header" className="message-page-header" translateChildren={false}>
+            <UiNode as="h1">{copy.heading}</UiNode>
+            {allowed && <UiNode as="div" className="message-page-actions" translateChildren={false}>
                 <Link href="/logistics?view=history" translateChildren={false}>{copy.history}</Link>
                 <UiNode as="button" type="button" onClick={reload} disabled={read.status === 'loading'}>{copy.reload}</UiNode>
             </UiNode>}
@@ -81,28 +79,18 @@ export default function CourierShipmentNotes({ workspace }: { workspace: Workspa
         {!allowed ? <UiNode as="p" role="alert">{copy.denied}</UiNode>
             : read.status === 'failed' ? <UiNode as="p" role="alert">{copy.failed}</UiNode>
                 : read.status === 'loading' || !read.notes.length ? <UiNode as="p" role="status">{read.status === 'loading' ? copy.loading : copy.empty}</UiNode>
-                    : <UiNode as="div" style={styles.scroll} translateChildren={false}>
-                        <UiNode as="table" style={styles.table} translateChildren={false}>
+                    : <UiNode as="div" className="shipment-note-table" translateChildren={false}>
+                        <UiNode as="table" translateChildren={false}>
+                            <UiNode as="caption">{copy.summary}</UiNode>
                             <UiNode as="thead" translateChildren={false}><UiNode as="tr" translateChildren={false}>
-                                {[copy.tracking, copy.note, copy.date].map(label => <UiNode as="th" key={label} scope="col" style={styles.cell}>{label}</UiNode>)}
+                                {[copy.tracking, copy.note, copy.date].map(label => <UiNode as="th" key={label} scope="col">{label}</UiNode>)}
                             </UiNode></UiNode>
                             <UiNode as="tbody" translateChildren={false}>{read.notes.map(note => <UiNode as="tr" key={note.shipment_id} data-shipment-note={note.shipment_id} translateChildren={false}>
-                                <UiNode as="th" scope="row" style={styles.cell}><UserText>{note.tracking}</UserText></UiNode>
-                                <UiNode as="td" style={styles.note}><UserText>{note.delivery_note}</UserText></UiNode>
-                                <UiNode as="td" style={styles.cell}><UiNode as="time" dateTime={note.created_at}>{formatDate.format(new Date(note.created_at))}</UiNode></UiNode>
+                                <UiNode as="th" scope="row"><UserText>{note.tracking}</UserText></UiNode>
+                                <UiNode as="td"><UserText>{note.delivery_note}</UserText></UiNode>
+                                <UiNode as="td"><UiNode as="time" dateTime={note.created_at}>{formatDate.format(new Date(note.created_at))}</UiNode></UiNode>
                             </UiNode>)}</UiNode>
                         </UiNode>
                     </UiNode>}
     </UiNode>;
 }
-
-const cell: CSSProperties = {padding:'8px 10px', borderBottom:`1px solid ${dy.border}`, textAlign:'start', verticalAlign:'top'};
-const styles: Record<string, CSSProperties> = {
-    page:{padding:16, background:dy.bg, color:dy.text, minHeight:'100%'},
-    header:{display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, flexWrap:'wrap', marginBottom:12},
-    heading:{fontSize:22, margin:0}, summary:{margin:'4px 0 0', color:dy.muted},
-    actions:{display:'flex', gap:10, alignItems:'center'},
-    scroll:{overflowX:'auto', border:`1px solid ${dy.border}`, borderRadius:4},
-    table:{width:'100%', minWidth:480, borderCollapse:'collapse', background:dy.surface},
-    cell, note:{...cell, width:'100%', whiteSpace:'pre-wrap', overflowWrap:'anywhere'},
-};

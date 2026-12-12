@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/lib/i18n/UiLink";
 import type { RealtimeChannel, User, } from "@supabase/supabase-js";
 import HomeDashboard from "@/app/HomeDashboard";
-import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import { loadHomeDashboard } from "@/lib/load-home-dashboard";
 import type { HomeCounts } from "@/lib/home-dashboard";
 import { supabase } from "@/lib/supabase";
@@ -23,10 +22,6 @@ type Membership = {
     organization_id: string;
     role: string;
     status: string;
-};
-type Profile = {
-    full_name: string | null;
-    email: string | null;
 };
 type CaseStatus = "new" | "accepted" | "design" | "approval" | "production" | "qc" | "ready" | "shipped" | "delivered" | "cancelled";
 type CaseRow = {
@@ -47,7 +42,6 @@ type ShipmentRow = {
     updated_at: string;
 };
 export default function HomePage() {
-    const { signOut } = useWorkspaceSession();
     const { locale } = useTranslation();
     const copy = workspaceText(locale);
     const [dashboardCounts, setDashboardCounts] = useState<HomeCounts | null>(null);
@@ -58,7 +52,6 @@ export default function HomePage() {
     const workspaceScopeRef = useRef({ userId: "", orgId: "", request: 0, mounted: false });
     const [booting, setBooting] = useState(true);
     const [user, setUser] = useState<User | null>(null);
-    const [profile, setProfile] = useState<Profile | null>(null);
     const [membership, setMembership] = useState<Membership | null>(null);
     const [organization, setOrganization] = useState<Organization | null>(null);
     const [cases, setCases] = useState<CaseRow[]>([]);
@@ -84,22 +77,9 @@ export default function HomePage() {
         const request = ++scope.request;
         const isCurrent = () => scope.mounted && scope.userId === currentUser.id && scope.request === request;
         setMessage("");
-        const [profileResult, membershipResult,] = await Promise.all([
-            supabase
-                .from("profiles")
-                .select("full_name,email")
-                .eq("id", currentUser.id)
-                .maybeSingle(),
-            getActiveMembership(currentUser.id),
-        ]);
+        const membershipResult = await getActiveMembership(currentUser.id);
         if (!isCurrent())
             return;
-        if (profileResult.error) {
-            setMessage(profileResult.error
-                .message);
-        }
-        setProfile((profileResult.data ??
-            null) as Profile | null);
         if (membershipResult.error) {
             setMessage(membershipResult.error
                 .message);
@@ -192,7 +172,6 @@ export default function HomePage() {
             scope.userId = nextUserId;
             scope.request++;
             clearOrganization();
-            setProfile(null);
             setMessage("");
             setBooting(!!nextUser);
             if (nextUser) {
@@ -283,7 +262,7 @@ export default function HomePage() {
     }, [organization, loadDashboardData]);
     if (booting) return <LoadingExperience title="Çalışma alanı hazırlanıyor..."/>;
     if (user && membership && organization) {
-        return <HomeDashboard organization={organization} userId={user.id} name={profile?.full_name ?? ""} role={membership.role} cases={cases} shipments={shipments} counts={dashboardCounts} loading={dashboardLoading} error={message} updatedAt={dashboardUpdatedAt} onRefresh={() => void loadDashboardData(organization)} onSignOut={signOut}/>;
+        return <HomeDashboard organization={organization} userId={user.id} role={membership.role} cases={cases} shipments={shipments} counts={dashboardCounts} loading={dashboardLoading} error={message} updatedAt={dashboardUpdatedAt} onRefresh={() => void loadDashboardData(organization)}/>;
     }
     return <UiNode as="main" className="dy-workspace-access" translateChildren={false}>
         <UiNode as="p" role="alert">{copy.unavailable}</UiNode>

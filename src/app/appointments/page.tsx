@@ -7,18 +7,19 @@ import UiMessage from "@/lib/i18n/UiMessage";
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import { appointmentDateTime, calendarFile, conflicts, dateKey, filterAppointments, freeTimes, isActiveAppointment, shiftDate, timeKey, weekDays } from '@/lib/appointment-planner';
 import ConnectionStatus from "@/app/ConnectionStatus";
+import DentayaIcon from "@/app/DentayaIcon";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
 import "./appointment-planner.css";
 import { requestIdentity, type RequestIdentity } from "@/lib/workflow-safety";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
-import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 type Org = {
     demo_mode: boolean;
     id: string;
@@ -374,13 +375,14 @@ export default function AppointmentsPage() {
     }
     if (loading) return <LoadingExperience title="Randevular yükleniyor…"/>;
     if (org?.org_type !== "clinic")
-        return <UiNode as="main" style={ui.page}><UiNode as="div" style={ui.center}><UiNode as="h1">Randevular klinik modülüdür.</UiNode><Link href={org?.org_type === "laboratory" ? "/lab" : "/"} style={ui.primaryLink}>Çalışma alanına dön</Link></UiNode></UiNode>;
+        return <UiNode as="main" className="appointment-page"><UiNode as="section" className="apt-access"><UiNode as="h1">Randevular klinik modülüdür.</UiNode><Link href={org?.org_type === "laboratory" ? "/lab" : "/"} className="apt-control">Çalışma alanına dön</Link></UiNode></UiNode>;
     return <UiNode as="main" className="appointment-page">
       <ConnectionStatus />
       <UiNode as="header" className="apt-head">
-        <UiNode as="div">
-          <Link href="/clinic" className="apt-back">← Klinik Merkezi</Link>
+        <UiNode as="div" className="apt-title">
+          <DentayaIcon name="calendar" size={18}/>
           <UiNode as="h1">{uiText("Randevular")}</UiNode>
+          <Link href="/clinic" className="apt-back"><UserText>{org.name}</UserText></Link>
         </UiNode>
         <UiNode as="div" className="apt-head-actions">
           <Link href="/patients" className="apt-control">{uiText("Hastalar")}</Link>
@@ -417,7 +419,7 @@ export default function AppointmentsPage() {
         </UiNode>
       </UiNode>
       <UiNode as="section" className="apt-results" aria-label={calendarCopy.results}>
-        <UiNode as="div" className="apt-summary">
+        <UiNode as="footer" className="apt-summary">
           <UiNode as="span">{uiText("Seçilen gün")} <UiNode as="strong">{visibleCalendar ? todayCount : '—'}</UiNode></UiNode>
           <UiNode as="span">{calendarCopy.upcoming} <UiNode as="strong">{visibleCalendar ? upcoming : '—'}</UiNode></UiNode>
           <UiNode as="span">{uiText("Hastalar")} <UiNode as="strong">{patientCount ?? "—"}</UiNode></UiNode>
@@ -499,7 +501,7 @@ export default function AppointmentsPage() {
       <Field label={uiText("Saat")}><UiNode as="input" type="time" value={form.time} onChange={e => setForm(x => ({ ...x, time: e.target.value }))} /></Field>
       <Field label="Süre (dk)"><UiNode as="input" type="number" min={5} max={480} step={5} value={form.duration} onChange={e => setForm(x => ({ ...x, duration: e.target.value }))} /></Field>
       <Field label="Not" wide><UiNode as="textarea" value={form.notes} onChange={e => setForm(x => ({ ...x, notes: e.target.value }))} rows={3} maxLength={2000}/></Field>
-    </UiNode>{notice && <UiNode as="p" role="alert">{notice}</UiNode>}<UiNode as="div" className="apt-modal-actions"><UiNode as="button" type="button" disabled={busy} onClick={closeForm} className="apt-control">Vazgeç</UiNode><UiNode as="button" type="button" disabled={busy} onClick={() => void create()} className="apt-control apt-primary">{busy ? uiText("Kaydediliyor…") : "Randevuyu Kaydet"}</UiNode></UiNode></UiNode></UiNode>}
+    </UiNode>{notice && <UiNode as="p" className="apt-notice" role="alert">{notice}</UiNode>}<UiNode as="div" className="apt-modal-actions"><UiNode as="button" type="button" disabled={busy} onClick={closeForm} className="apt-control">Vazgeç</UiNode><UiNode as="button" type="button" disabled={busy} onClick={() => void create()} className="apt-control apt-primary">{busy ? uiText("Kaydediliyor…") : "Randevuyu Kaydet"}</UiNode></UiNode></UiNode></UiNode>}
   </UiNode>;
 }
 function Field({ label, children, wide = false }: {
@@ -519,8 +521,3 @@ function timeOnly(value: string | Date, localeTag: string) {
 function statusLabel(value: string) {
     return APPOINTMENT_STATUSES[value as keyof typeof APPOINTMENT_STATUSES] ?? value;
 }
-const ui: Record<string, CSSProperties> = {
-    page: { minHeight: "100vh", padding: "24px clamp(18px,4vw,52px) 60px", background: dy.bg, color: dy.text },
-    center: { width: "min(760px,100%)", margin: "100px auto", padding: 28, border: `1px solid ${dy.border}`, borderRadius: dy.radius, background: dy.surface, textAlign: "center" },
-    primaryLink: { display: "inline-grid", placeItems: "center", minHeight: 42, padding: "0 14px", borderRadius: 11, background: dy.accent, color: dy.accentContrast, textDecoration: "none", fontWeight: 900 },
-};

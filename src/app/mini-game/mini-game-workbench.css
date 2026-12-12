@@ -1,0 +1,45 @@
+.kusp-page.mini-game-workbench {
+    --game-rail: var(--studio-border, var(--dy-border));
+    --game-panel: var(--studio-panel, var(--dy-surface));
+    --game-toolbar: var(--studio-panel-strong, var(--dy-surface2));
+    max-width: none;
+    margin: 0;
+    padding: 16px;
+    color: var(--studio-text, var(--dy-text));
+    font: 13px/1.5 "Segoe UI", sans-serif;
+}
+.kusp-page.mini-game-workbench > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin: 0 0 8px;
+}
+.kusp-page.mini-game-workbench h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 650; letter-spacing: normal; }
+.kusp-page.mini-game-workbench > header a {
+    border: 1px solid var(--game-rail);
+    border-radius: 3px;
+    padding: 4px 8px;
+    background: var(--game-toolbar);
+    color: inherit;
+    font-size: 13px;
+}
+.kusp-page.mini-game-workbench > header a:hover { background: var(--dy-accent-soft); }
+.mini-game-workbench .kusp-page-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 270px);
+    gap: 0;
+    align-items: stretch;
+    border: 1px solid var(--game-rail);
+    background: var(--game-panel);
+}
+.mini-game-workbench .kusp-page-grid > * { min-width: 0; padding: 8px; }
+.mini-game-workbench aside { border-inline-start: 1px solid var(--game-rail); background: var(--game-toolbar); }
+.mini-game-workbench .mini-game-tabs { gap: 3px; }
+.mini-game-workbench .mini-game-tabs button { border-radius: 3px; }
+.mini-game-workbench .dental-facts { border-radius: 3px; box-shadow: none; }
+.mini-game-workbench .kusp-language-note { margin: 6px 0; }
+@media (max-width: 760px) {
+    .mini-game-workbench .kusp-page-grid { grid-template-columns: minmax(0, 1fr); }
+    .mini-game-workbench aside { border-inline-start: 0; border-block-start: 1px solid var(--game-rail); }
+}

@@ -27,11 +27,17 @@ export default function ScanViewer({ path, arch = 'upper' }: {
         let alive = true;
         const abort = new AbortController();
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color('#111c26');
+        scene.background = new THREE.Color('#262a2d');
         const camera = new THREE.PerspectiveCamera(40, 1, .1, 5000);
         camera.up.set(0, 0, 1);
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+        let renderer: THREE.WebGLRenderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+        } catch {
+            setMessage('WebGL kullanılamıyor');
+            return;
+        }
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
         host.current.appendChild(renderer.domElement);
         const orbit = new OrbitControls(camera, renderer.domElement);
         orbit.enableDamping = true;
@@ -118,5 +124,19 @@ export default function ScanViewer({ path, arch = 'upper' }: {
             m.visible = opacity > 0;
         }
     }, [wire, opacity]);
-    return <UiNode as="section" className="training-viewer"><UiNode as="div" ref={host} className="training-canvas" aria-label="Gerçek tarama 3D görünümü"/><UiNode as="div" className="training-view-tools"><UiNode as="button" onClick={() => controls.current?.fit()}>{uiText("Ekrana sığdır")}</UiNode><UiNode as="button" onClick={() => controls.current?.opposite()}>Karşı yüzden bak</UiNode><UiNode as="button" aria-pressed={wire} onClick={() => setWire(v => !v)}>{uiText("Tel kafes")}</UiNode><UiNode as="label">Görünürlük %{opacity}<UiNode as="input" aria-label="Tarama görünürlük yüzdesi" type="range" min={0} max={100} value={opacity} onChange={e => setOpacity(Number(e.target.value))}/></UiNode></UiNode><UiNode as="p" role="status">{stats ? <UiMessage source="{0} △ · {1} mm" values={[stats.triangles.toLocaleString(intlLocale()), stats.dimensions.map(n => n.toLocaleString(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })).join(" × ")]} userValues={[]}/> : message}</UiNode><UiNode as="small">Sol sürükle: döndür · tekerlek: yakınlaştır · sağ sürükle: kaydır. Kaynak STL değiştirilmez.</UiNode></UiNode>;
+    return <UiNode as="section" className="training-viewer">
+        <UiNode as="div" className="training-view-tools">
+            <UiNode as="button" disabled={!stats} onClick={() => controls.current?.fit()}>{uiText("Ekrana sığdır")}</UiNode>
+            <UiNode as="button" disabled={!stats} onClick={() => controls.current?.opposite()}>Karşı yüzden bak</UiNode>
+            <UiNode as="button" disabled={!stats} aria-pressed={wire} onClick={() => setWire(v => !v)}>{uiText("Tel kafes")}</UiNode>
+            <UiNode as="label">Görünürlük %{opacity}
+                <UiNode as="input" disabled={!stats} aria-label="Tarama görünürlük yüzdesi" type="range" min={0} max={100} value={opacity} onChange={e => setOpacity(Number(e.target.value))}/>
+            </UiNode>
+        </UiNode>
+        <UiNode as="div" ref={host} className="training-canvas" aria-label="Gerçek tarama 3D görünümü"/>
+        <UiNode as="div" className="training-view-status">
+            <UiNode as="span" role="status">{stats ? <UiMessage source="{0} △ · {1} mm" values={[stats.triangles.toLocaleString(intlLocale()), stats.dimensions.map(n => n.toLocaleString(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })).join(" × ")]} userValues={[]}/> : message}</UiNode>
+            {stats && <UiNode as="small">Sol sürükle: döndür · tekerlek: yakınlaştır · sağ sürükle: kaydır. Kaynak STL değiştirilmez.</UiNode>}
+        </UiNode>
+    </UiNode>;
 }

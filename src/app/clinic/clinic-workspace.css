@@ -1,0 +1,38 @@
+.desktop-workspace-home.clinic-desktop { display: flex; flex-direction: column; min-width: 0; min-height: 100%; }
+.clinic-desktop .desktop-home-toolbar { min-height: 43px; padding: 5px 12px; background: var(--dh-raised); }
+.clinic-desktop .workspace-home-panels {
+  flex: 1;
+  min-height: min(54vh, 490px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  background: var(--dh-panel);
+}
+.clinic-desktop .workspace-home-panels > section { border: 0; border-radius: 0; box-shadow: none; }
+.clinic-desktop .workspace-home-panels > section + section { border-inline-start: 1px solid var(--dh-line); }
+.clinic-desktop .desktop-home-panel-heading {
+  flex-wrap: wrap;
+  min-height: 37px;
+  padding: 5px 10px;
+  background: var(--dh-raised);
+  border-bottom: 1px solid var(--dh-line);
+}
+.clinic-desktop .desktop-home-panel-heading h2 { font-size: 13px; font-weight: 620; }
+.clinic-agenda-date { color: var(--dh-muted); font-size: 12px; }
+.clinic-desktop .desktop-home-tag { padding: 3px 7px; border: 1px solid var(--dh-line); border-radius: 3px; margin-inline-start: auto; }
+.clinic-desktop .desktop-home-tag:hover { border-color: var(--dh-accent); background: var(--dh-soft); }
+.clinic-desktop .desktop-home-table { min-width: 0; }
+.clinic-desktop .desktop-home-table th,
+.clinic-desktop .desktop-home-table td { padding: 7px 9px; overflow-wrap: anywhere; }
+.clinic-desktop .desktop-home-table th { font-size: 12px; }
+.clinic-desktop .desktop-home-table td { font-size: 13px; }
+.clinic-desktop .clinic-agenda :is(th,td):first-child { width: 62px; border-inline-end: 1px solid var(--dh-line); }
+.clinic-desktop .clinic-agenda td:first-child { color: var(--dh-accent); font-weight: 650; font-variant-numeric: tabular-nums; }
+.clinic-desktop .desktop-home-counters { min-height: 33px; margin-top: auto; padding: 6px 11px; gap: 5px 14px; border-top: 1px solid var(--dh-line); border-bottom: 0; background: var(--dh-raised); }
+.clinic-desktop .desktop-home-counter > strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 840px) {
+  .clinic-desktop .workspace-home-panels { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 0; }
+  .clinic-desktop .workspace-home-panels > section + section { border-inline-start: 0; border-top: 1px solid var(--dh-line); }
+}

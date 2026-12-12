@@ -1,13 +1,13 @@
 "use client";
-import UiMessage from "@/lib/i18n/UiMessage";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "@/lib/i18n/UiLink";
 import ConnectionStatus from "@/app/ConnectionStatus";
-import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { DENTAYA_RELEASE } from "@/lib/release";
 import { supabase } from "@/lib/supabase";
+import "../pilot-check/checks-desktop.css";
 import { getActiveMembership } from "@/lib/workspace-membership";
 type CheckStatus = "pass" | "warn" | "fail";
 type Check = {
@@ -64,7 +64,7 @@ export default function ReleaseCheckPage() {
             const ayaStatus = await fetch("/api/ai-assistant", { cache: "no-store" })
                 .then(async (response) => response.ok ? await response.json() : { enabled: false, model: null })
                 .catch(() => ({ enabled: false, model: null }));
-            result.push({ id: "aya", label: "AYA Copilot", detail: ayaStatus.enabled ? `Bulut model bağlı · ${ayaStatus.model ?? "model"}` : "AYA Core çalışabilir; bulut model kapalı veya yapılandırılmamış.", status: "pass" });
+            result.push({ id: "aya", label: "AYA bağlantısı", detail: ayaStatus.enabled ? `Bulut model bağlı · ${ayaStatus.model ?? "model"}` : "Bulut model yapılandırması kapalı. Yerel motor durumu AYA ekranında görülür.", status: "pass" });
             const host = typeof window === "undefined" ? "" : window.location.host;
             result.push({ id: "host", label: "Release host", detail: host || "Host belirlenemedi.", status: host.includes("localhost") || host.includes("127.0.0.1") ? "warn" : "pass" });
             const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -105,7 +105,6 @@ export default function ReleaseCheckPage() {
     const manualMissing = MANUAL_GATES.filter((gate) => !manualDone.includes(gate.id));
     const automaticPass = !loading && blockers.length === 0;
     const freezeReady = automaticPass && manualMissing.length === 0;
-    const manualPercent = Math.round((manualDone.filter((id) => MANUAL_GATES.some((gate) => gate.id === id)).length / MANUAL_GATES.length) * 100);
     function toggleGate(id: string) {
         const next = manualDone.includes(id) ? manualDone.filter((item) => item !== id) : [...manualDone, id];
         setManualDone(next);
@@ -134,85 +133,53 @@ export default function ReleaseCheckPage() {
             setCopied(false);
         }
     }
-    return (<UiNode as="main" style={ui.page}>
-      <ConnectionStatus />
-      <style>{`
-        *{box-sizing:border-box}
-        @media(max-width:820px){.release-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}.release-grid{grid-template-columns:1fr!important}.release-header{align-items:flex-start!important}.release-actions{width:100%!important}}
-        @media(max-width:520px){.release-summary{grid-template-columns:1fr!important}}
-      `}</style>
-
-      <UiNode as="header" className="release-header" style={ui.header}>
-        <UiNode as="div">
-          <Link href="/" style={ui.back}>← DentAYA</Link>
-          <UiNode as="p" style={ui.eyebrow}>PRODUCTION RELEASE CANDIDATE</UiNode>
-          <UiNode as="h1" style={ui.title}>Üretim hazırlık kontrolü.</UiNode>
-          <UiNode as="p" style={ui.subtitle}>{DENTAYA_RELEASE.buildLabel} · {DENTAYA_RELEASE.version} · {DENTAYA_RELEASE.channel}</UiNode>
+    return <UiNode as="main" className="dentaya-checks release-checks">
+        <ConnectionStatus />
+        <UiNode as="header" className="checks-header">
+            <UiNode as="h1">RC Kontrolü</UiNode>
+            <UiNode as="div" className="checks-actions">
+                <Link href="/pilot-check">Sistem Kontrolü</Link>
+                <Link href="/pilot-flow">Pilot Akışı</Link>
+                <UiNode as="button" type="button" disabled={loading} onClick={() => void copyReport()}>{copied ? "Kopyalandı" : "Raporu Kopyala"}</UiNode>
+            </UiNode>
         </UiNode>
-        <UiNode as="div" className="release-actions" style={ui.actions}>
-          <UiNode as="button" type="button" onClick={() => void copyReport()} style={ui.secondary}>{copied ? "Kopyalandı" : "Raporu Kopyala"}</UiNode>
-          <Link href="/pilot-flow" style={ui.primary}>Pilot Akışı</Link>
+        <UiNode as="div" className="checks-release-status" role="status">
+            <UiNode as="strong">{loading ? "Kontroller çalışıyor…" : freezeReady ? "Üretim adayı için tüm kapılar işaretlendi." : "Üretim onayı öncesi açık işler var."}</UiNode>
+            <UiNode as="span">{DENTAYA_RELEASE.buildLabel} · {DENTAYA_RELEASE.version} · {DENTAYA_RELEASE.channel}</UiNode>
+            <UiNode as="span"><UiNode as="span">Bloker</UiNode> {blockers.length} · <UiNode as="span">Uyarı</UiNode> {warnings.length}</UiNode>
         </UiNode>
-      </UiNode>
-
-      <UiNode as="section" style={{ ...ui.freezeBanner, ...(freezeReady ? ui.freezeBannerReady : {}) }}>
-        <UiNode as="div">
-          <UiNode as="span" style={ui.freezeLabel}>{DENTAYA_RELEASE.targetLabel}</UiNode>
-          <UiNode as="strong" style={ui.freezeTitle}>{loading ? "Kontroller çalışıyor…" : freezeReady ? "Üretim adayı için tüm kapılar işaretlendi." : "Üretim onayı öncesi açık işler var."}</UiNode>
-          <UiNode as="p" style={ui.freezeText}>Otomatik teknik kontrol tek başına release onayı değildir. Build, pilot, rol sınırları ve staging smoke test ayrıca işaretlenir.</UiNode>
+        <UiNode as="div" className="checks-split">
+            <UiNode as="section" className="checks-pane" aria-busy={loading}>
+                <UiNode as="div" className="checks-table-scroll">
+                    <UiNode as="table" className="checks-table">
+                        <UiNode as="caption">Otomatik Kontrol</UiNode>
+                        <UiNode as="thead"><UiNode as="tr">
+                            <UiNode as="th" scope="col">Kontrol</UiNode>
+                            <UiNode as="th" scope="col">Sonuç</UiNode>
+                            <UiNode as="th" scope="col">Ayrıntılar</UiNode>
+                        </UiNode></UiNode>
+                        <UiNode as="tbody">{checks.map(item => <CheckRow key={item.id} item={item}/>)}</UiNode>
+                    </UiNode>
+                </UiNode>
+                {!checks.length && loading && <UiNode as="p" className="checks-hint">Kontroller hazırlanıyor…</UiNode>}
+            </UiNode>
+            <UiNode as="section" className="checks-pane checks-manual">
+                <UiNode as="header">
+                    <UiNode as="h2">Manuel kabul kapıları</UiNode>
+                    <UiNode as="span">{MANUAL_GATES.length - manualMissing.length}/{MANUAL_GATES.length}</UiNode>
+                </UiNode>
+                <UiNode as="p" className="checks-hint">Bunları yalnız gerçekten test ettikten sonra işaretle.</UiNode>
+                {MANUAL_GATES.map(gate => <UiNode as="label" key={gate.id} className="checks-gate">
+                    <UiNode as="input" type="checkbox" checked={manualDone.includes(gate.id)} onChange={() => toggleGate(gate.id)}/>
+                    <UiNode as="span"><UiNode as="strong">{gate.title}</UiNode><UiNode as="small">{gate.detail}</UiNode></UiNode>
+                </UiNode>)}
+            </UiNode>
         </UiNode>
-        <UiNode as="div" style={ui.freezeScore}>{freezeReady ? "READY" : <UiMessage source="{0}/{1}" values={[MANUAL_GATES.length - manualMissing.length, MANUAL_GATES.length]} userValues={[]}/>}</UiNode>
-      </UiNode>
-
-      <UiNode as="section" className="release-summary" style={ui.summary}>
-        <Metric label="Bloker" value={String(blockers.length)} tone={blockers.length ? "fail" : "pass"}/>
-        <Metric label="Uyarı" value={String(warnings.length)} tone={warnings.length ? "warn" : "pass"}/>
-        <Metric label="Otomatik Kontrol" value={String(checks.length)} tone="neutral"/>
-        <Metric label="Manuel Kabul" value={`%${manualPercent}`} tone={manualPercent === 100 ? "pass" : "warn"}/>
-      </UiNode>
-
-      <UiNode as="div" className="release-grid" style={ui.grid}>
-        <UiNode as="section" style={ui.panel}>
-          <UiNode as="div" style={ui.panelHead}>
-            <UiNode data-dy-copy-stack as="div" className="dy-title-detail"><UiNode as="strong">Otomatik release gates</UiNode><UiNode as="span">Env, auth, RLS erişimi, WebGL ve ana veri yüzeyleri.</UiNode></UiNode>
-            <UiNode as="span" style={{ ...ui.releaseBadge, color: blockers.length ? "#ff8b98" : "#63cc98" }}>{loading ? "KONTROL" : blockers.length ? "BLOKER VAR" : "TEKNİK GATE OK"}</UiNode>
-          </UiNode>
-          <UiNode as="div" style={ui.list}>
-            {checks.map((item) => <CheckRow key={item.id} item={item}/>)}
-            {!checks.length && loading ? <UiNode as="div" style={ui.loadingRow}>Kontroller hazırlanıyor…</UiNode> : null}
-          </UiNode>
+        <UiNode as="nav" className="checks-actions checks-footer" aria-label="Genel yardım">
+            <Link href="/start">Öğrenim Rehberi</Link>
+            <Link href="/settings">{uiText("Ayarlar")}</Link>
         </UiNode>
-
-        <UiNode as="section" style={ui.panel}>
-          <UiNode as="div" style={ui.panelHead}>
-            <UiNode data-dy-copy-stack as="div" className="dy-title-detail"><UiNode as="strong">Manuel kabul kapıları</UiNode><UiNode as="span">Bunları yalnız gerçekten test ettikten sonra işaretle.</UiNode></UiNode>
-            <UiNode as="span" style={ui.releaseBadge}>{MANUAL_GATES.length - manualMissing.length}/{MANUAL_GATES.length}</UiNode>
-          </UiNode>
-          <UiNode as="div" style={ui.gates}>
-            {MANUAL_GATES.map((gate) => {
-            const done = manualDone.includes(gate.id);
-            return (<UiNode as="button" key={gate.id} type="button" onClick={() => toggleGate(gate.id)} style={{ ...ui.gate, ...(done ? ui.gateDone : {}) }}>
-                  <UiNode as="span" style={{ ...ui.gateCheck, ...(done ? ui.gateCheckDone : {}) }}>{done ? "✓" : ""}</UiNode>
-                  <UiNode data-dy-copy-stack as="span" className="dy-title-detail"><UiNode as="strong">{gate.title}</UiNode><UiNode as="small">{gate.detail}</UiNode></UiNode>
-                </UiNode>);
-        })}
-          </UiNode>
-        </UiNode>
-      </UiNode>
-
-      <UiNode as="section" style={ui.next}>
-        <UiNode data-dy-copy-stack as="div">
-          <UiNode as="strong">RC20 final doğrulama sırası</UiNode>
-          <UiNode as="span">Build → Release Check → Pilot Flow → gerçek rol smoke test → staging → freeze.</UiNode>
-        </UiNode>
-        <UiNode as="div" style={ui.actions}>
-          <Link href="/pilot-check" style={ui.secondaryLink}>Sistem Kontrolü</Link>
-          <Link href="/pilot-flow" style={ui.secondaryLink}>Uçtan Uca Pilot</Link>
-          <Link href="/start" style={ui.secondaryLink}>Öğrenim Rehberi</Link>
-          <Link href="/settings" style={ui.secondaryLink}>{uiText("Ayarlar")}</Link>
-        </UiNode>
-      </UiNode>
-    </UiNode>);
+    </UiNode>;
 }
 async function tableAccess(table: string, label: string): Promise<Check> {
     const { error } = await supabase.from(table).select("id", { head: true, count: "exact" }).limit(1);
@@ -227,32 +194,10 @@ function detectWebGl() {
         return false;
     }
 }
-function CheckRow({ item }: {
-    item: Check;
-}) {
-    const color = item.status === "pass" ? "#63cc98" : item.status === "warn" ? "#e8bd73" : "#ff7487";
-    return (<UiNode as="article" style={ui.row}>
-      <UiNode as="span" style={{ ...ui.dot, background: color }}/>
-      <UiNode data-dy-copy-stack as="div" className="dy-title-detail"><UiNode as="strong">{item.label}</UiNode><UiNode as="p" style={ui.detail}>{item.detail}</UiNode></UiNode>
-      <UiNode as="b" style={{ color, fontSize: 12 }}>{item.status === "pass" ? "PASS" : item.status === "warn" ? "WARN" : "FAIL"}</UiNode>
-    </UiNode>);
+function CheckRow({ item }: { item: Check }) {
+    return <UiNode as="tr">
+        <UiNode as="th" scope="row">{item.label}</UiNode>
+        <UiNode as="td" className="checks-outcome" data-status={item.status}>{item.status === "pass" ? "Başarılı" : item.status === "warn" ? "Uyarı" : "Başarısız"}</UiNode>
+        <UiNode as="td">{item.detail}</UiNode>
+    </UiNode>;
 }
-function Metric({ label, value, tone }: {
-    label: string;
-    value: string;
-    tone: "pass" | "warn" | "fail" | "neutral";
-}) {
-    const { t: uiText } = useTranslation();
-    const color = tone === "pass" ? "#63cc98" : tone === "warn" ? "#e8bd73" : tone === "fail" ? "#ff7487" : dy.text;
-    return <UiNode as="div" style={ui.metric}><UiNode as="span">{uiText(label)}</UiNode><UiNode as="strong" style={{ color }}>{value}</UiNode></UiNode>;
-}
-const ui: Record<string, CSSProperties> = {
-    page: { minHeight: "100vh", padding: "24px clamp(18px,4vw,52px) 64px", background: dy.bg, color: dy.text, fontFamily: dy.fontFamily },
-    header: { maxWidth: 1320, margin: "0 auto 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 14, flexWrap: "wrap" }, back: { display: "inline-block", marginBottom: 12, color: dy.muted, textDecoration: "none", fontSize: 13 }, eyebrow: { margin: "0 0 7px", color: dy.accent, fontSize: 12, fontWeight: 900, letterSpacing: ".14em" }, title: { margin: 0, fontSize: "clamp(36px,6vw,60px)", letterSpacing: "-.05em", lineHeight: 1.02 }, subtitle: { margin: "8px 0 0", color: dy.muted }, actions: { display: "flex", gap: 8, flexWrap: "wrap" },
-    primary: { minHeight: 42, display: "inline-grid", placeItems: "center", padding: "0 13px", borderRadius: 10, background: dy.accent, color: dy.accentContrast, textDecoration: "none", fontWeight: 900, fontSize: 13 }, secondary: { minHeight: 42, padding: "0 13px", border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.surface, color: dy.text, fontWeight: 850, cursor: "pointer" }, secondaryLink: { minHeight: 40, display: "inline-grid", placeItems: "center", padding: "0 12px", border: `1px solid ${dy.border}`, borderRadius: 9, background: dy.surface2, color: dy.text, textDecoration: "none", fontWeight: 850, fontSize: 12 },
-    freezeBanner: { maxWidth: 1320, margin: "0 auto 10px", padding: 17, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 18, flexWrap: "wrap", border: `1px solid ${dy.border}`, borderRadius: 16, background: `linear-gradient(135deg,${dy.surface},${dy.surface2})` }, freezeBannerReady: { borderColor: dy.accent, background: `linear-gradient(135deg,${dy.surface},${dy.accentSoft})` }, freezeLabel: { display: "block", marginBottom: 5, color: dy.accent, fontSize: 12, fontWeight: 950, letterSpacing: ".12em" }, freezeTitle: { display: "block", fontSize: 20 }, freezeText: { maxWidth: 850, margin: "5px 0 0", color: dy.muted, fontSize: 13, lineHeight: 1.55 }, freezeScore: { minWidth: 92, minHeight: 58, display: "grid", placeItems: "center", padding: "0 14px", borderRadius: 13, background: dy.input, border: `1px solid ${dy.border}`, color: dy.accent, fontWeight: 950 },
-    summary: { maxWidth: 1320, margin: "0 auto 10px", display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }, metric: { minHeight: 90, padding: 13, display: "grid", alignContent: "center", gap: 4, border: `1px solid ${dy.border}`, borderRadius: 12, background: dy.surface, color: dy.muted },
-    grid: { maxWidth: 1320, margin: "0 auto", display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(360px,.72fr)", gap: 10, alignItems: "start" }, panel: { padding: 14, display: "grid", gap: 12, border: `1px solid ${dy.border}`, borderRadius: 14, background: dy.surface }, panelHead: { display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", color: dy.muted, fontSize: 13 }, releaseBadge: { alignSelf: "flex-start", padding: "6px 8px", border: `1px solid ${dy.border}`, borderRadius: 999, background: dy.input, color: dy.accent, fontSize: 11, fontWeight: 950, letterSpacing: ".05em" }, list: { display: "grid", gap: 7 }, row: { minHeight: 70, padding: "10px 11px", display: "grid", gridTemplateColumns: "10px minmax(0,1fr) auto", alignItems: "center", gap: 10, border: `1px solid ${dy.border}`, borderRadius: 11, background: dy.surface2 }, dot: { width: 8, height: 8, borderRadius: 999 }, detail: { margin: "3px 0 0", color: dy.muted, fontSize: 12, lineHeight: 1.45 }, loadingRow: { padding: 18, color: dy.muted, textAlign: "center" },
-    gates: { display: "grid", gap: 7 }, gate: { width: "100%", minHeight: 74, padding: 11, display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", alignItems: "start", gap: 10, textAlign: "left", border: `1px solid ${dy.border}`, borderRadius: 11, background: dy.surface2, color: dy.text, cursor: "pointer" }, gateDone: { borderColor: dy.accent, background: dy.accentSoft }, gateCheck: { width: 25, height: 25, display: "grid", placeItems: "center", border: `1px solid ${dy.border}`, borderRadius: 8, background: dy.input, color: dy.accentContrast, fontWeight: 950 }, gateCheckDone: { background: dy.accent, borderColor: dy.accent },
-    next: { maxWidth: 1320, margin: "10px auto 0", padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", border: `1px solid ${dy.border}`, borderRadius: 14, background: dy.surface2, color: dy.muted, fontSize: 13 },
-};

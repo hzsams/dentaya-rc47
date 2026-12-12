@@ -1,0 +1,122 @@
+.case-register {
+  min-height:100%;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  background:var(--dy-surface);
+  color:var(--dy-text);
+  font:calc(13px * var(--dy-font-scale,1))/1.45 "Segoe UI", system-ui, sans-serif;
+}
+.case-register .cases-header,
+.case-register .case-toolbar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding:7px 12px;
+  min-height:41px;
+  border-bottom:1px solid var(--dy-border);
+}
+.case-register .cases-header { background:var(--dy-surface2) }
+.case-register .cases-header h1 { margin:0; font-size:15px; font-weight:650 }
+.case-register-back {
+  padding-inline-end:9px;
+  border-inline-end:1px solid var(--dy-border);
+  color:var(--dy-muted);
+}
+.case-register-actions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-inline-start:auto }
+.case-register-action {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  min-height:27px;
+  padding:3px 8px;
+  background:var(--dy-surface);
+  color:var(--dy-text);
+  border:1px solid var(--dy-border);
+  border-radius:3px;
+  text-decoration:none;
+  cursor:pointer;
+}
+.case-register-action:hover { background:var(--dy-accent-soft) }
+.case-register-primary,
+.case-register-primary:hover {
+  border-color:var(--dy-accent);
+  background:var(--dy-accent);
+  color:var(--dy-accent-contrast);
+  font-weight:600;
+}
+.case-register-action:disabled { opacity:.6; cursor:default }
+.case-register .case-toolbar :is(input,select) {
+  min-height:29px;
+  max-width:100%;
+  padding:4px 8px;
+  border:1px solid var(--dy-border);
+  border-radius:3px;
+  background:var(--dy-input);
+  color:inherit;
+  font:inherit;
+}
+.case-register .case-toolbar input { width:min(100%, 390px) }
+.case-register-table { flex:1; min-width:0; overflow:auto; max-height:calc(100dvh - 172px) }
+.case-register-table table { width:100%; min-width:790px; border-collapse:collapse; text-align:start }
+.case-register-table :is(th,td) {
+  padding:5px 10px;
+  border-bottom:1px solid var(--dy-border);
+  text-align:start;
+  vertical-align:middle;
+}
+.case-register-table th {
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--dy-surface2);
+  font-weight:600;
+  white-space:nowrap;
+}
+.case-register-table td:first-child { padding:0; min-width:155px; width:21% }
+.case-register-table tbody tr:hover { background:var(--dy-accent-soft) }
+.case-register-open { display:grid; gap:1px; min-height:36px; padding:5px 10px; text-decoration:none }
+.case-register-open strong { font-weight:650 }
+.case-register-open small { color:var(--dy-muted); overflow-wrap:anywhere }
+.case-register-open:hover strong { text-decoration:underline }
+.case-register-state {
+  display:inline-flex;
+  gap:6px;
+  align-items:center;
+  white-space:nowrap;
+}
+.case-register-state::before {
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--dy-accent);
+}
+.case-register-state:is([data-status=delivered],[data-status=ready])::before { background:light-dark(#23704a,#71c39a) }
+.case-register-state[data-status=approval]::before { background:light-dark(#9c5c13,#e8bd73) }
+.case-register-state[data-status=cancelled]::before { background:var(--dy-muted) }
+.case-register-price { font-variant-numeric:tabular-nums; white-space:nowrap }
+.case-register-status {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:7px 14px;
+  padding:5px 12px;
+  background:var(--dy-surface2);
+  border-top:1px solid var(--dy-border);
+  color:var(--dy-muted);
+  font-size:.92em;
+}
+.case-register-status strong { margin-inline-end:2px; color:var(--dy-text); font-variant-numeric:tabular-nums }
+.case-register-result { margin-inline-start:auto }
+.case-register :is(button,a,input,select,textarea):focus-visible { outline:2px solid var(--dy-accent); outline-offset:1px }
+.case-register-open:focus-visible { outline-offset:-2px }
+.case-register-empty,
+.case-register-notice { margin:0; padding:9px 12px; color:var(--dy-muted) }
+.case-register-notice { border-bottom:1px solid var(--dy-border) }
+
+@media(max-width:720px) {
+  .case-register-actions { margin-inline-start:0 }
+  .case-register .case-modal-grid { grid-template-columns:minmax(0,1fr) !important }
+}

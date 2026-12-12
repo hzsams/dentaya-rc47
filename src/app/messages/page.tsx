@@ -4,12 +4,11 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getActiveMembership } from "@/lib/workspace-membership";
-import EmptyStateCard from "@/app/EmptyStateCard";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { useWorkspaceSession } from '@/app/WorkspaceSession';
 import CourierShipmentNotes from './CourierShipmentNotes';
@@ -17,7 +16,8 @@ import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { requestIdentity, type RequestIdentity } from "@/lib/workflow-safety";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
-import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import "./messages.css";
 type Org = {
     id: string;
     name: string;
@@ -365,108 +365,89 @@ function OrganizationMessages() {
     const caseMap = useMemo(() => new Map(cases.map(c => [c.id, c])), [cases]);
     const unreadCount = conversations.filter(unread).length;
     if (loading) return <LoadingExperience title="Mesajlar yükleniyor…"/>;
-    return <UiNode as="main" ref={pageRef} className="messages-page" style={ui.page}>
-    <ConnectionStatus />
-    <style>{`
-      *{box-sizing:border-box}
-      @keyframes msgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-      .message-bubble{animation:msgIn var(--dy-motion-normal,240ms) ease both}
-      .thread-row{transition:transform var(--dy-motion-fast,150ms),border-color var(--dy-motion-fast,150ms),background var(--dy-motion-fast,150ms)}
-      .thread-row:hover{transform:translateX(3px);border-color:var(--dy-accent,#6de2cf)!important}
-      .message-shell{height:var(--message-shell-height,calc(100dvh - 390px));min-height:0;min-width:0}
-      .message-shell>*{min-width:0;min-height:0}.chat-panel{height:100%}.message-history>*{flex-shrink:0}
-      @media(min-width:1101px){.message-page-header{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:14px!important}.message-page-header h1{font-size:clamp(26px,2.6vw,38px)!important}}
-      @media(max-width:900px){.message-shell{grid-template-columns:1fr!important;height:auto}.thread-list{max-height:230px!important}.chat-panel{height:min(700px,80dvh);min-height:430px!important}.context-bar{grid-template-columns:1fr!important}.message-page-header{gap:14px!important}}
-      @media(max-width:600px){.message-composer{grid-template-columns:1fr!important}.message-composer button{min-height:44px!important;width:100%!important}.message-bubble{max-width:92%!important}.chat-panel{height:650px}.channel-state{max-width:120px;text-align:end}.message-page-header h1{font-size:28px!important}}
-    `}</style>
-
-    <UiNode as="header" className="message-page-header" style={ui.header}>
-      <UiNode as="div">
-        <Link href={org?.org_type === "laboratory" ? "/lab" : "/clinic"} style={ui.back}>← {org?.org_type === "laboratory" ? "Laboratuvar Merkezi" : "Klinik Merkezi"}</Link>
-        <UiNode as="p" style={ui.eyebrow}>KLİNİK ↔ LAB İLETİŞİMİ</UiNode>
-        <UiNode as="h1" style={ui.title}>Hekim ↔ Teknisyen Mesajları</UiNode>
-        <UiNode as="p" style={ui.subtitle}>Doktor ve teknisyen konuşmalarını kurum bazında düzenli tut; teknik mesajı gerektiğinde doğrudan bir vakaya bağla.</UiNode>
-      </UiNode>
-      <UiNode as="div" style={ui.headerActions}>
-        <UiNode as="div" style={ui.unreadSummary}><UiNode as="span">Okunmamış</UiNode><UiNode as="strong">{unreadCount}</UiNode></UiNode>
-        {org?.org_type === "clinic" && <Link href="/labs" style={ui.secondaryLink}>Laboratuvarlar</Link>}
-        <Link href="/cases" style={ui.primaryLink}>{uiText("Vakalar")}</Link>
-      </UiNode>
-    </UiNode>
-
-    {notice && <UiNode as="div" style={ui.notice}>{notice}</UiNode>}
-
-    <UiNode as="section" ref={shellRef} className="message-shell" style={ui.shell}>
-      <UiNode as="aside" className="thread-list" style={ui.list}>
-        <UiNode as="div" style={ui.listHead}><UiNode data-dy-copy-stack as="div"><UiNode as="strong">Sohbetler</UiNode><UiNode as="span">{conversations.length} kurum kanalı</UiNode></UiNode></UiNode>
-        <UiNode as="div" style={ui.searchBox}><UiNode as="span">⌕</UiNode><UiNode as="input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Kurum ara…" style={ui.search}/></UiNode>
-        <UiNode as="div" style={ui.threadStack}>
-          {filtered.map(c => {
-            const cp = counterpart(c), active = c.id === selectedId;
-            return <UiNode as="button" key={c.id} type="button" className="thread-row" onClick={() => setSelectedId(c.id)} style={{ ...ui.thread, background: active ? dy.accentSoft : dy.surface2, borderColor: active ? dy.accent : dy.border }}>
-              <UiNode as="div" style={ui.avatar}><UserText>{(cp?.name ?? "?").slice(0, 2).toUpperCase()}</UserText></UiNode>
-              <UiNode data-dy-copy-stack as="div" style={ui.threadCopy}><UiNode as="strong"><UserText>{cp?.name ?? uiText("Kurum")}</UserText></UiNode><UiNode as="span">{cp?.org_type === "laboratory" ? uiText("Laboratuvar") : uiText("Klinik")} · {relative(c.last_message_at)}</UiNode></UiNode>
-              {unread(c) && !active && <UiNode as="span" style={ui.unreadDot}/>} 
-            </UiNode>;
-        })}
+    const canCompose = selected?.status === "active";
+    return <UiNode as="main" ref={pageRef} className="messages-page">
+        <ConnectionStatus />
+        <UiNode as="header" className="message-page-header">
+            <UiNode as="h1">{uiText("Mesajlar")}</UiNode>
+            <UiNode as="div" className="message-page-actions">
+                {org?.org_type === "clinic" && <Link href="/labs">Laboratuvarlar</Link>}
+                <Link href="/cases">{uiText("Vakalar")}</Link>
+            </UiNode>
         </UiNode>
-        {!filtered.length && <UiNode as="div" style={ui.emptySide}>Henüz kurum sohbeti yok.</UiNode>}
-      </UiNode>
-
-      <UiNode as="section" className="chat-panel" style={ui.chat}>
-        {selected && org ? <>
-          <UiNode as="div" style={ui.chatHead}>
-            <UiNode as="div" style={ui.chatIdentity}>
-              <UiNode as="div" style={ui.avatarLarge}><UserText>{(selectedCounterpart?.name ?? "?").slice(0, 2).toUpperCase()}</UserText></UiNode>
-              <UiNode data-dy-copy-stack as="div"><UiNode as="strong"><UserText>{selectedCounterpart?.name ?? uiText("Kurum")}</UserText></UiNode><UiNode as="span">{selectedCounterpart?.org_type === "laboratory" ? "Laboratuvar ekibi" : "Klinik ekibi"}</UiNode></UiNode>
-            </UiNode>
-            <UiNode as="div" className="channel-state" style={ui.channelState}>{selected.status === "active" ? "● Güvenli kurum iletişimi" : copy("Arşivlenmiş sohbet · salt okunur")}</UiNode>
-          </UiNode>
-
-          <UiNode as="div" className="context-bar" style={ui.contextBar}>
-            <UiNode as="div"><UiNode as="span" style={ui.contextLabel}>İLGİLİ VAKA</UiNode><UiNode as="p" style={ui.contextHelp}>Teknik mesajı ilgili vakaya bağla. Böylece dosya, revizyon ve konuşma aynı iş kaydında bulunur.</UiNode></UiNode>
-            <UiNode as="select" value={contextCaseId} onChange={e => setContextCaseId(e.target.value)} style={ui.contextSelect}>
-              <UiNode as="option" value="">Genel konuşma</UiNode>
-              {cases.map(c => <UiNode as="option" key={c.id} value={c.id}>{c.case_number} · <UserText>{c.patient_reference}</UserText> · <UserText>{c.title}</UserText></UiNode>)}
-            </UiNode>
-          </UiNode>
-
-          <UiNode as="div" ref={historyRef} className="message-history" role="region" aria-label={uiText("Mesajlar")} style={ui.messageArea} aria-busy={threadLoading}>
-            {messagePage.id === selectedId && messagePage.hasOlder && <UiNode as="button" type="button" disabled={threadLoading} onClick={() => void loadMessages(selectedId, true)} style={ui.template}>{copy("Önceki mesajları yükle")}</UiNode>}
-            {threadLoading && !messages.length && <UiNode as="p" role="status">Mesajlar yükleniyor…</UiNode>}
-            {messages.map(m => {
-                const mine = m.sender_org_id === org.id;
-                const ctx = m.context_case_id ? caseMap.get(m.context_case_id) : null;
-                return <UiNode as="div" key={m.id} className="message-bubble" style={{ ...ui.messageRow, justifyContent: mine ? "flex-end" : "flex-start" }}>
-                <UiNode as="div" style={{ ...ui.bubble, background: mine ? dy.accentSoft : dy.surface2, borderColor: mine ? dy.accent : dy.border }}>
-                  <UiNode as="div" style={ui.msgMeta}>
-                    <UiNode as="strong">{mine ? "Siz" : m.sender_name ?? "Kullanıcı"}</UiNode>
-                    <UiNode as="span">{roleLabel(m.sender_role)}</UiNode>
-                    <UiNode as="span">{fmt(m.created_at, intlLocale())}</UiNode>
-                  </UiNode>
-                  {ctx && <Link href={`/cases/${ctx.id}`} style={ui.caseChip}>{ctx.case_number} · {ctx.title}</Link>}
-                  <UiNode as="div" style={ui.body}><UserText>{m.body}</UserText></UiNode>
+        {notice && <UiNode as="p" className="message-notice" role="alert">{notice}</UiNode>}
+        <UiNode as="section" ref={shellRef} className="message-shell">
+            <UiNode as="aside" className="thread-list" aria-label="Sohbetler">
+                <UiNode as="div" className="message-list-tools">
+                    <UiNode as="label" htmlFor="dentaya-message-search">Kurum ara…</UiNode>
+                    <UiNode as="input" id="dentaya-message-search" type="search" value={search} onChange={e => setSearch(e.target.value)}/>
                 </UiNode>
-              </UiNode>;
-            })}
-            {!threadLoading && !messages.length && <UiNode data-dy-copy-stack as="div" style={ui.emptyChat}><UiNode as="strong">İlk mesajı gönder.</UiNode><UiNode as="span">Genel koordinasyon için normal mesaj gönder; teknik ayrıntılarda ilgili vakayı seç.</UiNode></UiNode>}
-          </UiNode>
-
-          <UiNode as="div" style={ui.templateRow}>{TEMPLATES.map(t => <UiNode as="button" key={t} type="button" onClick={() => setDraft(t)} style={ui.template}>{t}</UiNode>)}</UiNode>
-
-          <UiNode as="div" className="message-composer" style={ui.composer}>
-            <UiNode as="textarea" maxLength={4000} disabled={selected.status !== "active"} value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229) {
-            e.preventDefault();
-            void send();
-        } }} placeholder="Mesaj yaz… Enter ile gönder, Shift+Enter ile yeni satır aç." style={ui.textarea}/>
-            <UiNode as="button" type="button" disabled={sending || !threadReady || !draft.trim() || selected.status !== "active"} onClick={() => void send()} style={{ ...ui.send, opacity: sending || !threadReady || !draft.trim() ? .55 : 1 }}>{sending ? "Gönderiliyor…" : uiText("Gönder")}</UiNode>
-          </UiNode>
-        </> : <UiNode as="div" style={{ padding: 18 }}><EmptyStateCard eyebrow="HEKİM ↔ TEKNİSYEN" title={conversations.length === 0 ? "Henüz kurum sohbeti yok" : "Bir sohbet seç"} description={conversations.length === 0
-                ? "Klinik ve laboratuvar aynı vakaya bağlandığında mesajlaşma kanalı burada görünür. Teknik konuşmaları mümkün olduğunda vaka üzerinden sürdür."
-                : "Soldaki listeden klinik veya laboratuvar sohbetini seç."} actionLabel={conversations.length === 0 ? "Vakalara Git" : undefined} actionHref={conversations.length === 0 ? "/cases" : undefined} secondaryLabel="Başlangıç Rehberi" secondaryHref="/start"/></UiNode>}
-      </UiNode>
-    </UiNode>
-  </UiNode>;
+                <UiNode as="div" className="message-thread-heading"><UiNode as="strong">Sohbetler</UiNode><UiNode as="span">{uiText("Okunmamış")}: {unreadCount}</UiNode></UiNode>
+                <UiNode as="div" className="message-thread-stack">
+                    {filtered.map(c => {
+                        const cp = counterpart(c);
+                        return <UiNode as="button" key={c.id} type="button" className="thread-row" aria-pressed={c.id === selectedId}
+                            data-unread={unread(c)} onClick={() => setSelectedId(c.id)}>
+                            <UiNode as="strong"><UserText>{cp?.name ?? uiText("Kurum")}</UserText></UiNode>
+                            <UiNode as="span">{cp?.org_type === "laboratory" ? uiText("Laboratuvar") : uiText("Klinik")}</UiNode>
+                            <UiNode as="time" dateTime={c.last_message_at}>{fmt(c.last_message_at, intlLocale())}</UiNode>
+                        </UiNode>;
+                    })}
+                    {!filtered.length && <UiNode as="p" className="message-empty">{search.trim() ? "Kurum bulunamadı." : "Henüz kurum sohbeti yok."}</UiNode>}
+                </UiNode>
+            </UiNode>
+            <UiNode as="section" className="chat-panel">
+                {selected && org ? <>
+                    <UiNode as="div" className="message-thread-toolbar">
+                        <UiNode as="div" className="message-thread-title">
+                            <UiNode as="h2"><UserText>{selectedCounterpart?.name ?? uiText("Kurum")}</UserText></UiNode>
+                            {!canCompose && <UiNode as="span" className="channel-state">{copy("Arşivlenmiş sohbet · salt okunur")}</UiNode>}
+                        </UiNode>
+                        <UiNode as="label" className="context-bar">İlgili vaka
+                            <UiNode as="select" value={contextCaseId} disabled={!canCompose} onChange={e => setContextCaseId(e.target.value)}>
+                                <UiNode as="option" value="">Genel konuşma</UiNode>
+                                {cases.map(c => <UiNode as="option" key={c.id} value={c.id}>{c.case_number} · <UserText>{c.patient_reference}</UserText> · <UserText>{c.title}</UserText></UiNode>)}
+                            </UiNode>
+                        </UiNode>
+                    </UiNode>
+                    <UiNode as="div" ref={historyRef} className="message-history" role="region" aria-label={uiText("Mesajlar")} aria-busy={threadLoading} tabIndex={0}>
+                        {messagePage.id === selectedId && messagePage.hasOlder && <UiNode as="button" className="message-load-older" type="button" disabled={threadLoading} onClick={() => void loadMessages(selectedId, true)}>{copy("Önceki mesajları yükle")}</UiNode>}
+                        {threadLoading && !messages.length && <UiNode as="p" role="status" className="message-empty">Mesajlar yükleniyor…</UiNode>}
+                        {messages.map(m => {
+                            const mine = m.sender_org_id === org.id;
+                            const ctx = m.context_case_id ? caseMap.get(m.context_case_id) : null;
+                            return <UiNode as="article" key={m.id} className="message-bubble" data-sent={mine}>
+                                <UiNode as="header" className="message-entry-meta">
+                                    <UiNode as="strong">{mine ? "Siz" : <UserText>{m.sender_name ?? uiText("Kullanıcı")}</UserText>}</UiNode>
+                                    <UiNode as="span">{roleLabel(m.sender_role)}</UiNode>
+                                    <UiNode as="time" dateTime={m.created_at}>{fmt(m.created_at, intlLocale())}</UiNode>
+                                </UiNode>
+                                {ctx && <Link href={`/cases/${ctx.id}`} className="message-case-link">{ctx.case_number} · <UserText>{ctx.title}</UserText></Link>}
+                                <UiNode as="div" className="message-entry-body"><UserText>{m.body}</UserText></UiNode>
+                            </UiNode>;
+                        })}
+                        {!threadLoading && !messages.length && <UiNode as="p" className="message-empty">{canCompose ? "İlk mesajı gönder." : "Henüz mesaj yok"}</UiNode>}
+                    </UiNode>
+                    <UiNode as="div" className="message-compose-tools">
+                        <UiNode as="select" aria-label="Kısayollar" value="" disabled={!canCompose} onChange={e => { if (e.currentTarget.value) setDraft(e.currentTarget.value); }}>
+                            <UiNode as="option" value="">Kısayollar</UiNode>
+                            {TEMPLATES.map(t => <UiNode as="option" key={t} value={t}>{t}</UiNode>)}
+                        </UiNode>
+                        <UiNode as="span">{draft.length} / 4000</UiNode>
+                    </UiNode>
+                    <UiNode as="div" className="message-composer">
+                        <UiNode as="textarea" aria-label="Mesaj" maxLength={4000} disabled={!canCompose} value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => {
+                            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
+                                e.preventDefault();
+                                void send();
+                            }
+                        }} placeholder="Mesaj yaz… Enter ile gönder, Shift+Enter ile yeni satır aç."/>
+                        <UiNode as="button" className="message-send" type="button" disabled={sending || !threadReady || !draft.trim() || !canCompose} onClick={() => void send()}>{sending ? "Gönderiliyor…" : uiText("Gönder")}</UiNode>
+                    </UiNode>
+                </> : <UiNode as="p" className="message-empty">{conversations.length ? "Bir sohbet seç" : "Klinik ve laboratuvar aynı vakaya bağlandığında mesajlaşma kanalı burada görünür. Teknik konuşmaları mümkün olduğunda vaka üzerinden sürdür."}</UiNode>}
+            </UiNode>
+        </UiNode>
+    </UiNode>;
 }
 function messageOrder(a: Message, b: Message) { return a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id); }
 function roleLabel(role: string | null) {
@@ -487,13 +468,3 @@ function fmt(v: string, localeTag: string = "tr-TR") { try {
 catch {
     return v;
 } }
-function relative(v: string) { const m = (Date.now() - new Date(v).getTime()) / 60000; if (m < 2)
-    return "şimdi"; if (m < 60)
-    return `${Math.floor(m)} dk önce`; if (m < 1440)
-    return `${Math.floor(m / 60)} sa önce`; return fmt(v); }
-const ui: Record<string, CSSProperties> = {
-    page: { minHeight: "100vh", padding: "24px clamp(18px,3.5vw,48px) 52px", background: dy.bg, color: dy.text, fontFamily: "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", fontSize: 15 }, center: { width: "min(720px,100%)", margin: "100px auto", padding: 28, border: `1px solid ${dy.border}`, borderRadius: dy.radius, background: dy.surface, textAlign: "center" },
-    header: { maxWidth: 1460, margin: "0 auto 20px", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 22, flexWrap: "wrap" }, back: { color: dy.muted, textDecoration: "none", fontSize: 14 }, eyebrow: { margin: "14px 0 7px", color: dy.accent, fontSize: 14, fontWeight: 900, letterSpacing: ".15em" }, title: { margin: "0 0 9px", fontSize: "clamp(38px,5vw,58px)", lineHeight: 1, letterSpacing: "-.045em" }, subtitle: { maxWidth: 820, margin: 0, color: dy.muted, fontSize: 15, lineHeight: 1.65 }, headerActions: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, primaryLink: { minHeight: 42, display: "grid", placeItems: "center", padding: "0 14px", borderRadius: 11, background: dy.accent, color: dy.accentContrast, textDecoration: "none", fontWeight: 900, fontSize: 14 }, secondaryLink: { minHeight: 42, display: "grid", placeItems: "center", padding: "0 14px", borderRadius: 11, border: `1px solid ${dy.border}`, background: dy.surface, color: dy.text, textDecoration: "none", fontWeight: 850, fontSize: 14 }, unreadSummary: { height: 42, padding: "0 11px", display: "flex", alignItems: "center", gap: 8, border: `1px solid ${dy.border}`, borderRadius: 11, background: dy.surface, color: dy.muted, fontSize: 14 }, notice: { maxWidth: 1460, margin: "0 auto 12px", padding: "12px 14px", border: `1px solid ${dy.border}`, borderRadius: 12, background: dy.surface2, color: dy.muted, fontSize: 14 },
-    shell: { maxWidth: 1460, margin: "0 auto", display: "grid", gridTemplateColumns: "340px minmax(0,1fr)", gap: 12, minHeight: 0 }, list: { minHeight: 0, maxHeight: "100%", overflowY: "auto", padding: 11, border: `1px solid ${dy.border}`, borderRadius: 17, background: dy.surface, backdropFilter: dy.backdrop }, listHead: { padding: "7px 6px 11px", display: "flex", justifyContent: "space-between" }, searchBox: { height: 43, display: "flex", alignItems: "center", gap: 8, padding: "0 10px", marginBottom: 9, border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.input, color: dy.accent }, search: { width: "100%", border: 0, outline: "none", background: "transparent", color: dy.text, fontSize: 14 }, threadStack: { display: "grid", gap: 7 }, thread: { width: "100%", minHeight: 68, padding: 10, display: "flex", alignItems: "center", gap: 10, border: "1px solid", borderRadius: 13, color: dy.text, cursor: "pointer" }, avatar: { width: 45, height: 45, flex: "0 0 45px", display: "grid", placeItems: "center", borderRadius: 13, background: dy.input, border: `1px solid ${dy.border}`, color: dy.accent, fontSize: 14, fontWeight: 900 }, threadCopy: { minWidth: 0, flex: 1, display: "grid", gap: 4, textAlign: "left", overflow: "hidden" }, threadCopyStrong: { fontSize: 14 }, unreadDot: { width: 9, height: 9, borderRadius: 999, background: dy.accent, boxShadow: `0 0 0 4px ${dy.accentSoft}` }, emptySide: { padding: 20, textAlign: "center", color: dy.muted },
-    chat: { minHeight: 0, display: "grid", gridTemplateRows: "auto auto minmax(0,1fr) auto auto", overflow: "hidden", border: `1px solid ${dy.border}`, borderRadius: 17, background: dy.surface, backdropFilter: dy.backdrop }, chatHead: { minHeight: 72, padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, borderBottom: `1px solid ${dy.border}` }, chatIdentity: { display: "flex", alignItems: "center", gap: 11, minWidth: 0, overflowWrap: "anywhere" }, avatarLarge: { width: 48, height: 48, display: "grid", placeItems: "center", borderRadius: 14, background: dy.accentSoft, color: dy.accent, fontWeight: 900 }, channelState: { color: dy.accent, fontSize: 14, fontWeight: 800 }, contextBar: { padding: "10px 14px", display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(260px,.65fr)", alignItems: "center", gap: 12, borderBottom: `1px solid ${dy.border}`, background: dy.surface2 }, contextLabel: { color: dy.accent, fontSize: 14, fontWeight: 900, letterSpacing: ".1em" }, contextHelp: { margin: "4px 0 0", color: dy.muted, fontSize: 14 }, contextSelect: { minWidth: 0, maxWidth: "100%", minHeight: 40, padding: "0 9px", borderRadius: 9, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, fontSize: 14 }, messageArea: { minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", scrollbarGutter: "stable", padding: 18, display: "flex", flexDirection: "column", gap: 11 }, messageRow: { display: "flex" }, bubble: { maxWidth: "min(760px,78%)", padding: "11px 13px", border: "1px solid", borderRadius: 15, boxShadow: `0 6px 20px ${dy.shadow}` }, msgMeta: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 7, color: dy.muted, fontSize: 13 }, caseChip: { display: "inline-block", marginBottom: 7, padding: "5px 7px", borderRadius: 8, background: dy.input, color: dy.accent, textDecoration: "none", fontSize: 14, fontWeight: 850 }, body: { whiteSpace: "pre-wrap", fontSize: 15, lineHeight: 1.58, overflowWrap: "anywhere", wordBreak: "break-word" }, emptyChat: { minHeight: 0, flex: 1, display: "grid", placeItems: "center", alignContent: "center", gap: 7, textAlign: "center", color: dy.muted, padding: 25 }, templateRow: { padding: "8px 12px", display: "flex", gap: 6, overflowX: "auto", borderTop: `1px solid ${dy.border}` }, template: { flexShrink: 0, minHeight: 34, padding: "0 10px", whiteSpace: "nowrap", border: `1px solid ${dy.border}`, borderRadius: 999, background: dy.surface2, color: dy.muted, fontSize: 14, cursor: "pointer" }, composer: { padding: 12, display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 9, borderTop: `1px solid ${dy.border}` }, textarea: { minHeight: 60, maxHeight: 150, padding: "10px 12px", resize: "vertical", borderRadius: 11, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, outline: "none", fontSize: 14, lineHeight: 1.5 }, send: { minWidth: 110, border: 0, borderRadius: 11, background: dy.accent, color: dy.accentContrast, fontWeight: 900, fontSize: 14, cursor: "pointer" },
-};

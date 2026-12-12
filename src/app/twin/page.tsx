@@ -3,12 +3,14 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useMemo, useState, type CSSProperties, } from "react";
+import { useEffect, useMemo, useState, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import "../pilot-check/checks-desktop.css";
+import "./twin-register.css";
 import { getActiveMembership } from "@/lib/workspace-membership";
-import { dy, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 type Patient = {
     id: string;
     external_ref: string | null;
@@ -210,288 +212,68 @@ export default function DentalTwinPage() {
     const totalLongitudinal = useMemo(() => patients.filter((patient) => scans.filter((scan) => scan.patient_id ===
         patient.id).length >= 2).length, [patients, scans]);
     if (loading) return <LoadingExperience title="Dental Twin hazırlanıyor…"/>;
-    return (<UiNode as="main" style={styles.page}>
-      <style>
-        {`
-          * { box-sizing: border-box; }
-
-          @keyframes twinEnter {
-            from {
-              opacity: 0;
-              transform: translateY(var(--dy-motion-distance, 8px));
-            }
-            to {
-              opacity: 1;
-              transform: none;
-            }
-          }
-
-          .twin-card {
-            animation: twinEnter var(--dy-motion-normal, 240ms) ease both;
-            transition:
-              transform var(--dy-motion-fast, 150ms) ease,
-              border-color var(--dy-motion-fast, 150ms) ease,
-              box-shadow var(--dy-motion-fast, 150ms) ease;
-          }
-
-          .twin-card:hover {
-            transform: translateY(-3px);
-            border-color: var(--dy-accent, #6de2cf) !important;
-            box-shadow: 0 16px 42px rgba(0,0,0,.22);
-          }
-
-          @media (max-width: 850px) {
-            .twin-hero {
-              grid-template-columns: 1fr !important;
-            }
-
-            .twin-stats {
-              grid-template-columns: repeat(2, 1fr) !important;
-            }
-          }
-        `}
-      </style>
-
-      <UiNode as="header" style={styles.header}>
-        <UiNode as="div">
-          <Link href="/" style={styles.back}>
-            ← Ana panel
-          </Link>
-
-          <UiNode as="p" style={styles.eyebrow}>
-            DENTAYA · DENTAL TWIN
-          </UiNode>
-
-          <UiNode as="h1" style={styles.title}>
-            Hastanın dijital ağız
-            geçmişine tek yerden gir.
-          </UiNode>
-
-          <UiNode as="p" style={styles.subtitle}>
-            Diş bazlı kayıtları,
-            zaman içindeki taramaları,
-            3D karşılaştırmaları ve
-            yüzey notlarını hastaya
-            bağlı tek bir zaman
-            çizgisinde yönet.
-          </UiNode>
-        </UiNode>
-
-        <UiNode as="div" style={styles.headerActions}>
-          <Link href="/patients" style={styles.secondary}>
-            Hasta Yönetimi
-          </Link>
-
-          <Link href="/scans" style={styles.primary}>
-            3D Tarama Merkezi
-          </Link>
-        </UiNode>
-      </UiNode>
-
-      {notice && (<UiNode as="div" style={styles.notice}>
-          {notice}
-        </UiNode>)}
-
-      <UiNode as="section" className="twin-stats" style={styles.stats}>
-        <Stat label={uiText("Hasta")} value={patients.length} detail="Dental Twin erişilebilir"/>
-
-        <Stat label="Zaman İçinde Dental Twin" value={totalLongitudinal} detail="2+ tarama kaydı"/>
-
-        <Stat label="Tarama" value={scans.length} detail="3D / zaman içi kayıt"/>
-
-        <Stat label="Yüzey Notu" value={annotations.length} detail="3D işaret / annotation"/>
-      </UiNode>
-
-      <UiNode as="section" className="twin-hero" style={styles.explainer}>
-        <UiNode as="div" style={styles.explainerMain}>
-          <UiNode as="p" style={styles.eyebrow}>
-            NASIL ÇALIŞIR?
-          </UiNode>
-
-          <UiNode as="h2" style={styles.sectionTitle}>
-            Hasta → kayıt → tarama
-            → karşılaştırma.
-          </UiNode>
-
-          <UiNode as="p" style={styles.subtitle}>
-            Ana panelden Dental
-            Twin&apos;e gir, hastayı seç
-            ve tek tıkla o hastanın
-            tarama zaman çizelgesine
-            geç. Aynı ark için birden
-            fazla tarama varsa 3D
-            zaman karşılaştırması
-            otomatik kullanılabilir.
-          </UiNode>
-        </UiNode>
-
-        <UiNode as="div" style={styles.steps}>
-          <Step number="01" title={uiText("Hasta")} text="Hasta kimliği ve dental kayıt omurgası."/>
-
-          <Step number="02" title="Twin" text="Diş kayıtları, tarama sayısı ve uzun dönem durum."/>
-
-          <Step number="03" title="3D" text="STL/PLY görüntüleme, eski-yeni karşılaştırma ve yüzey notları."/>
-        </UiNode>
-      </UiNode>
-
-      <UiNode as="section" style={styles.directory}>
-        <UiNode as="div" style={styles.sectionHead}>
-          <UiNode as="div">
-            <UiNode as="p" style={styles.eyebrow}>
-              HASTA TWIN&apos;LERİ
+    return <UiNode as="main" className="dentaya-checks twin-register">
+        <UiNode as="header" className="checks-header">
+            <UiNode as="h1">Dental Twin</UiNode>
+            <UiNode as="div" className="checks-actions">
+                <Link href="/patients">Hasta Yönetimi</Link>
+                <Link href="/scans">3D Tarama Merkezi</Link>
             </UiNode>
-
-            <UiNode as="h2" style={styles.sectionTitle}>
-              Bir hasta seç
+        </UiNode>
+        {notice && <UiNode as="p" role="alert" className="checks-hint">{notice}</UiNode>}
+        <UiNode as="section" className="checks-pane">
+            <UiNode as="div" className="twin-tools">
+                <UiNode as="label">Hasta adı veya referans ara
+                    <UiNode as="input" type="search" value={search} onChange={event => setSearch(event.target.value)}/>
+                </UiNode>
+                <UiNode as="dl">
+                    <UiNode as="dt">{uiText("Hasta")}</UiNode><UiNode as="dd">{patients.length}</UiNode>
+                    <UiNode as="dt">2+ tarama kaydı</UiNode><UiNode as="dd">{totalLongitudinal}</UiNode>
+                    <UiNode as="dt">Tarama</UiNode><UiNode as="dd">{scans.length}</UiNode>
+                    <UiNode as="dt">Yüzey Notu</UiNode><UiNode as="dd">{annotations.length}</UiNode>
+                </UiNode>
             </UiNode>
-          </UiNode>
-
-          <UiNode as="input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hasta adı veya referans ara" style={styles.search}/>
+            <UiNode as="div" className="checks-table-scroll">
+                <UiNode as="table" className="checks-table">
+                    <UiNode as="thead"><UiNode as="tr">
+                        <UiNode as="th" scope="col">{uiText("Hasta")}</UiNode>
+                        <UiNode as="th" scope="col">Son tarama</UiNode>
+                        <UiNode as="th" scope="col">Tarama</UiNode>
+                        <UiNode as="th" scope="col">Diş Kaydı</UiNode>
+                        <UiNode as="th" scope="col">Zaman Çizelgesi</UiNode>
+                        <UiNode as="th" scope="col">3D Not</UiNode>
+                        <UiNode as="th" scope="col">Dental Twin</UiNode>
+                    </UiNode></UiNode>
+                    <UiNode as="tbody">{filteredPatients.map(patient => {
+                        const patientScans = scans.filter(scan => scan.patient_id === patient.id);
+                        const patientTeeth = toothStatuses.filter(tooth => tooth.patient_id === patient.id);
+                        const patientRecords = dentalRecords.filter(record => record.patient_id === patient.id);
+                        const scanIds = new Set(patientScans.map(scan => scan.id));
+                        const patientAnnotations = annotations.filter(annotation => scanIds.has(annotation.scan_id));
+                        const lastScan = patientScans[0];
+                        return <UiNode as="tr" key={patient.id}>
+                            <UiNode as="th" scope="row">
+                                <UserText>{patient.first_name}</UserText> <UserText>{patient.last_name}</UserText>
+                                <UiNode as="small">{patient.external_ref ? <UserText>{patient.external_ref}</UserText> : "Hasta referansı yok"}{patient.demo_mode && <> · Demo</>}</UiNode>
+                            </UiNode>
+                            <UiNode as="td" className="twin-last-scan">
+                                {lastScan ? <>
+                                    <UiNode as="time" dateTime={lastScan.captured_at}>{formatDate(lastScan.captured_at, intlLocale())}</UiNode>
+                                    <UiNode as="small">{archLabel(lastScan.arch)} · <UserText>{[lastScan.scanner_brand, lastScan.scanner_model].filter(Boolean).join(" ") || uiText("Tarayıcı belirtilmedi")}</UserText></UiNode>
+                                </> : "Henüz yok"}
+                            </UiNode>
+                            <UiNode as="td">{patientScans.length}</UiNode>
+                            <UiNode as="td">{patientTeeth.length}</UiNode>
+                            <UiNode as="td">{patientRecords.length}</UiNode>
+                            <UiNode as="td">{patientAnnotations.length}</UiNode>
+                            <UiNode as="td"><Link href={`/scans?patient=${patient.id}`}>Twin Aç →</Link></UiNode>
+                        </UiNode>;
+                    })}</UiNode>
+                </UiNode>
+            </UiNode>
+            {!filteredPatients.length && <UiNode as="p" role="status" className="checks-hint">Hasta bulunamadı.</UiNode>}
         </UiNode>
-
-        <UiNode as="div" style={styles.grid}>
-          {filteredPatients.map((patient, index) => {
-            const patientScans = scans.filter((scan) => scan.patient_id ===
-                patient.id);
-            const patientTeeth = toothStatuses.filter((tooth) => tooth.patient_id ===
-                patient.id);
-            const patientRecords = dentalRecords.filter((record) => record.patient_id ===
-                patient.id);
-            const scanIds = new Set(patientScans.map((scan) => scan.id));
-            const patientAnnotations = annotations.filter((annotation) => scanIds.has(annotation.scan_id));
-            const lastScan = patientScans[0] ??
-                null;
-            const longitudinal = patientScans.length >=
-                2;
-            return (<UiNode as="article" key={patient.id} className="twin-card" style={{
-                    ...styles.card,
-                    animationDelay: `${index * 35}ms`,
-                }}>
-                  <UiNode as="div" style={styles.cardTop}>
-                    <UiNode as="div" style={styles.avatar}>
-                      {initials(patient)}
-                    </UiNode>
-
-                    <UiNode as="div">
-                      <UiNode as="div" style={styles.badges}>
-                        <UiNode as="span" style={longitudinal
-                    ? styles.longitudinal
-                    : styles.baseline}>
-                          {longitudinal
-                    ? "ZAMAN İÇİNDE"
-                    : "BAŞLANGIÇ"}
-                        </UiNode>
-
-                        {patient.demo_mode && (<UiNode as="span" style={styles.demo}>
-                            SENTETİK
-                          </UiNode>)}
-                      </UiNode>
-
-                      <UiNode as="h3" style={styles.patientName}>
-                        <UserText>{patient.first_name}</UserText>{" "}
-                        <UserText>{patient.last_name}</UserText>
-                      </UiNode>
-
-                      <UiNode as="p" style={styles.reference}>
-                        {patient.external_ref ??
-                    "Hasta referansı yok"}
-                      </UiNode>
-                    </UiNode>
-                  </UiNode>
-
-                  <UiNode as="div" style={styles.metrics}>
-                    <MiniMetric label="Tarama" value={patientScans.length}/>
-
-                    <MiniMetric label="Diş Kaydı" value={patientTeeth.length}/>
-
-                    <MiniMetric label="Zaman Çizelgesi" value={patientRecords.length}/>
-
-                    <MiniMetric label="3D Not" value={patientAnnotations.length}/>
-                  </UiNode>
-
-                  <UiNode as="div" style={styles.lastScan}>
-                    <UiNode as="span">
-                      Son tarama
-                    </UiNode>
-
-                    <UiNode as="strong">
-                      {lastScan
-                    ? formatDate(lastScan.captured_at, intlLocale())
-                    : "Henüz yok"}
-                    </UiNode>
-
-                    {lastScan && (<UiNode as="small">
-                        {archLabel(lastScan.arch)}
-                        {" · "}
-                        {[
-                        lastScan.scanner_brand,
-                        lastScan.scanner_model,
-                    ]
-                        .filter(Boolean)
-                        .join(" ") ||
-                        "Tarayıcı belirtilmedi"}
-                      </UiNode>)}
-                  </UiNode>
-
-                  <UiNode as="div" style={styles.cardActions}>
-                    <Link href={`/scans?patient=${patient.id}`} style={styles.primaryWide}>
-                      Twin Aç →
-                    </Link>
-
-                    <Link href="/patients" style={styles.secondaryWide}>
-                      Hasta Kaydı
-                    </Link>
-                  </UiNode>
-                </UiNode>);
-        })}
-        </UiNode>
-
-        {!filteredPatients.length && (<UiNode as="div" style={styles.empty}>
-            Hasta bulunamadı.
-          </UiNode>)}
-      </UiNode>
-    </UiNode>);
-}
-function Stat({ label, value, detail, }: {
-    label: string;
-    value: number;
-    detail: string;
-}) {
-    const { t: uiText } = useTranslation();
-    return (<UiNode as="div" style={styles.stat}>
-      <UiNode as="span">{uiText(label)}</UiNode>
-
-      <UiNode as="strong">{value}</UiNode>
-
-      <UiNode as="small">{detail}</UiNode>
-    </UiNode>);
-}
-function Step({ number, title, text, }: {
-    number: string;
-    title: string;
-    text: string;
-}) {
-    return (<UiNode as="div" style={styles.step}>
-      <UiNode as="span" style={styles.stepNumber}>
-        {number}
-      </UiNode>
-
-      <UiNode as="strong">{title}</UiNode>
-
-      <UiNode as="small">{text}</UiNode>
-    </UiNode>);
-}
-function MiniMetric({ label, value, }: {
-    label: string;
-    value: number;
-}) {
-    return (<UiNode data-dy-copy-stack as="div" style={styles.miniMetric}>
-      <UiNode as="strong">{value}</UiNode>
-      <UiNode as="span">{label}</UiNode>
-    </UiNode>);
-}
-function initials(patient: Patient) {
-    return `${patient.first_name[0] ?? ""}${patient.last_name[0] ?? ""}`.toUpperCase();
+    </UiNode>;
 }
 function formatDate(value: string, localeTag: string = "tr-TR") {
     return new Intl.DateTimeFormat(localeTag, {
@@ -511,298 +293,3 @@ function archLabel(value: string) {
     };
     return labels[value] ?? value;
 }
-const styles: Record<string, CSSProperties> = {
-    page: {
-        minHeight: "100vh",
-        padding: "22px clamp(18px,4vw,54px) 55px",
-        background: dy.bg,
-        color: dy.text,
-        fontFamily: "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif",
-        fontSize: 15,
-    },
-    center: {
-        minHeight: "70vh",
-        display: "grid",
-        placeItems: "center",
-        color: dy.muted,
-    },
-    header: {
-        maxWidth: 1500,
-        margin: "0 auto",
-        paddingBottom: 34,
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-end",
-        gap: 28,
-        borderBottom: `1px solid ${dy.border}`,
-    },
-    back: {
-        display: "inline-block",
-        marginBottom: 24,
-        color: dy.muted,
-        fontSize: 13,
-    },
-    eyebrow: {
-        margin: 0,
-        color: dy.accent,
-        fontSize: 13,
-        fontWeight: 900,
-        letterSpacing: "2.3px",
-    },
-    title: {
-        maxWidth: 850,
-        margin: "10px 0 15px",
-        fontSize: "clamp(42px,5.8vw,75px)",
-        lineHeight: 0.98,
-        letterSpacing: "-4px",
-    },
-    subtitle: {
-        maxWidth: 760,
-        margin: 0,
-        color: dy.muted,
-        fontSize: 14,
-        lineHeight: 1.75,
-    },
-    headerActions: {
-        display: "flex",
-        flexWrap: "wrap",
-        gap: 9,
-    },
-    primary: {
-        padding: "12px 15px",
-        borderRadius: 10,
-        background: dy.accent,
-        color: dy.accentContrast,
-        fontWeight: 900,
-        fontSize: 13,
-    },
-    secondary: {
-        padding: "11px 14px",
-        borderRadius: 10,
-        background: dy.surface2,
-        color: dy.text,
-        border: `1px solid ${dy.border}`,
-        fontWeight: 800,
-        fontSize: 13,
-    },
-    notice: {
-        maxWidth: 1500,
-        margin: "18px auto 0",
-        padding: "12px 14px",
-        border: `1px solid ${dy.border}`,
-        borderRadius: 11,
-        background: dy.surface2,
-        color: dy.muted,
-        fontSize: 13,
-    },
-    stats: {
-        maxWidth: 1500,
-        margin: "22px auto",
-        display: "grid",
-        gridTemplateColumns: "repeat(4,1fr)",
-        gap: 10,
-    },
-    stat: {
-        minHeight: 112,
-        padding: 17,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        borderRadius: 15,
-        background: `linear-gradient(145deg,${dy.surface2},${dy.bg})`,
-        border: `1px solid ${dy.border}`,
-    },
-    explainer: {
-        maxWidth: 1500,
-        margin: "0 auto 25px",
-        padding: 23,
-        display: "grid",
-        gridTemplateColumns: "minmax(0,1.15fr) minmax(420px,.85fr)",
-        gap: 20,
-        borderRadius: 18,
-        border: `1px solid ${dy.border}`,
-        background: `linear-gradient(135deg,${dy.surface},${dy.bg})`,
-    },
-    explainerMain: {
-        padding: 8,
-    },
-    sectionTitle: {
-        margin: "8px 0 10px",
-        fontSize: "clamp(24px,3vw,38px)",
-        letterSpacing: "-1.5px",
-    },
-    steps: {
-        display: "grid",
-        gap: 8,
-    },
-    step: {
-        padding: "13px 14px",
-        display: "grid",
-        gridTemplateColumns: "42px 110px 1fr",
-        alignItems: "center",
-        gap: 10,
-        borderRadius: 12,
-        background: dy.input,
-        border: `1px solid ${dy.border}`,
-    },
-    stepNumber: {
-        color: dy.accent,
-        fontSize: 13,
-        fontWeight: 900,
-    },
-    directory: {
-        maxWidth: 1500,
-        margin: "0 auto",
-        paddingTop: 26,
-        borderTop: `1px solid ${dy.border}`,
-    },
-    sectionHead: {
-        marginBottom: 16,
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-end",
-        gap: 18,
-    },
-    search: {
-        width: "min(390px,100%)",
-        minHeight: 43,
-        padding: "0 13px",
-        borderRadius: 11,
-        border: `1px solid ${dy.border}`,
-        background: dy.input,
-        color: dy.text,
-        outline: "none",
-    },
-    grid: {
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(295px,1fr))",
-        gap: 11,
-    },
-    card: {
-        minHeight: 350,
-        padding: 17,
-        display: "flex",
-        flexDirection: "column",
-        borderRadius: 16,
-        background: `linear-gradient(145deg,${dy.surface2},${dy.bg})`,
-        border: `1px solid ${dy.border}`,
-    },
-    cardTop: {
-        display: "flex",
-        gap: 12,
-        alignItems: "flex-start",
-    },
-    avatar: {
-        width: 48,
-        height: 48,
-        flex: "0 0 48px",
-        display: "grid",
-        placeItems: "center",
-        borderRadius: 14,
-        background: dy.accentSoft,
-        color: dy.accent,
-        fontWeight: 900,
-        fontSize: 14,
-    },
-    badges: {
-        minHeight: 20,
-        display: "flex",
-        flexWrap: "wrap",
-        gap: 5,
-    },
-    longitudinal: {
-        padding: "4px 7px",
-        borderRadius: 999,
-        background: dy.accentSoft,
-        color: dy.accent,
-        fontSize: 13,
-        fontWeight: 900,
-        letterSpacing: ".08em",
-    },
-    baseline: {
-        padding: "4px 7px",
-        borderRadius: 999,
-        background: dy.input,
-        color: dy.muted,
-        fontSize: 13,
-        fontWeight: 900,
-        letterSpacing: ".08em",
-    },
-    demo: {
-        padding: "4px 7px",
-        borderRadius: 999,
-        background: "#2d2413",
-        color: "#e5ca87",
-        fontSize: 13,
-        fontWeight: 900,
-    },
-    patientName: {
-        margin: "8px 0 3px",
-        fontSize: 19,
-    },
-    reference: {
-        margin: 0,
-        color: dy.muted,
-        fontSize: 13,
-    },
-    metrics: {
-        margin: "18px 0",
-        display: "grid",
-        gridTemplateColumns: "repeat(4,1fr)",
-        gap: 6,
-    },
-    miniMetric: {
-        minHeight: 70,
-        padding: 9,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        borderRadius: 10,
-        background: dy.input,
-        border: `1px solid ${dy.border}`,
-    },
-    lastScan: {
-        marginTop: "auto",
-        padding: 13,
-        display: "grid",
-        gap: 4,
-        borderRadius: 11,
-        background: dy.input,
-        border: `1px solid ${dy.border}`,
-    },
-    cardActions: {
-        marginTop: 11,
-        display: "grid",
-        gridTemplateColumns: "1.15fr .85fr",
-        gap: 7,
-    },
-    primaryWide: {
-        minHeight: 42,
-        display: "grid",
-        placeItems: "center",
-        borderRadius: 10,
-        background: dy.accent,
-        color: dy.accentContrast,
-        fontWeight: 900,
-        fontSize: 13,
-    },
-    secondaryWide: {
-        minHeight: 42,
-        display: "grid",
-        placeItems: "center",
-        borderRadius: 10,
-        background: dy.surface2,
-        color: dy.text,
-        border: `1px solid ${dy.border}`,
-        fontWeight: 800,
-        fontSize: 13,
-    },
-    empty: {
-        minHeight: 180,
-        display: "grid",
-        placeItems: "center",
-        color: dy.muted,
-        borderRadius: 15,
-        border: `1px dashed ${dy.border}`,
-    },
-};

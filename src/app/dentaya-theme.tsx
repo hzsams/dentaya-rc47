@@ -49,7 +49,7 @@ export const THEME_OPTIONS: Array<{
   family: "dark" | "light";
   swatches: string[];
 }> = [
-  { id:"midnight", name:"DentAYA Studio", description:"Aydınlık klinik çalışma alanı", family:"light", swatches:["#ebe9f0","#ffffff","#72568f"] },
+  { id:"midnight", name:"DentAYA Studio", description:"Aydınlık klinik çalışma alanı", family:"light", swatches:["#edf0f2","#ffffff","#365c78"] },
   { id:"ocean", name:"Ocean", description:"Klinik mavi ve canlı cyan", family:"dark", swatches:["#071520","#0b2634","#4cc9f0"] },
   { id:"emerald", name:"Emerald", description:"Sakin yeşil laboratuvar görünümü", family:"dark", swatches:["#071713","#0b241d","#66e0a3"] },
   { id:"violet", name:"Violet", description:"Teknolojik mor ve yumuşak kontrast", family:"dark", swatches:["#12101d","#1b1830","#b69cff"] },
@@ -86,7 +86,7 @@ export const DENTAYA_DEFAULT_PREFERENCES: DentayaPreferences = {
 };
 
 const PALETTES: Record<DentayaTheme, Palette> = {
-  midnight:{bg:"#ebe9f0",surface:"#ffffff",surface2:"#f2f0f5",border:"#c9c3d2",text:"#302b38",muted:"#77717e",accent:"#72568f",accentSoft:"#ece5f4",accentContrast:"#ffffff",shadow:"rgba(44,33,58,.15)",input:"#faf9fc"},
+  midnight:{bg:"#edf0f2",surface:"#ffffff",surface2:"#e7ebee",border:"#bcc4cc",text:"#232a32",muted:"#505c68",accent:"#365c78",accentSoft:"#dbe7f0",accentContrast:"#ffffff",shadow:"rgba(30,43,56,.15)",input:"#f7f9fa"},
   ocean:{bg:"#071520",surface:"#0b2634",surface2:"#0d3141",border:"#26566e",text:"#eff9ff",muted:"#8eb3c8",accent:"#4cc9f0",accentSoft:"#0f3440",accentContrast:"#03131b",shadow:"rgba(0,0,0,.28)",input:"#081c28"},
   emerald:{bg:"#071713",surface:"#0b241d",surface2:"#103126",border:"#285f4d",text:"#f2faf7",muted:"#93b5a7",accent:"#66e0a3",accentSoft:"#103629",accentContrast:"#04130d",shadow:"rgba(0,0,0,.28)",input:"#091d18"},
   violet:{bg:"#12101d",surface:"#1b1830",surface2:"#241f3d",border:"#4b4368",text:"#f7f3ff",muted:"#aaa0c2",accent:"#b69cff",accentSoft:"#2b2450",accentContrast:"#140c27",shadow:"rgba(0,0,0,.30)",input:"#171426"},
@@ -233,7 +233,7 @@ export function applyDentayaPreferences(preferences: DentayaPreferences) {
   root.style.setProperty("--dy-font-label", font.label);
   root.style.setProperty(
     "--dy-font-family",
-    "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif",
+    "'Segoe UI',system-ui,sans-serif",
   );
 
   const radius =
@@ -277,7 +277,7 @@ export function applyDentayaPreferences(preferences: DentayaPreferences) {
   globalStyle.textContent = `
     html, body { max-width: 100%; overflow-x: hidden; }
     body {
-      font-family: var(--dy-font-family, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-family: var(--dy-font-family, 'Segoe UI', system-ui, sans-serif);
       font-size: var(--dy-font-body, 15.5px);
       line-height: var(--dy-reading-line-height,1.48);
       background: var(--dy-bg, #07131d);
@@ -498,5 +498,5 @@ export const dy = {
   bodyFont: "var(--dy-font-body,15px)",
   smallFont: "var(--dy-font-small,13px)",
   labelFont: "var(--dy-font-label,11.5px)",
-  fontFamily: "var(--dy-font-family,Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif)",
+  fontFamily: "var(--dy-font-family,'Segoe UI',system-ui,sans-serif)",
 };

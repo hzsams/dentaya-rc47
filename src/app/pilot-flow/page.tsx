@@ -2,16 +2,19 @@
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useMemo, useState, type CSSProperties, } from "react";
+import { useEffect, useMemo, useState, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import ConnectionStatus from "@/app/ConnectionStatus";
-import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
 import ValidationCenter from "./ValidationCenter";
+import "../pilot-check/checks-desktop.css";
 import "./validation-center.css";
+import "./pilot-workbench.css";
+import UserText from "@/lib/i18n/UserText";
 type OrgType = "clinic" | "laboratory" | "courier";
 type Organization = {
     id: string;
@@ -517,343 +520,83 @@ export default function PilotFlowPage() {
         }
     }
     if (loading) return <LoadingExperience title="Pilot akışı hazırlanıyor…"/>;
-    return (<UiNode as="main" style={ui.page}>
-      <ConnectionStatus />
-
-      <style>{`
-        *{box-sizing:border-box}
-        @media(max-width:900px){
-          .pilot-hero{grid-template-columns:1fr!important}
-          .pilot-grid{grid-template-columns:1fr!important}
-        }
-        @media(max-width:640px){
-          .pilot-header{align-items:flex-start!important}
-          .pilot-actions{width:100%!important}
-          .pilot-actions a,.pilot-actions button{flex:1 1 160px!important}
-          .pilot-stage{grid-template-columns:34px minmax(0,1fr)!important}
-          .pilot-stage-action{grid-column:2!important;justify-self:start!important}
-        }
-      `}</style>
-
-      <UiNode as="header" className="pilot-header" style={ui.header}>
-        <UiNode as="div">
-          <Link href="/pilot-check" style={ui.back}>
-            ← Sistem Kontrolü
-          </Link>
-
-          <UiNode as="p" style={ui.eyebrow}>
-            UÇTAN UCA PİLOT
-          </UiNode>
-
-          <UiNode as="h1" style={ui.title}>
-            Pilot Akış Merkezi
-          </UiNode>
-
-          <UiNode as="p" style={ui.subtitle}>
-            Bir vakayı seç ve Klinik →
-            Lab → CAD → Onay → Fiyat →
-            Kurye → Teslim zincirini
-            gerçek veriden kontrol et.
-          </UiNode>
+    return <UiNode as="main" className="dentaya-checks pilot-workbench">
+        <ConnectionStatus />
+        <UiNode as="header" className="checks-header">
+            <UiNode as="h1">Pilot Akış Merkezi</UiNode>
+            <UiNode as="div" className="checks-actions">
+                <Link href="/pilot-check">Sistem Kontrolü</Link>
+                <UiNode as="button" type="button" disabled={!selectedCase} onClick={() => void copyReport()}>{copied ? "Rapor Kopyalandı" : "Pilot Raporunu Kopyala"}</UiNode>
+                {selectedCase && <Link href={`/cases/${selectedCase.id}`}>Vaka Merkezini Aç</Link>}
+            </UiNode>
         </UiNode>
-
-        <UiNode as="div" className="pilot-actions" style={ui.headerActions}>
-          <UiNode as="button" type="button" disabled={!selectedCase} onClick={() => void copyReport()} style={ui.secondaryButton}>
-            {copied
-            ? "Rapor Kopyalandı"
-            : "Pilot Raporunu Kopyala"}
-          </UiNode>
-
-          {selectedCase && (<Link href={`/cases/${selectedCase.id}`} style={ui.primaryLink}>
-              Vaka Merkezini Aç
-            </Link>)}
-        </UiNode>
-      </UiNode>
-
-      {organization && membership && <ValidationCenter organizationId={organization.id} role={membership.role} caseId={selectedCase?.id}/>}
-
-      {message && (<UiNode as="div" style={ui.notice}>
-          {message}
-        </UiNode>)}
-
-      {!cases.length ? (<UiNode as="section" style={ui.empty}>
-          <UiNode as="strong">
-            Pilot için vaka yok
-          </UiNode>
-          <UiNode as="span">
-            {organization?.org_type ===
-                "clinic"
-                ? "Önce bir hasta ve vaka oluştur; sonra bu ekrana dön."
-                : "Klinikten laboratuvarına bir vaka gönderildiğinde burada görünecek."}
-          </UiNode>
-
-          <Link href={organization?.org_type ===
-                "clinic"
-                ? "/patients"
-                : "/cases"} style={ui.primaryLink}>
-            {organization?.org_type ===
-                "clinic"
-                ? "Hasta / Vaka Başlat"
-                : "Vakalara Git"}
-          </Link>
-        </UiNode>) : (<>
-          <UiNode as="section" className="pilot-hero" style={ui.hero}>
-            <UiNode as="div" style={ui.selectorCard}>
-              <UiNode as="span" style={ui.label}>
-                PİLOT VAKASI
-              </UiNode>
-
-              <UiNode as="select" value={caseId} onChange={(event) => selectCase(event.target.value)} style={ui.select}>
-                {cases.map((item) => (<UiNode as="option" key={item.id} value={item.id}>
-                      {item.case_number}
-                      {" · "}
-                      {item.title}
-                    </UiNode>))}
-              </UiNode>
-
-              {selectedCase && (<UiNode data-dy-copy-stack as="div" style={ui.caseMeta}>
-                  <UiNode as="strong">
-                    {caseStatusLabel(selectedCase.status)}
-                  </UiNode>
-
-                  <UiNode as="span">
-                    {priorityLabel(selectedCase.priority)}
-                    {" · Güncellendi "}
-                    {formatDateTime(selectedCase.updated_at, intlLocale())}
-                  </UiNode>
-                </UiNode>)}
-            </UiNode>
-
-            <UiNode as="div" style={ui.scoreCard}>
-              <UiNode as="div" style={ui.scoreTop}>
-                <UiNode as="span">
-                  Pilot akış ilerlemesi
-                </UiNode>
-
-                <UiNode as="strong">
-                  %{score}
-                </UiNode>
-              </UiNode>
-
-              <UiNode as="div" style={ui.track}>
-                <UiNode as="i" style={{
-                ...ui.fill,
-                width: `${score}%`,
-            }}/>
-              </UiNode>
-
-              <UiNode as="small">
-                {completedCount}/
-                {stages.length} kontrol
-                tamamlandı
-              </UiNode>
-            </UiNode>
-
-            <UiNode as="div" style={ui.nextCard}>
-              <UiNode as="span" style={ui.label}>
-                SIRADAKİ DOĞRU ADIM
-              </UiNode>
-
-              {loadingCase ? (<UiNode as="strong">
-                  Vaka okunuyor…
-                </UiNode>) : nextStage ? (<>
-                  <UiNode as="strong">
-                    {nextStage.title}
-                  </UiNode>
-
-                  <UiNode as="span">
-                    {nextStage.description}
-                  </UiNode>
-
-                  <Link href={nextStage.href} style={ui.primaryLink}>
-                    Bu Adıma Git
-                  </Link>
-                </>) : (<>
-                  <UiNode as="strong">
-                    Pilot akış tamamlandı
-                  </UiNode>
-
-                  <UiNode as="span">
-                    Vaka uçtan uca
-                    teslimat aşamasına
-                    ulaşmış görünüyor.
-                  </UiNode>
-                </>)}
-            </UiNode>
-          </UiNode>
-
-          <UiNode as="section" className="pilot-grid" style={ui.contentGrid}>
-            <UiNode as="div" style={ui.panel}>
-              <UiNode data-dy-copy-stack as="div" style={ui.panelTitle}>
-                <UiNode as="strong">
-                  Uçtan uca akış
-                </UiNode>
-
-                <UiNode as="span">
-                  Her adım gerçek
-                  Supabase kaydından
-                  hesaplanır.
-                </UiNode>
-              </UiNode>
-
-              <UiNode as="div" style={ui.stageList}>
-                {stages.map((stage, index) => (<UiNode as="article" key={stage.id} className="pilot-stage" style={{
-                    ...ui.stage,
-                    borderColor: stage.complete
-                        ? "rgba(99,204,152,.45)"
-                        : dy.border,
-                    background: stage.complete
-                        ? "rgba(99,204,152,.06)"
-                        : dy.surface2,
-                }}>
-                      <UiNode as="span" style={{
-                    ...ui.stageNumber,
-                    color: stage.complete
-                        ? "#63cc98"
-                        : dy.muted,
-                }}>
-                        {String(index + 1).padStart(2, "0")}
-                      </UiNode>
-
-                      <UiNode as="div">
-                  <UiNode as="div" style={ui.stageTitleRow}>
-                          <UiNode as="strong">
-                            {stage.title}
-                          </UiNode>
-
-                          <UiNode as="span" style={{
-                    ...ui.stageState,
-                    color: stage.complete
-                        ? "#63cc98"
-                        : "#e8bd73",
-                }}>
-                            {stage.complete
-                    ? "TAMAM"
-                    : uiText("BEKLİYOR")}
-                          </UiNode>
+        {message && <UiNode as="p" role="status" className="pilot-notice">{message}</UiNode>}
+        {!cases.length
+            ? <UiNode as="p" className="pilot-notice"><UiNode as="span">Pilot için vaka yok</UiNode> · <Link href={organization?.org_type === "clinic" ? "/patients" : "/cases"}>{organization?.org_type === "clinic" ? "Hasta / Vaka Başlat" : "Vakalara Git"}</Link></UiNode>
+            : <UiNode as="section" className="pilot-document checks-pane">
+                <UiNode as="div" className="pilot-document-bar">
+                    <UiNode as="label">Pilot vakası
+                        <UiNode as="select" value={caseId} onChange={event => selectCase(event.target.value)}>
+                            {cases.map(item => <UiNode as="option" key={item.id} value={item.id}>{item.case_number} · <UserText>{item.title}</UserText></UiNode>)}
                         </UiNode>
-
-                        <UiNode as="p" style={ui.stageDescription}>
-                          {stage.description}
+                    </UiNode>
+                    {selectedCase && <UiNode as="span">{caseStatusLabel(selectedCase.status)} · {priorityLabel(selectedCase.priority)} · {formatDateTime(selectedCase.updated_at, intlLocale())}</UiNode>}
+                    <UiNode as="label" className="pilot-progress">Pilot akış ilerlemesi
+                        <UiNode as="progress" max={Math.max(stages.length, 1)} value={completedCount}/>
+                        <UiNode as="span">{completedCount}/{stages.length}</UiNode>
+                    </UiNode>
+                </UiNode>
+                <UiNode as="div" className="pilot-register">
+                    <UiNode as="div" className="checks-table-scroll">
+                        <UiNode as="table" className="checks-table pilot-stage-table" aria-busy={loadingCase}>
+                            <UiNode as="caption">Uçtan uca akış</UiNode>
+                            <UiNode as="thead"><UiNode as="tr">
+                                <UiNode as="th" scope="col">Adım</UiNode>
+                                <UiNode as="th" scope="col">Durum</UiNode>
+                                <UiNode as="th" scope="col">Kısayollar</UiNode>
+                            </UiNode></UiNode>
+                            <UiNode as="tbody">{stages.map(stage => <UiNode as="tr" key={stage.id} className="pilot-stage" data-next={stage.id === nextStage?.id}>
+                                <UiNode as="th" scope="row"><UiNode as="strong">{stage.title}</UiNode><UiNode as="span">{stage.description}</UiNode></UiNode>
+                                <UiNode as="td" className="checks-outcome" data-status={stage.complete ? "pass" : "warn"}>{stage.complete ? "Tamamlandı" : uiText("BEKLİYOR")}</UiNode>
+                                <UiNode as="td"><Link href={stage.href} className="pilot-stage-action">{uiText("Git")}</Link></UiNode>
+                            </UiNode>)}</UiNode>
                         </UiNode>
-                      </UiNode>
-
-                      <Link className="pilot-stage-action" href={stage.href} style={ui.stageLink}>
-                        Aç →
-                      </Link>
-                    </UiNode>))}
-              </UiNode>
-            </UiNode>
-
-            <UiNode as="aside" style={ui.side}>
-              <UiNode as="section" style={ui.panel}>
-                <UiNode data-dy-copy-stack as="div" style={ui.panelTitle}>
-                  <UiNode as="strong">
-                    Tutarlılık kontrolü
-                  </UiNode>
-
-                  <UiNode as="span">
-                    Birbirini tutmayan
-                    süreç kayıtlarını
-                    yakalar.
-                  </UiNode>
-                </UiNode>
-
-                {issues.length ? (<UiNode as="div" style={ui.issueList}>
-                    {issues.map((issue, index) => (<UiNode as="div" key={`${issue}-${index}`} style={ui.issue}>
-                          <UiNode as="span">
-                            !
-                          </UiNode>
-
-                          <UiNode as="p">
-                            {issue}
-                          </UiNode>
-                        </UiNode>))}
-                  </UiNode>) : (<UiNode data-dy-copy-stack as="div" style={ui.okBox}>
-                    <UiNode as="strong">
-                      Tutarsızlık görünmüyor
                     </UiNode>
-
-                    <UiNode as="span">
-                      Mevcut vaka kayıtları
-                      kendi aralarında
-                      uyumlu görünüyor.
+                    <UiNode as="aside" className="pilot-inspector">
+                        <UiNode as="section">
+                            <UiNode as="h2">Sonraki adım</UiNode>
+                            {loadingCase
+                                ? <UiNode as="p" role="status">Vaka okunuyor…</UiNode>
+                                : nextStage
+                                    ? <UiNode as="div" className="pilot-next-action"><UiNode as="strong">{nextStage.title}</UiNode><Link href={nextStage.href} className="checks-button">Bu Adıma Git</Link></UiNode>
+                                    : <UiNode as="p">Pilot akış tamamlandı</UiNode>}
+                        </UiNode>
+                        <UiNode as="section">
+                            <UiNode as="h2">Tutarlılık kontrolü</UiNode>
+                            {issues.length ? <UiNode as="ul">{issues.map((issue, index) => <UiNode as="li" key={`${issue}-${index}`}>{issue}</UiNode>)}</UiNode>
+                                : <UiNode as="p">{loadingCase ? "Vaka okunuyor…" : "Tutarsızlık görünmüyor"}</UiNode>}
+                        </UiNode>
+                        <UiNode as="section">
+                            <UiNode as="h2">Vaka bilgileri</UiNode>
+                            <UiNode as="dl" className="pilot-metrics">
+                                <Metric label="Tarama" value={snapshot ? String(snapshot.scans.length) : "—"}/>
+                                <Metric label="Vaka mesajı" value={snapshot ? String(snapshot.messageCount) : "—"}/>
+                                <Metric label="Vaka event" value={snapshot ? String(snapshot.eventCount) : "—"}/>
+                                <Metric label="CAD" value={snapshot ? snapshot.design ? "Var" : "Yok" : "—"}/>
+                                <Metric label="Review" value={latestReview ? `v${latestReview.version_number}` : snapshot ? "Yok" : "—"}/>
+                                <Metric label="Gönderi" value={snapshot ? String(snapshot.shipments.length) : "—"}/>
+                            </UiNode>
+                        </UiNode>
+                        {organization?.org_type === "laboratory" && <UiNode as="section"><UiNode as="h2">Klinik fiyat gizliliği</UiNode><UiNode as="p">Laboratuvar hastaya verilen klinik fiyatını göremez.</UiNode></UiNode>}
                     </UiNode>
-                  </UiNode>)}
-              </UiNode>
-
-              <UiNode as="section" style={ui.panel}>
-                <UiNode data-dy-copy-stack as="div" style={ui.panelTitle}>
-                  <UiNode as="strong">
-                    Pilot telemetrisi
-                  </UiNode>
-
-                  <UiNode as="span">
-                    Hızlı teknik özet.
-                  </UiNode>
                 </UiNode>
-
-                <Metric label="Tarama" value={snapshot
-                ? String(snapshot.scans
-                    .length)
-                : "—"}/>
-
-                <Metric label="Vaka mesajı" value={snapshot
-                ? String(snapshot.messageCount)
-                : "—"}/>
-
-                <Metric label="Vaka event" value={snapshot
-                ? String(snapshot.eventCount)
-                : "—"}/>
-
-                <Metric label="CAD" value={snapshot?.design
-                ? "Var"
-                : "Yok"}/>
-
-                <Metric label="Review" value={latestReview
-                ? `v${latestReview.version_number}`
-                : "Yok"}/>
-
-                <Metric label="Gönderi" value={snapshot
-                ? String(snapshot.shipments
-                    .length)
-                : "—"}/>
-              </UiNode>
-
-              {organization?.org_type ===
-                "laboratory" && (<UiNode as="section" style={ui.privacyBox}>
-                  <UiNode as="strong">
-                    Klinik fiyat gizliliği
-                  </UiNode>
-
-                  <UiNode as="span">
-                    Bu pilot ekranı
-                    laboratuvar rolünde
-                    `clinic_case_finance`
-                    sorgulamaz. Hasta
-                    fiyatı lab tarafına
-                    taşınmaz.
-                  </UiNode>
-                </UiNode>)}
-            </UiNode>
-          </UiNode>
-        </>)}
-    </UiNode>);
+            </UiNode>}
+        {organization && membership && <ValidationCenter organizationId={organization.id} role={membership.role} caseId={selectedCase?.id}/>}
+    </UiNode>;
 }
-function Metric({ label, value, }: {
-    label: string;
-    value: string;
-}) {
+function Metric({ label, value }: { label: string; value: string }) {
     const { t: uiText } = useTranslation();
-    return (<UiNode as="div" style={ui.metric}>
-      <UiNode as="span">
-        {uiText(label)}
-      </UiNode>
-
-      <UiNode as="strong">
-        {value}
-      </UiNode>
-    </UiNode>);
+    return <><UiNode as="dt">{uiText(label)}</UiNode><UiNode as="dd">{value}</UiNode></>;
 }
 function caseStatusLabel(value: string) {
     return ({
@@ -953,293 +696,3 @@ function formatDateTime(value: string, localeTag: string = "tr-TR") {
         minute: "2-digit",
     }).format(new Date(value));
 }
-const ui: Record<string, CSSProperties> = {
-    page: {
-        minHeight: "100vh",
-        padding: "24px clamp(18px,4vw,52px) 64px",
-        background: dy.bg,
-        color: dy.text,
-        fontFamily: "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",
-    },
-    center: {
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: dy.bg,
-        color: dy.muted,
-    },
-    header: {
-        maxWidth: 1320,
-        margin: "0 auto 16px",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-end",
-        gap: 16,
-        flexWrap: "wrap",
-    },
-    back: {
-        color: dy.muted,
-        textDecoration: "none",
-        fontSize: 13,
-    },
-    eyebrow: {
-        margin: "14px 0 6px",
-        color: dy.accent,
-        fontSize: 12,
-        fontWeight: 900,
-        letterSpacing: ".14em",
-    },
-    title: {
-        margin: "0 0 8px",
-        fontSize: "clamp(36px,5vw,58px)",
-        letterSpacing: "-.045em",
-    },
-    subtitle: {
-        maxWidth: 760,
-        margin: 0,
-        color: dy.muted,
-        lineHeight: 1.6,
-    },
-    headerActions: {
-        display: "flex",
-        gap: 8,
-        flexWrap: "wrap",
-    },
-    primaryLink: {
-        minHeight: 42,
-        display: "inline-grid",
-        placeItems: "center",
-        padding: "0 13px",
-        borderRadius: 10,
-        background: dy.accent,
-        color: dy.accentContrast,
-        textDecoration: "none",
-        fontSize: 13,
-        fontWeight: 900,
-    },
-    secondaryButton: {
-        minHeight: 42,
-        padding: "0 13px",
-        border: `1px solid ${dy.border}`,
-        borderRadius: 10,
-        background: dy.surface,
-        color: dy.text,
-        fontSize: 13,
-        fontWeight: 850,
-        cursor: "pointer",
-    },
-    notice: {
-        maxWidth: 1320,
-        margin: "0 auto 12px",
-        padding: 12,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 10,
-        background: dy.surface2,
-        color: dy.muted,
-    },
-    hero: {
-        maxWidth: 1320,
-        margin: "0 auto",
-        display: "grid",
-        gridTemplateColumns: "minmax(0,1.2fr) minmax(240px,.7fr) minmax(0,1fr)",
-        gap: 9,
-    },
-    selectorCard: {
-        minHeight: 170,
-        padding: 15,
-        display: "grid",
-        alignContent: "center",
-        gap: 9,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 14,
-        background: dy.surface,
-    },
-    scoreCard: {
-        minHeight: 170,
-        padding: 15,
-        display: "grid",
-        alignContent: "center",
-        gap: 10,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 14,
-        background: dy.surface,
-    },
-    nextCard: {
-        minHeight: 170,
-        padding: 15,
-        display: "grid",
-        alignContent: "center",
-        gap: 8,
-        border: `1px solid ${dy.accent}`,
-        borderRadius: 14,
-        background: dy.accentSoft,
-    },
-    label: {
-        color: dy.accent,
-        fontSize: 12,
-        fontWeight: 900,
-        letterSpacing: ".1em",
-    },
-    select: {
-        width: "100%",
-        minHeight: 44,
-        padding: "0 10px",
-        border: `1px solid ${dy.border}`,
-        borderRadius: 10,
-        background: dy.input,
-        color: dy.text,
-        fontSize: 14,
-    },
-    caseMeta: {
-        display: "grid",
-        gap: 3,
-        color: dy.muted,
-        fontSize: 13,
-    },
-    scoreTop: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "baseline",
-        gap: 10,
-    },
-    track: {
-        height: 8,
-        overflow: "hidden",
-        borderRadius: 999,
-        background: dy.input,
-    },
-    fill: {
-        display: "block",
-        height: "100%",
-        borderRadius: 999,
-        background: dy.accent,
-        transition: "width .2s ease",
-    },
-    contentGrid: {
-        maxWidth: 1320,
-        margin: "10px auto 0",
-        display: "grid",
-        gridTemplateColumns: "minmax(0,1.55fr) minmax(300px,.65fr)",
-        gap: 9,
-        alignItems: "start",
-    },
-    panel: {
-        padding: 15,
-        display: "grid",
-        gap: 12,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 14,
-        background: dy.surface,
-    },
-    panelTitle: {
-        display: "grid",
-        gap: 3,
-        color: dy.muted,
-        fontSize: 13,
-    },
-    stageList: {
-        display: "grid",
-        gap: 7,
-    },
-    stage: {
-        minHeight: 92,
-        display: "grid",
-        gridTemplateColumns: "40px minmax(0,1fr) auto",
-        alignItems: "center",
-        gap: 10,
-        padding: 12,
-        border: "1px solid",
-        borderRadius: 11,
-    },
-    stageNumber: {
-        fontSize: 13,
-        fontWeight: 900,
-    },
-    stageTitleRow: {
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        flexWrap: "wrap",
-    },
-    stageState: {
-        fontSize: 11,
-        fontWeight: 900,
-        letterSpacing: ".08em",
-    },
-    stageDescription: {
-        margin: "5px 0 0",
-        color: dy.muted,
-        fontSize: 13,
-        lineHeight: 1.5,
-    },
-    stageLink: {
-        color: dy.accent,
-        textDecoration: "none",
-        fontSize: 13,
-        fontWeight: 900,
-    },
-    side: {
-        display: "grid",
-        gap: 9,
-    },
-    issueList: {
-        display: "grid",
-        gap: 7,
-    },
-    issue: {
-        display: "grid",
-        gridTemplateColumns: "24px minmax(0,1fr)",
-        gap: 7,
-        padding: 10,
-        border: "1px solid rgba(232,189,115,.42)",
-        borderRadius: 9,
-        background: "rgba(232,189,115,.08)",
-        color: dy.muted,
-    },
-    okBox: {
-        minHeight: 110,
-        display: "grid",
-        placeItems: "center",
-        alignContent: "center",
-        gap: 5,
-        textAlign: "center",
-        color: dy.muted,
-    },
-    metric: {
-        minHeight: 42,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 10,
-        padding: "7px 0",
-        borderBottom: `1px solid ${dy.border}`,
-        color: dy.muted,
-        fontSize: 13,
-    },
-    privacyBox: {
-        padding: 13,
-        display: "grid",
-        gap: 5,
-        border: `1px solid ${dy.accent}`,
-        borderRadius: 12,
-        background: dy.accentSoft,
-        color: dy.muted,
-        fontSize: 13,
-        lineHeight: 1.5,
-    },
-    empty: {
-        maxWidth: 760,
-        minHeight: 280,
-        margin: "28px auto",
-        padding: 24,
-        display: "grid",
-        placeItems: "center",
-        alignContent: "center",
-        gap: 8,
-        textAlign: "center",
-        border: `1px dashed ${dy.border}`,
-        borderRadius: 16,
-        background: dy.surface,
-        color: dy.muted,
-    },
-};

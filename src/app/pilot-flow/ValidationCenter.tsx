@@ -75,7 +75,7 @@ export default function ValidationCenter({ organizationId, role, caseId }: { org
   }
   return <UiNode as="section" className="validation-center" aria-labelledby="validation-title">
     <UiNode as="header" className="validation-heading">
-      <UiNode as="div"><UiNode as="p" className="validation-eyebrow">KALİTE VE PİLOT</UiNode><UiNode as="h2" id="validation-title">Doğrulama kayıtları</UiNode><UiNode as="p">Ürün sürümü, kabul ölçütü ve pilot kanıtlarını birlikte izleyin.</UiNode></UiNode>
+      <UiNode as="h2" id="validation-title">Doğrulama kayıtları</UiNode>
       <UiNode as="div" className="validation-actions"><UiNode as="button" type="button" disabled={loading||busy} onClick={()=>void load()}>Yenile</UiNode><UiNode as="button" type="button" disabled={!latest.length||loading||!!loadError} onClick={()=>download("json")}>JSON raporu</UiNode><UiNode as="button" type="button" disabled={!latest.length||loading||!!loadError} onClick={()=>download("csv")}>CSV raporu</UiNode></UiNode>
     </UiNode>
     <UiNode as="div" className="validation-context">

@@ -1,0 +1,31 @@
+.twin-register .twin-tools {
+    padding: 8px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    border-block-end: 1px solid var(--check-line);
+    background: var(--check-bar);
+}
+.twin-tools label { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.twin-tools input {
+    width: min(220px, 100%);
+    min-height: 30px;
+    border: 1px solid var(--check-line);
+    border-radius: 3px;
+    padding: 4px 8px;
+    font: inherit;
+    background: var(--dy-input);
+    color: inherit;
+}
+.twin-tools dl { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; margin: 0; }
+.twin-tools dt { color: var(--check-muted); }
+.twin-tools dd { margin: 0 8px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.twin-register .checks-table { min-width: 690px; }
+.twin-register .checks-table :is(th, td) { white-space: nowrap; }
+.twin-register .checks-table :is(th, td):first-child,
+.twin-register .checks-table .twin-last-scan { white-space: normal; overflow-wrap: anywhere; }
+.twin-register td:nth-child(n+3):not(:last-child) { font-variant-numeric: tabular-nums; }
+.twin-register .checks-table small { display: block; color: var(--check-muted); font-size: 12px; font-weight: 400; }
+.twin-register .checks-table a { color: var(--dy-accent); }

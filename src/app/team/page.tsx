@@ -5,15 +5,16 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import type { WorkspaceType } from "../../../electron/workspace-policy.cjs";
 import ConnectionStatus from "@/app/ConnectionStatus";
-import NotificationCenter from "@/app/NotificationCenter";
-import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError, isValidEmail } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
+import DentayaIcon from "@/app/DentayaIcon";
+import "./team-directory.css";
 type TeamMember = {
     membership_id: string;
     user_id: string;
@@ -213,148 +214,134 @@ export default function TeamPage() {
     }
     const pendingInvites = invites.filter(i => !i.accepted_at && !i.revoked_at && new Date(i.expires_at).getTime() > clock);
     if (isAdmin && !loaded) return <LoadingExperience title="Ekip yönetimi hazırlanıyor…"/>;
-    if (!organization)
-        return <UiNode as="main" style={ui.center}><UiNode as="p">{message || "Çalışma alanı bulunamadı."}</UiNode><Link href="/invite" style={ui.primaryLink}>{copy("Davet koduyla katıl")}</Link></UiNode>;
-    if (!isAdmin) {
-        return <UiNode as="main" style={ui.page}>
-      <ConnectionStatus />
-      <UiNode as="section" style={ui.accessCard}>
-        <UiNode as="p" style={ui.eyebrow}>EKİP YÖNETİMİ</UiNode>
-        <UiNode as="h1" style={ui.title}>Yönetici yetkisi gerekiyor</UiNode>
-        <UiNode as="p" style={ui.subtitle}>Ekip üyeleri ve davetler yalnız kurum sahibi veya yönetici tarafından yönetilebilir.</UiNode>
-        <Link href="/settings" style={ui.primaryLink}>Ayarlara Dön</Link>
-        <Link href="/invite" style={ui.secondaryLink}>{copy("Davet koduyla katıl")}</Link>
-      </UiNode>
-    </UiNode>;
+    if (!organization || !isAdmin) {
+        return <UiNode as="main" className="team-directory">
+          <ConnectionStatus />
+          <UiNode as="header" className="team-header"><UiNode as="h1">Ekip Yönetimi</UiNode></UiNode>
+          <UiNode as="div" className="team-access">
+            <UiNode as="p">{!organization ? message || "Çalışma alanı bulunamadı." : "Ekip üyeleri ve davetler yalnız kurum sahibi veya yönetici tarafından yönetilebilir."}</UiNode>
+            <UiNode as="div" className="team-commands">
+              {organization && <Link href="/settings" className="team-command">Ayarlara Dön</Link>}
+              <Link href="/invite" className="team-command">{copy("Davet koduyla katıl")}</Link>
+            </UiNode>
+          </UiNode>
+        </UiNode>;
     }
-    return <UiNode as="main" style={ui.page}>
-    <ConnectionStatus />
-    <style>{`
-      *{box-sizing:border-box}
-      @media(max-width:900px){.team-grid{grid-template-columns:1fr!important}}
-      @media(max-width:680px){
-        .team-header{align-items:flex-start!important}
-        .team-member{grid-template-columns:1fr!important}
-        .team-member-actions{justify-content:flex-start!important}
-        .team-form{grid-template-columns:1fr!important}
-      }
-    `}</style>
-
-    <UiNode as="header" className="team-header" style={ui.header}>
-      <UiNode as="div">
-        <Link href="/settings" style={ui.back}>{uiText("← Ayarlar")}</Link>
-        <UiNode as="p" style={ui.eyebrow}>KURUM & YETKİ</UiNode>
-        <UiNode as="h1" style={ui.title}>Ekip Yönetimi</UiNode>
-        <UiNode as="p" style={ui.subtitle}><UserText>{organization.name}</UserText> çalışma alanına kullanıcı davet et, rol ata ve pilot erişimini kontrol et.</UiNode>
+    return <UiNode as="main" className="team-directory">
+      <ConnectionStatus />
+      <UiNode as="header" className="team-header">
+        <UiNode as="h1">Ekip Yönetimi</UiNode>
+        <UiNode as="span"><UserText>{organization.name}</UserText></UiNode>
       </UiNode>
-      <NotificationCenter />
-    </UiNode>
 
-    {message && <UiNode as="div" style={ui.notice}>{message}</UiNode>}
+      {message && <UiNode as="p" className="team-notice" role="status">{message}</UiNode>}
 
-    <UiNode as="section" className="team-grid" style={ui.grid}>
-      <UiNode as="div" style={ui.stack}>
-        <UiNode as="section" style={ui.panel}>
-          <UiNode data-dy-copy-stack as="div" style={ui.panelTitle}>
-            <UiNode as="strong">Yeni ekip daveti</UiNode>
-            <UiNode as="span">Davet bağlantısı yalnız yazdığın e-posta hesabı tarafından kabul edilir.</UiNode>
+      <UiNode as="div" className="team-grid">
+        <UiNode as="section" className="team-members" aria-labelledby="team-members-heading">
+          <UiNode as="div" className="team-section-head">
+            <UiNode as="h2" id="team-members-heading">Üyeler</UiNode>
+            <UiNode as="span">{members.length.toLocaleString(intlLocale())}</UiNode>
           </UiNode>
-
-          <UiNode as="div" className="team-form" style={ui.inviteForm}>
-            <UiNode as="label" style={ui.field}><UiNode as="span">{uiText("E-posta")}</UiNode>
-              <UiNode as="input" type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="hekim@klinik.com" style={ui.input}/>
-            </UiNode>
-
-            <UiNode as="label" style={ui.field}><UiNode as="span">{uiText("Rol")}</UiNode>
-              <UiNode as="select" value={selectedInviteRole} onChange={e => setInviteRole(e.target.value)} style={ui.input}>
-                {roleOptions.map(r => <UiNode as="option" key={r.value} value={r.value}>{r.label}</UiNode>)}
-              </UiNode>
-            </UiNode>
-
-            <UiNode as="label" style={ui.field}><UiNode as="span">Süre</UiNode>
-              <UiNode as="select" value={expiresDays} onChange={e => setExpiresDays(e.target.value)} style={ui.input}>
-                <UiNode as="option" value="1">1 gün</UiNode><UiNode as="option" value="3">3 gün</UiNode>
-                <UiNode as="option" value="7">7 gün</UiNode><UiNode as="option" value="14">14 gün</UiNode><UiNode as="option" value="30">30 gün</UiNode>
-              </UiNode>
-            </UiNode>
-
-            <UiNode as="button" type="button" disabled={busy} onClick={() => void createInvite()} style={ui.primaryButton}>
-              Davet Bağlantısı Oluştur
-            </UiNode>
-          </UiNode>
-
-          {freshLink && <UiNode as="div" style={ui.inviteResult}>
-            <UiNode data-dy-copy-stack as="div" className="dy-title-detail"><UiNode as="strong">Davet hazır</UiNode><UiNode as="span">{freshInviteEmail} için bağlantıyı güvenli şekilde paylaş.</UiNode></UiNode>
-            <UiNode as="div" style={ui.linkBox}><UiNode as="code">{freshLink}</UiNode></UiNode>
-            <UiNode as="p">{copy("Masaüstü uygulamasında alıcı Ekip Daveti ekranını açıp davet kodunu girebilir. Yerel uygulama bağlantısı başka bir cihazda uygulama açıkken çalışır.")}</UiNode>
-            <UiNode as="button" type="button" onClick={() => void copyInvite(true)} style={ui.secondaryButton}>{copy("Davet Kodunu Kopyala")}</UiNode>
-            <Link href="/invite" style={ui.secondaryLink}>{copy("Davet koduyla katıl")}</Link>
-            <UiNode as="button" type="button" onClick={() => void copyInvite()} style={ui.secondaryButton}>
-              {copied ? "Kopyalandı" : "Bağlantıyı Kopyala"}
-            </UiNode>
-          </UiNode>}
-        </UiNode>
-
-        <UiNode as="section" style={ui.panel}>
-          <UiNode data-dy-copy-stack as="div" style={ui.panelTitle}>
-            <UiNode as="strong">Aktif ekip</UiNode>
-            <UiNode as="span">Kurum sahibi sabittir. Rol değiştirme yalnız kurum sahibindedir.</UiNode>
-          </UiNode>
-
-          <UiNode as="div" style={ui.list}>
-            {members.map(member => <UiNode as="article" key={member.membership_id} className="team-member" style={ui.member}>
-              <UiNode as="div" style={ui.memberCopy}>
-                <UiNode as="strong"><UserText>{member.full_name}</UserText></UiNode><UiNode as="span">{member.email}</UiNode>
-                <UiNode as="small">Katılım {formatDate(member.created_at, intlLocale())}</UiNode>
-              </UiNode>
-
-              <UiNode as="div">
-                {isOwner && member.role !== "owner"
-                ? <UiNode as="select" value={member.role} disabled={busy} onChange={e => void changeRole(member, e.target.value)} style={ui.roleSelect}>
-                      {roleOptions.map(r => <UiNode as="option" key={r.value} value={r.value}>{r.label}</UiNode>)}
-                    </UiNode>
-                : <UiNode as="span" style={ui.roleBadge}>{roleLabel(member.role)}</UiNode>}
-              </UiNode>
-
-              <UiNode as="div" className="team-member-actions" style={ui.memberActions}>
-                <UiNode as="span" style={{ ...ui.statusBadge, color: member.status === "active" ? "#63cc98" : "#e8bd73" }}>
-                  {member.status === "active" ? uiText("AKTİF") : "PASİF"}
+          {members.length ? <UiNode as="div" className="team-member-scroll">
+            <UiNode as="table" className="team-member-table">
+              <UiNode as="thead"><UiNode as="tr">
+                <UiNode as="th" scope="col">{uiText("Ad soyad")}</UiNode>
+                <UiNode as="th" scope="col">{uiText("Rol")}</UiNode>
+                <UiNode as="th" scope="col">Katılım</UiNode>
+                <UiNode as="th" scope="col">{uiText("Durum")}</UiNode>
+                <UiNode as="th" scope="col">{uiText("Yönetim")}</UiNode>
+              </UiNode></UiNode>
+              <UiNode as="tbody">{members.map(member => <UiNode as="tr" key={member.membership_id} className="team-member">
+                <UiNode as="th" scope="row">
+                  <UiNode as="div" className="team-member-name"><UiNode as="strong"><UserText>{member.full_name}</UserText></UiNode>
+                    <UiNode as="span"><UserText>{member.email}</UserText></UiNode>
+                  </UiNode>
                 </UiNode>
-                {member.role !== "owner" && member.user_id !== organization.userId && (isOwner || member.role !== "admin") && <UiNode as="button" type="button" disabled={busy} onClick={() => void setMemberStatus(member)} style={ui.ghostButton}>
-                  {member.status === "active" ? "Pasifleştir" : "Aktifleştir"}
-                </UiNode>}
-              </UiNode>
-            </UiNode>)}
-          </UiNode>
-        </UiNode>
-      </UiNode>
-
-      <UiNode as="aside" style={ui.stack}>
-        <UiNode as="section" style={ui.panel}>
-          <UiNode data-dy-copy-stack as="div" style={ui.panelTitle}>
-            <UiNode as="strong">Bekleyen davetler</UiNode>
-            <UiNode as="span">Eski bağlantıyı yeniden paylaşmak yerine yeni bağlantı üret.</UiNode>
-          </UiNode>
-
-          {pendingInvites.length
-            ? <UiNode as="div" style={ui.list}>{pendingInvites.map(invite => <UiNode as="article" key={invite.id} style={ui.inviteItem}>
-                <UiNode as="strong">{invite.email}</UiNode>
-                <UiNode as="span">{roleLabel(invite.role)} · {formatExpiry(invite.expires_at, clock)}</UiNode>
-                <UiNode as="div" style={ui.inlineActions}>
-                  <UiNode as="button" type="button" disabled={busy} onClick={() => void createInvite(invite.email, invite.role)} style={ui.secondaryButton}>Yeni Bağlantı</UiNode>
-                  <UiNode as="button" type="button" disabled={busy} onClick={() => void revokeInvite(invite.id)} style={ui.dangerButton}>İptal Et</UiNode>
+                <UiNode as="td">
+                  {isOwner && member.role !== "owner"
+                      ? <UiNode as="select" value={member.role} disabled={busy}
+                          aria-label={uiText("Rol")} onChange={event => void changeRole(member, event.target.value)}>
+                          {roleOptions.map(role => <UiNode as="option" key={role.value} value={role.value}>{role.label}</UiNode>)}
+                        </UiNode>
+                      : roleLabel(member.role)}
+                </UiNode>
+                <UiNode as="td">{formatDate(member.created_at, intlLocale())}</UiNode>
+                <UiNode as="td"><UiNode as="span" className="team-member-status" data-active={member.status === "active"}>
+                  {member.status === "active" ? uiText("Aktif") : "Pasif"}
+                </UiNode></UiNode>
+                <UiNode as="td">
+                  {member.role !== "owner" && member.user_id !== organization.userId && (isOwner || member.role !== "admin")
+                      && <UiNode as="button" type="button" className="team-command" disabled={busy} onClick={() => void setMemberStatus(member)}>
+                          {member.status === "active" ? "Pasifleştir" : "Aktifleştir"}
+                        </UiNode>}
                 </UiNode>
               </UiNode>)}</UiNode>
-            : <UiNode as="div" style={ui.empty}>Bekleyen ekip daveti yok.</UiNode>}
+            </UiNode>
+          </UiNode> : <UiNode as="p" className="team-notice">Ekip üyesi bulunamadı.</UiNode>}
+          <UiNode as="p" className="team-member-policy">Kurum sahibi sabittir. Rol değiştirme yalnız kurum sahibindedir.</UiNode>
         </UiNode>
 
-        <UiNode as="section" style={ui.boundary}>
-          <UiNode as="strong">{organization.type === "clinic" ? "Klinik rolleri" : organization.type === "laboratory" ? "Laboratuvar rolleri" : organization.type === "academic" ? workspaceText(locale).academic : "Kurye rolleri"}</UiNode>
-          <UiNode as="span">{rolesForOrg(organization.type).map(r => uiText(r.label)).join(" · ")}</UiNode>
+        <UiNode as="aside" className="team-invitations">
+          <UiNode as="section" aria-labelledby="team-create-invite">
+            <UiNode as="div" className="team-section-head"><UiNode as="h2" id="team-create-invite">Yeni ekip daveti</UiNode></UiNode>
+            <UiNode as="form" className="team-form" noValidate onSubmit={event => { event.preventDefault(); void createInvite(); }}>
+              <UiNode as="label" className="team-field"><UiNode as="span">{uiText("E-posta")}</UiNode>
+                <UiNode as="input" type="email" required value={inviteEmail} onChange={event => setInviteEmail(event.target.value)}/>
+              </UiNode>
+              <UiNode as="div" className="team-side-by-side">
+                <UiNode as="label" className="team-field"><UiNode as="span">{uiText("Rol")}</UiNode>
+                  <UiNode as="select" value={selectedInviteRole} onChange={event => setInviteRole(event.target.value)}>
+                    {roleOptions.map(role => <UiNode as="option" key={role.value} value={role.value}>{role.label}</UiNode>)}
+                  </UiNode>
+                </UiNode>
+                <UiNode as="label" className="team-field"><UiNode as="span">Süre</UiNode>
+                  <UiNode as="select" value={expiresDays} onChange={event => setExpiresDays(event.target.value)}>
+                    <UiNode as="option" value="1">1 gün</UiNode><UiNode as="option" value="3">3 gün</UiNode>
+                    <UiNode as="option" value="7">7 gün</UiNode><UiNode as="option" value="14">14 gün</UiNode><UiNode as="option" value="30">30 gün</UiNode>
+                  </UiNode>
+                </UiNode>
+              </UiNode>
+              <UiNode as="button" type="submit" className="team-command team-primary" disabled={busy}>
+                <DentayaIcon name="team" size={14}/>Davet Bağlantısı Oluştur
+              </UiNode>
+            </UiNode>
+
+            {freshLink && <UiNode as="div" className="team-invite-result">
+              <UiNode as="strong">Davet hazır</UiNode>
+              <UiNode as="span"><UserText>{freshInviteEmail}</UserText></UiNode>
+              <UiNode as="code"><UserText>{freshLink}</UserText></UiNode>
+              <UiNode as="p">{copy("Masaüstü uygulamasında alıcı Ekip Daveti ekranını açıp davet kodunu girebilir. Yerel uygulama bağlantısı başka bir cihazda uygulama açıkken çalışır.")}</UiNode>
+              <UiNode as="div" className="team-commands">
+                <UiNode as="button" type="button" className="team-command" onClick={() => void copyInvite(true)}>{copy("Davet Kodunu Kopyala")}</UiNode>
+                <UiNode as="button" type="button" className="team-command" onClick={() => void copyInvite()}>{copied ? "Kopyalandı" : "Bağlantıyı Kopyala"}</UiNode>
+                <Link href="/invite" className="team-command">{copy("Davet koduyla katıl")}</Link>
+              </UiNode>
+            </UiNode>}
+          </UiNode>
+
+          <UiNode as="section" aria-labelledby="team-pending-invites">
+            <UiNode as="div" className="team-section-head">
+              <UiNode as="h2" id="team-pending-invites">Bekleyen davetler</UiNode>
+              <UiNode as="span">{pendingInvites.length.toLocaleString(intlLocale())}</UiNode>
+            </UiNode>
+            {pendingInvites.length ? <UiNode as="ul" className="team-pending">
+              {pendingInvites.map(invite => <UiNode as="li" key={invite.id}>
+                <UiNode as="strong"><UserText>{invite.email}</UserText></UiNode>
+                <UiNode as="span">{roleLabel(invite.role)} · {formatExpiry(invite.expires_at, clock)}</UiNode>
+                <UiNode as="div" className="team-commands">
+                  <UiNode as="button" type="button" className="team-command" disabled={busy} onClick={() => void createInvite(invite.email, invite.role)}>Yeni Bağlantı</UiNode>
+                  <UiNode as="button" type="button" className="team-command" disabled={busy} onClick={() => void revokeInvite(invite.id)}>İptal Et</UiNode>
+                </UiNode>
+              </UiNode>)}
+            </UiNode> : <UiNode as="p" className="team-notice">Bekleyen ekip daveti yok.</UiNode>}
+          </UiNode>
+          <UiNode as="p" className="team-member-policy">
+            {organization.type === "clinic" ? "Klinik rolleri" : organization.type === "laboratory" ? "Laboratuvar rolleri" : organization.type === "academic" ? workspaceText(locale).academic : "Kurye rolleri"}
+            {" · "}{roleOptions.map(role => uiText(role.label)).join(" · ")}
+          </UiNode>
         </UiNode>
       </UiNode>
-    </UiNode>
-  </UiNode>;
+    </UiNode>;
 }
 function rolesForOrg(type: WorkspaceType | undefined) {
     if (type === "clinic")
@@ -383,39 +370,3 @@ function formatExpiry(value: string, clock: number) {
     const days = Math.max(0, Math.ceil((new Date(value).getTime() - clock) / (24 * 60 * 60 * 1000)));
     return days > 0 ? `${days} gün kaldı` : "Süresi doldu";
 }
-const ui: Record<string, CSSProperties> = {
-    page: { minHeight: "100vh", padding: "24px clamp(18px,4vw,52px) 64px", background: dy.bg, color: dy.text, fontFamily: "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" },
-    center: { minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: dy.bg, color: dy.muted },
-    header: { maxWidth: 1320, margin: "0 auto 16px", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16 },
-    back: { color: dy.muted, textDecoration: "none", fontSize: 13 },
-    eyebrow: { margin: "14px 0 6px", color: dy.accent, fontSize: 12, fontWeight: 900, letterSpacing: ".14em" },
-    title: { margin: "0 0 8px", fontSize: "clamp(36px,5vw,58px)", letterSpacing: "-.045em" },
-    subtitle: { maxWidth: 760, margin: 0, color: dy.muted, lineHeight: 1.6 },
-    notice: { maxWidth: 1320, margin: "0 auto 12px", padding: 12, border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.surface2, color: dy.muted },
-    grid: { maxWidth: 1320, margin: "0 auto", display: "grid", gridTemplateColumns: "minmax(0,1.5fr) minmax(320px,.65fr)", gap: 10, alignItems: "start" },
-    stack: { display: "grid", gap: 10 },
-    panel: { padding: 15, display: "grid", gap: 13, border: `1px solid ${dy.border}`, borderRadius: 14, background: dy.surface },
-    panelTitle: { display: "grid", gap: 4, color: dy.muted, fontSize: 13 },
-    inviteForm: { display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(160px,.45fr) minmax(120px,.3fr) auto", gap: 8, alignItems: "end" },
-    field: { display: "grid", gap: 5, color: dy.muted, fontSize: 12, fontWeight: 800 },
-    input: { width: "100%", minHeight: 42, padding: "0 10px", border: `1px solid ${dy.border}`, borderRadius: 9, background: dy.input, color: dy.text, fontSize: 14, outline: "none" },
-    primaryButton: { minHeight: 42, padding: "0 13px", border: 0, borderRadius: 9, background: dy.accent, color: dy.accentContrast, fontWeight: 900, cursor: "pointer" },
-    primaryLink: { minHeight: 42, display: "inline-grid", placeItems: "center", padding: "0 13px", borderRadius: 9, background: dy.accent, color: dy.accentContrast, textDecoration: "none", fontSize: 13, fontWeight: 900 },
-    secondaryButton: { minHeight: 38, padding: "0 10px", border: `1px solid ${dy.border}`, borderRadius: 8, background: dy.surface2, color: dy.text, fontSize: 12, fontWeight: 850, cursor: "pointer" },
-    dangerButton: { minHeight: 38, padding: "0 10px", border: "1px solid rgba(232,120,120,.45)", borderRadius: 8, background: "rgba(232,120,120,.08)", color: "#e87878", fontSize: 12, fontWeight: 850, cursor: "pointer" },
-    ghostButton: { minHeight: 34, padding: "0 9px", border: `1px solid ${dy.border}`, borderRadius: 8, background: "transparent", color: dy.muted, fontSize: 12, fontWeight: 800, cursor: "pointer" },
-    inviteResult: { padding: 12, display: "grid", gap: 8, border: `1px solid ${dy.accent}`, borderRadius: 11, background: dy.accentSoft, color: dy.muted },
-    linkBox: { overflowX: "auto", padding: 9, borderRadius: 8, background: dy.input, color: dy.text, fontSize: 12 },
-    list: { display: "grid", gap: 7 },
-    member: { minHeight: 86, padding: 12, display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(140px,.45fr) auto", alignItems: "center", gap: 10, border: `1px solid ${dy.border}`, borderRadius: 11, background: dy.surface2 },
-    memberCopy: { minWidth: 0, display: "grid", gap: 3, color: dy.muted, fontSize: 13 },
-    roleSelect: { width: "100%", minHeight: 38, padding: "0 9px", border: `1px solid ${dy.border}`, borderRadius: 8, background: dy.input, color: dy.text },
-    roleBadge: { display: "inline-flex", minHeight: 30, alignItems: "center", padding: "0 9px", borderRadius: 999, background: dy.accentSoft, color: dy.accent, fontSize: 12, fontWeight: 850 },
-    memberActions: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 7, flexWrap: "wrap" },
-    statusBadge: { fontSize: 11, fontWeight: 900, letterSpacing: ".08em" },
-    inviteItem: { padding: 11, display: "grid", gap: 5, border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.surface2, color: dy.muted, fontSize: 13 },
-    inlineActions: { display: "flex", gap: 7, flexWrap: "wrap", marginTop: 5 },
-    empty: { minHeight: 130, display: "grid", placeItems: "center", color: dy.muted, border: `1px dashed ${dy.border}`, borderRadius: 10 },
-    boundary: { padding: 13, display: "grid", gap: 5, border: `1px solid ${dy.border}`, borderRadius: 12, background: dy.surface2, color: dy.muted, fontSize: 13, lineHeight: 1.5 },
-    accessCard: { maxWidth: 680, minHeight: 320, margin: "70px auto", padding: 24, display: "grid", alignContent: "center", gap: 9, border: `1px solid ${dy.border}`, borderRadius: 16, background: dy.surface },
-};

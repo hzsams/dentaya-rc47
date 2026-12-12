@@ -107,7 +107,7 @@ export default function ToothSetupPreviewPage() {
 
     return <UiNode as="main" translateChildren={false} className="tooth-setup-preview" aria-label={copy.screen}>
         <UiNode as="header" translateChildren={false} className="tooth-preview-title">
-            <BrandLogo width={111} height={29} />
+            <BrandLogo width={94} height={21} />
             <UiNode as="h1" translateChildren={false}>{copy.title}</UiNode>
             <UiNode as="span" translateChildren={false}>{copy.prototype}</UiNode>
         </UiNode>
@@ -120,7 +120,7 @@ export default function ToothSetupPreviewPage() {
                         </UiNode>)}
                     </UiNode>
                     <UiNode as="button" translateChildren={false} type="button" disabled={!selected.length} onClick={() => {setSelected([]);setActive(null);setUnits({});setPlan(EMPTY_TOOTH_PLAN);}}>
-                        {copy.clear}
+                        <CadIcon name="reset" size={15}/>{copy.clear}
                     </UiNode>
                 </UiNode>
                 <UiNode as="div" translateChildren={false} data-tooth-style="clinical" className="tooth-chart tooth-preview-canvas">

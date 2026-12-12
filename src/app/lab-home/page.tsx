@@ -9,8 +9,7 @@ import UserText from "@/lib/i18n/UserText";
 import { useTranslation } from "@/lib/i18n";
 import { dueLabel, homeStatus, localDay } from "@/lib/home-dashboard";
 import { supabase } from "@/lib/supabase";
-import "@/app/workspace-desktop.css";
-import "@/app/workspace-home-rc64.css";
+import "./laboratory-production.css";
 
 const copyFor = (turkish: boolean) => turkish ? {
     laboratory: "Laboratuvar", queue: "İş Yöneticisi", production: "Üretim ve kalite kontrol",
@@ -61,20 +60,22 @@ export default function LaboratoryHome() {
     const { workspace } = useWorkspaceSession();
     const { locale, t, intlLocale } = useTranslation();
     const copy = copyFor(locale === "tr");
-    const [snapshot, setSnapshot] = useState<LaboratoryData | null>(null);
-    const [failed, setFailed] = useState(false);
+    const [record, setRecord] = useState<{ laboratoryId: string; summary: LaboratoryData } | null>(null);
+    const [failedId, setFailedId] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const laboratoryId = workspace?.type === "laboratory" ? workspace.id : null;
     const today = localDay();
+    const snapshot = record?.laboratoryId === laboratoryId ? record?.summary : null;
+    const failed = Boolean(laboratoryId && failedId === laboratoryId);
 
     useEffect(() => {
         if (!laboratoryId) return;
         const controller = new AbortController();
         void loadLaboratoryHome(laboratoryId, today, controller.signal).then(
-            data => { if (!controller.signal.aborted) setSnapshot(data); },
-            () => { if (!controller.signal.aborted) setFailed(true); },
+            summary => { if (!controller.signal.aborted) setRecord({ laboratoryId, summary }); },
+            () => { if (!controller.signal.aborted) setFailedId(laboratoryId); },
         );
-        const retry = () => { setFailed(false); setAttempt(value => value + 1); };
+        const retry = () => { setFailedId(null); setAttempt(value => value + 1); };
         window.addEventListener("dentaya-network-restored", retry);
         return () => {
             controller.abort();
@@ -92,37 +93,51 @@ export default function LaboratoryHome() {
         { name: copy.dispatch, rows: snapshot.deliveries, id: "rc64-lab-dispatch", icon: "logistics" },
     ] as const : [];
 
-    return <UiNode as="main" className="desktop-workspace-home workspace-home-rc64" aria-busy={!snapshot && !failed} translateChildren={false}>
-        <UiNode as="header" translateChildren={false} className="desktop-home-toolbar">
-            <UiNode as="div" translateChildren={false} className="desktop-home-heading">
-                <DentayaIcon name="lab" size={20}/>
-                <UiNode as="h1" translateChildren={false}>{copy.laboratory}</UiNode><UiNode as="span" translateChildren={false} className="desktop-home-divider" aria-hidden="true"/>
-                <UiNode as="span" translateChildren={false} className="desktop-home-org-name"><UserText>{workspace?.name}</UserText></UiNode>
+    return (
+        <UiNode as="main" className="lab-production" aria-busy={!snapshot && !failed} translateChildren={false}>
+            <UiNode as="header" className="lab-production-header" translateChildren={false}>
+                <DentayaIcon name="lab" size={18}/>
+                <UiNode as="h1">{copy.laboratory}</UiNode>
+                <UiNode as="span"><UserText>{workspace?.name}</UserText></UiNode>
+                <Link className="lab-production-button" href="/lab" translateChildren={false}>{copy.queue}</Link>
             </UiNode>
-            <Link className="desktop-home-button" href="/lab" translateChildren={false}>{copy.queue}</Link>
-        </UiNode>
-        <UiNode as="div" translateChildren={false} className="desktop-home-counters">
-            {metrics.map(([label, value]) => <UiNode as="span" translateChildren={false} className="desktop-home-counter" key={label}>{label}<UiNode as="strong" translateChildren={false}>{value ?? "—"}</UiNode></UiNode>)}
-        </UiNode>
-        {failed && <UiNode as="div" translateChildren={false} className="desktop-home-error" role="alert">
-            <UiNode as="p" translateChildren={false}>{copy.error}</UiNode><UiNode as="button" translateChildren={false} type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{copy.retry}</UiNode>
-        </UiNode>}
-        {!failed && !snapshot && <UiNode as="p" translateChildren={false} className="workspace-home-empty" role="status">{copy.loading}</UiNode>}
-        {snapshot && <UiNode as="div" translateChildren={false} className="workspace-home-panels">
-            {panels.map(panel => <UiNode as="section" translateChildren={false} className="desktop-home-records" key={panel.id} aria-labelledby={panel.id}>
-                <UiNode as="div" translateChildren={false} className="desktop-home-panel-heading"><DentayaIcon name={panel.icon} size={16}/><UiNode as="h2" translateChildren={false} id={panel.id}>{panel.name}</UiNode></UiNode>
-                {panel.rows.length ? <UiNode as="div" translateChildren={false} className="desktop-home-table-scroll">
-                    <UiNode as="table" translateChildren={false} className="desktop-home-table workspace-home-case">
-                        <UiNode as="thead" translateChildren={false}><UiNode as="tr" translateChildren={false}><UiNode as="th" translateChildren={false} scope="col">{copy.case}</UiNode><UiNode as="th" translateChildren={false} scope="col">{copy.restoration}</UiNode><UiNode as="th" translateChildren={false} scope="col">{copy.status}</UiNode><UiNode as="th" translateChildren={false} scope="col">{copy.due}</UiNode></UiNode></UiNode>
-                        <UiNode as="tbody" translateChildren={false}>{panel.rows.map(row => <UiNode as="tr" translateChildren={false} key={row.id}>
-                            <UiNode as="td" translateChildren={false}><Link className="workspace-home-ref" href={`/cases/${row.id}`}><UserText>{row.case_number}</UserText></Link></UiNode>
-                            <UiNode as="td" translateChildren={false}><UserText>{row.title}</UserText></UiNode>
-                            <UiNode as="td" translateChildren={false}>{t(homeStatus(row.status))}</UiNode>
-                            <UiNode as="td" translateChildren={false}>{row.due_date ? dueLabel(row.due_date, intlLocale()) : "—"}</UiNode>
-                        </UiNode>)}</UiNode>
+            {failed && <UiNode as="div" className="lab-production-message" role="alert" translateChildren={false}>
+                <UiNode as="p">{copy.error}</UiNode>
+                <UiNode as="button" type="button" className="lab-production-button"
+                    onClick={() => { setFailedId(null); setAttempt(value => value + 1); }}>{copy.retry}</UiNode>
+            </UiNode>}
+            {!failed && !snapshot && <UiNode as="p" className="lab-production-message" role="status">{copy.loading}</UiNode>}
+            {snapshot && <UiNode as="div" className="lab-production-floor" translateChildren={false}>
+                {panels.map(panel => (
+                    <UiNode as="section" key={panel.id} aria-labelledby={panel.id} translateChildren={false}>
+                        <UiNode as="h2" id={panel.id} translateChildren={false}><DentayaIcon name={panel.icon} size={16}/>{panel.name}</UiNode>
+                        <UiNode as="div" className="lab-production-table-scroll" translateChildren={false}>
+                            <UiNode as="table" translateChildren={false}>
+                                <UiNode as="thead"><UiNode as="tr">
+                                    <UiNode as="th" scope="col">{copy.case}</UiNode>
+                                    <UiNode as="th" scope="col">{copy.restoration}</UiNode>
+                                    <UiNode as="th" scope="col">{copy.status}</UiNode>
+                                    <UiNode as="th" scope="col">{copy.due}</UiNode>
+                                </UiNode></UiNode>
+                                <UiNode as="tbody" translateChildren={false}>{panel.rows.map(row => (
+                                    <UiNode as="tr" key={row.id} translateChildren={false}>
+                                        <UiNode as="td" translateChildren={false}><Link href={`/cases/${row.id}`}><UserText>{row.case_number}</UserText></Link></UiNode>
+                                        <UiNode as="td"><UserText>{row.title}</UserText></UiNode>
+                                        <UiNode as="td"><UiNode as="span" className="lab-production-step">{t(homeStatus(row.status))}</UiNode></UiNode>
+                                        <UiNode as="td" data-overdue={Boolean(row.due_date && row.due_date < today)}>
+                                            {row.due_date ? dueLabel(row.due_date, intlLocale()) : "—"}
+                                        </UiNode>
+                                    </UiNode>
+                                ))}</UiNode>
+                            </UiNode>
+                            {!panel.rows.length && <UiNode as="p" className="lab-production-message">{copy.empty}</UiNode>}
+                        </UiNode>
                     </UiNode>
-                </UiNode> : <UiNode as="p" translateChildren={false} className="workspace-home-empty">{copy.empty}</UiNode>}
-            </UiNode>)}
-        </UiNode>}
-    </UiNode>;
+                ))}
+            </UiNode>}
+            <UiNode as="footer" className="lab-production-status" translateChildren={false}>
+                {metrics.map(([label, value]) => <UiNode as="span" key={label}>{label}<UiNode as="strong">{value ?? "—"}</UiNode></UiNode>)}
+            </UiNode>
+        </UiNode>
+    );
 }

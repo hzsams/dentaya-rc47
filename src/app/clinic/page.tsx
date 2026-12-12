@@ -13,6 +13,7 @@ import { dueLabel, homeStatus } from "@/lib/home-dashboard";
 import { supabase } from "@/lib/supabase";
 import "@/app/workspace-desktop.css";
 import "@/app/workspace-home-rc64.css";
+import "./clinic-workspace.css";
 
 const clinicCopy = {
     name: "Klinik",
@@ -132,8 +133,9 @@ export default function ClinicWorkspacePage() {
         [copy.openCases, snapshot?.openCount], [copy.approvals, snapshot?.approvals],
     ] as const;
     const timeFormatter = new Intl.DateTimeFormat(intlLocale(), { hour: "2-digit", minute: "2-digit" });
+    const dayLabel = new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "long", weekday: "long" }).format(new Date(today + "T12:00:00"));
 
-    return <UiNode as="main" className="desktop-workspace-home workspace-home-rc64" aria-busy={!snapshot && !failed} translateChildren={false}>
+    return <UiNode as="main" className="desktop-workspace-home workspace-home-rc64 clinic-desktop" aria-busy={!snapshot && !failed} translateChildren={false}>
         <UiNode as="header" translateChildren={false} className="desktop-home-toolbar">
             <UiNode as="div" translateChildren={false} className="desktop-home-heading">
                 <DentayaIcon name="clinic" size={20}/>
@@ -142,17 +144,15 @@ export default function ClinicWorkspacePage() {
             </UiNode>
             <NotificationCenter/>
         </UiNode>
-        <UiNode as="div" translateChildren={false} className="desktop-home-counters">
-            {metrics.map(([label, value]) => <UiNode as="span" translateChildren={false} className="desktop-home-counter" key={label}>{label}<UiNode as="strong" translateChildren={false}>{value ?? "—"}</UiNode></UiNode>)}
-        </UiNode>
         {failed && <UiNode as="div" translateChildren={false} className="desktop-home-error" role="alert">
             <UiNode as="p" translateChildren={false}>{copy.failure}</UiNode><UiNode as="button" translateChildren={false} type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{copy.retry}</UiNode>
         </UiNode>}
         {!failed && !snapshot && <UiNode as="p" translateChildren={false} className="workspace-home-empty" role="status">{copy.waiting}</UiNode>}
         {snapshot && <UiNode as="div" translateChildren={false} className="workspace-home-panels">
-            <UiNode as="section" translateChildren={false} className="desktop-home-records" aria-labelledby="rc64-clinic-day">
+            <UiNode as="section" translateChildren={false} className="desktop-home-records clinic-agenda" aria-labelledby="rc64-clinic-day">
                 <UiNode as="div" translateChildren={false} className="desktop-home-panel-heading">
                     <DentayaIcon name="calendar" size={16}/><UiNode as="h2" translateChildren={false} id="rc64-clinic-day">{copy.todaysCalendar}</UiNode>
+                    <UiNode as="time" translateChildren={false} dateTime={today} className="clinic-agenda-date">{dayLabel}</UiNode>
                     <Link className="desktop-home-tag" href="/appointments" translateChildren={false}>{copy.calendar}</Link>
                 </UiNode>
                 {snapshot.appointments.length ? <UiNode as="div" translateChildren={false} className="desktop-home-table-scroll">
@@ -181,5 +181,8 @@ export default function ClinicWorkspacePage() {
                 </UiNode> : <UiNode as="p" translateChildren={false} className="workspace-home-empty">{copy.emptyCases}</UiNode>}
             </UiNode>
         </UiNode>}
+        <UiNode as="footer" translateChildren={false} className="desktop-home-counters">
+            {metrics.map(([label, value]) => <UiNode as="span" translateChildren={false} className="desktop-home-counter" key={label}>{label}<UiNode as="strong" translateChildren={false}>{value ?? "—"}</UiNode></UiNode>)}
+        </UiNode>
     </UiNode>;
 }

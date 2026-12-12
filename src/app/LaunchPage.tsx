@@ -131,44 +131,46 @@ export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
 
   const canRecover = action !== 'recovery' || recovery === 'ready';
   return <UiNode as="main" translateChildren={false} className="dentaya-auth" data-auth-mode={action} data-account-connection={supabaseConfiguration.status} translate="no">
-    <UiNode as="header" translateChildren={false} className="auth-window-header">
-      <BrandLogo width={154} height={34} priority/>
-      <LanguageSelect/>
-    </UiNode>
     <UiNode as="section" translateChildren={false} className="auth-surface" aria-labelledby={titleId}>
-      <UiNode as="h1" translateChildren={false} id={titleId}>{label(action)}</UiNode>
-      {!configured && <UiNode as="div" translateChildren={false} className="auth-feedback" role="status">
-        <UiNode as="strong" translateChildren={false}>{label(supabaseConfiguration.status === 'invalid' ? 'serviceMisconfigured' : 'serviceUnavailable')}</UiNode>
-        <UiNode as="p" translateChildren={false} className="auth-setup-detail">{label('serviceSetup')}</UiNode>
-      </UiNode>}
-      {complete ? <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(complete)}</UiNode> : canRecover ?
-        <UiNode as="form" translateChildren={false} key={action} onSubmit={submit}>
-          <UiNode as="fieldset" translateChildren={false} disabled={busy || !configured}>
-            {action === 'register' && <UiNode as="label" translateChildren={false} className="auth-field">{label('name')}<UiNode as="input" translateChildren={false} name="name" autoComplete="name" required minLength={2} maxLength={100}/></UiNode>}
-            {action !== 'recovery' && <UiNode as="label" translateChildren={false} className="auth-field">{label('email')}<UiNode as="input" translateChildren={false} name="email" type="email" dir="auto" autoComplete="email" required maxLength={254} value={emailDraft} onChange={event => setEmailDraft(event.currentTarget.value)}/></UiNode>}
-            {action !== 'request' && <PasswordField name="password" label={label(action === 'recovery' ? 'newPassword' : 'password')}
-              show={label('show')} hide={label('hide')} newPassword={action !== 'login'}/>}
-            {(action === 'register' || action === 'recovery') && <PasswordField name="confirm" label={label('confirm')}
-              show={label('show')} hide={label('hide')} newPassword/>}
-            {action === 'login' && <UiNode as="div" translateChildren={false} className="auth-options">
-              <UiNode as="label" translateChildren={false}><UiNode as="input" translateChildren={false} type="checkbox" checked={remember} onChange={event => setRemember(event.currentTarget.checked)}/>{label('remember')}</UiNode>
-              <UiNode as="button" translateChildren={false} type="button" className="auth-text-button" onClick={() => showRequest(true)}>{label('forgot')}</UiNode>
-            </UiNode>}
-            {failed && <UiNode as="p" translateChildren={false} className="auth-feedback auth-feedback--error" role="alert">{label(failed)}</UiNode>}
-            <UiNode as="button" translateChildren={false} className="auth-submit" type="submit" disabled={!configured}>
-              {label(busy ? 'connecting' : action === 'request' ? 'sendRecovery' : action === 'recovery' ? 'savePassword' : action)}
-            </UiNode>
-          </UiNode>
-        </UiNode> : configured && <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(recovery === 'checking' ? 'connecting' : 'invalidRecovery')}</UiNode>}
-      <UiNode as="nav" translateChildren={false} className="auth-alternates" aria-label={label('login')} inert={busy}>
-        {action === 'login' && <UiNode as="span" translateChildren={false}>{label('newAccount')} <Link href="/register">{label('register')}</Link></UiNode>}
-        {action === 'register' && <UiNode as="span" translateChildren={false}>{label('hasAccount')} <Link href="/login">{label('login')}</Link></UiNode>}
-        {action === 'request' && <UiNode as="button" translateChildren={false} type="button" className="auth-text-button" onClick={() => showRequest(false)}>{label('back')}</UiNode>}
-        {action === 'recovery' && <UiNode as="a" translateChildren={false} href="/login">{label('back')}</UiNode>}
+      <UiNode as="header" translateChildren={false} className="auth-window-header">
+        <BrandLogo width={118} height={25} priority/>
+        <LanguageSelect/>
       </UiNode>
-    </UiNode>
-    <UiNode as="footer" translateChildren={false} className="auth-window-footer" inert={busy}>
-      <UiNode as="small" translateChildren={false} translate="no">DentAYA {DENTAYA_RELEASE.version}</UiNode>
+      <UiNode as="div" translateChildren={false} className="auth-dialog-body">
+        <UiNode as="h1" translateChildren={false} id={titleId}>{label(action)}</UiNode>
+        {!configured && <UiNode as="div" translateChildren={false} className="auth-feedback" role="status">
+          <UiNode as="strong" translateChildren={false}>{label(supabaseConfiguration.status === 'invalid' ? 'serviceMisconfigured' : 'serviceUnavailable')}</UiNode>
+          <UiNode as="p" translateChildren={false} className="auth-setup-detail">{label('serviceSetup')}</UiNode>
+        </UiNode>}
+        {complete ? <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(complete)}</UiNode> : canRecover ?
+          <UiNode as="form" translateChildren={false} key={action} onSubmit={submit}>
+            <UiNode as="fieldset" translateChildren={false} disabled={busy || !configured}>
+              {action === 'register' && <UiNode as="label" translateChildren={false} className="auth-field"><UiNode as="span" translateChildren={false}>{label('name')}</UiNode><UiNode as="input" translateChildren={false} name="name" autoComplete="name" required minLength={2} maxLength={100}/></UiNode>}
+              {action !== 'recovery' && <UiNode as="label" translateChildren={false} className="auth-field"><UiNode as="span" translateChildren={false}>{label('email')}</UiNode><UiNode as="input" translateChildren={false} name="email" type="email" dir="auto" autoComplete="email" required maxLength={254} value={emailDraft} onChange={event => setEmailDraft(event.currentTarget.value)}/></UiNode>}
+              {action !== 'request' && <PasswordField name="password" label={label(action === 'recovery' ? 'newPassword' : 'password')}
+                show={label('show')} hide={label('hide')} newPassword={action !== 'login'}/>}
+              {(action === 'register' || action === 'recovery') && <PasswordField name="confirm" label={label('confirm')}
+                show={label('show')} hide={label('hide')} newPassword/>}
+              {action === 'login' && <UiNode as="div" translateChildren={false} className="auth-options">
+                <UiNode as="label" translateChildren={false}><UiNode as="input" translateChildren={false} type="checkbox" checked={remember} onChange={event => setRemember(event.currentTarget.checked)}/>{label('remember')}</UiNode>
+                <UiNode as="button" translateChildren={false} type="button" className="auth-text-button" onClick={() => showRequest(true)}>{label('forgot')}</UiNode>
+              </UiNode>}
+              {failed && <UiNode as="p" translateChildren={false} className="auth-feedback auth-feedback--error" role="alert">{label(failed)}</UiNode>}
+              <UiNode as="button" translateChildren={false} className="auth-submit" type="submit" disabled={!configured}>
+                {label(busy ? 'connecting' : action === 'request' ? 'sendRecovery' : action === 'recovery' ? 'savePassword' : action)}
+              </UiNode>
+            </UiNode>
+          </UiNode> : configured && <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(recovery === 'checking' ? 'connecting' : 'invalidRecovery')}</UiNode>}
+        <UiNode as="nav" translateChildren={false} className="auth-alternates" aria-label={label('login')} inert={busy}>
+          {action === 'login' && <UiNode as="span" translateChildren={false}>{label('newAccount')} <Link href="/register">{label('register')}</Link></UiNode>}
+          {action === 'register' && <UiNode as="span" translateChildren={false}>{label('hasAccount')} <Link href="/login">{label('login')}</Link></UiNode>}
+          {action === 'request' && <UiNode as="button" translateChildren={false} type="button" className="auth-text-button" onClick={() => showRequest(false)}>{label('back')}</UiNode>}
+          {action === 'recovery' && <UiNode as="a" translateChildren={false} href="/login">{label('back')}</UiNode>}
+        </UiNode>
+      </UiNode>
+      <UiNode as="footer" translateChildren={false} className="auth-window-footer" inert={busy}>
+        <UiNode as="small" translateChildren={false} translate="no">DentAYA {DENTAYA_RELEASE.version}</UiNode>
+      </UiNode>
     </UiNode>
   </UiNode>;
 }

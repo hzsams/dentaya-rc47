@@ -4,6 +4,7 @@ import type * as THREE from 'three';
 import UiNode from '@/lib/i18n/UiNode';
 import UserText from '@/lib/i18n/UserText';
 import {useTranslation} from '@/lib/i18n';
+import CadIcon from '@/app/design/CadIcon';
 import {supabase} from '@/lib/supabase';
 import {CAD_FORM_AXES,CAD_FORM_MAX_FILE_BYTES,parseCadFormFile,prepareCadFormGeometry,createCadLibraryForm,decodeCadLibraryForm,listCadLibraryForms,saveCadLibraryForms,deleteCadLibraryForm,exportCadFormLibrary,importCadFormLibrary,type CadLibraryForm,type CadFormImportOptions} from '@/lib/cad-form-library';
 import CadFormPreview from './CadFormPreview';
@@ -52,19 +53,37 @@ export default function CadFormLibrary({ownerId:requestedOwner,anatomyCode,proje
  }
  function download(){if(!ownerId)return;try{const blob=new Blob([exportCadFormLibrary(forms)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='DentAYA_Form_Kutuphanesi.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(errorCaption(e));}}
  return <UiNode as="div" className="cad-form-library" aria-busy={busy}>
-  <UiNode as="p" className="cad-library-note">Form bu cihazda kaydedilir.</UiNode>
-  <UiNode as="div" className="cad-library-toolbar"><UiNode as="button" type="button" disabled={busy||!ownerId} onClick={()=>fileInput.current?.click()}>Yeni form</UiNode><UiNode as="button" type="button" disabled={busy||!ownerId} onClick={()=>bundleInput.current?.click()}>İçe aktar</UiNode><UiNode as="button" type="button" disabled={busy||!forms.length} onClick={download}>Dışa aktar</UiNode><UiNode as="input" type="file" aria-label="Dosya seç" accept=".stl,.obj" ref={fileInput} hidden onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void loadFile(f);}}/><UiNode as="input" type="file" aria-label="İçe aktar" accept=".json" ref={bundleInput} hidden onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void loadFile(f,true);}}/></UiNode>
-  <UiNode as="div" className="cad-library-content"><UiNode as="aside" className="cad-library-list"><UiNode as="input" aria-label="Ara" placeholder="Ara" value={query} onChange={e=>setQuery(e.target.value)}/>{matches.length===0&&<UiNode as="p">Henüz form eklenmedi.</UiNode>}{matches.map(f=><UiNode as="button" type="button" className="cad-library-item" key={f.id} aria-pressed={selectedId===f.id&&!source} disabled={busy} onClick={()=>{setSelectedId(f.id);setSource(null);setError('');setSaved(false);}}><UserText>{f.name}</UserText><UserText>{'FDI '+f.toothCode+' · '+f.sizeMm.map(n=>n.toFixed(2)).join(' × ')+' mm'}</UserText></UiNode>)}</UiNode>
-   <UiNode as="section" className="cad-library-detail"><CadFormPreview geometry={prepared.geometry??preview}/>{source&&<UiNode as="div" className="cad-library-fields">
+  <UiNode as="div" className="cad-library-toolbar">
+   <UiNode as="button" type="button" disabled={busy||!ownerId} onClick={()=>fileInput.current?.click()}><CadIcon name="file" size={15}/>Yeni form</UiNode>
+   <UiNode as="button" type="button" disabled={busy||!ownerId} onClick={()=>bundleInput.current?.click()}><CadIcon name="layers" size={15}/>İçe aktar</UiNode>
+   <UiNode as="button" type="button" disabled={busy||!forms.length} onClick={download}><CadIcon name="export" size={15}/>Dışa aktar</UiNode>
+   <UiNode as="input" type="file" aria-label="Dosya seç" accept=".stl,.obj" ref={fileInput} hidden onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void loadFile(f);}}/>
+   <UiNode as="input" type="file" aria-label="İçe aktar" accept=".json" ref={bundleInput} hidden onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void loadFile(f,true);}}/>
+  </UiNode>
+  <UiNode as="div" className="cad-library-content">
+   <UiNode as="aside" className="cad-library-list">
+    <UiNode as="div" className="cad-library-search"><UiNode as="input" aria-label="Ara" placeholder="Ara" value={query} onChange={e=>setQuery(e.target.value)}/></UiNode>
+    {matches.length===0&&<UiNode as="p">{query ? 'Sonuç bulunamadı.' : 'Henüz form eklenmedi.'}</UiNode>}
+    {matches.map(f=><UiNode as="button" type="button" className="cad-library-item" key={f.id} aria-pressed={selectedId===f.id&&!source} disabled={busy} onClick={()=>{setSelectedId(f.id);setSource(null);setError('');setSaved(false);}}>
+     <CadIcon name="design" size={16}/><UiNode as="span"><UserText>{f.name}</UserText></UiNode><UiNode as="small"><UserText>{'FDI '+f.toothCode}</UserText></UiNode>
+    </UiNode>)}
+   </UiNode>
+   <UiNode as="section" className="cad-library-detail">
+    <CadFormPreview geometry={prepared.geometry??preview}/>
+    {(source || selected || error || prepared.error || saved) && <UiNode as="div" className="cad-library-properties">
+    {source&&<UiNode as="div" className="cad-library-fields">
     <UiNode as="label">Form adı<UiNode as="input" aria-label="Form adı" maxLength={120} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/></UiNode>
     <UiNode as="label">Anatomi / kron formu<UiNode as="select" aria-label="Anatomi / kron formu" value={code} disabled={busy} onChange={e=>setCode(e.target.value)}>{codes.map(c=><UiNode as="option" key={c} value={c} translateChildren={false}>{c}</UiNode>)}</UiNode></UiNode>
     <UiNode as="label">Dosya birimi<UiNode as="select" aria-label="Dosya birimi" value={options.scale} disabled={busy} onChange={e=>setOptions(o=>({...o,scale:Number(e.target.value)}))}><UiNode as="option" value={1} translateChildren={false}>mm</UiNode><UiNode as="option" value={10} translateChildren={false}>cm</UiNode><UiNode as="option" value={.001} translateChildren={false}>µm</UiNode></UiNode></UiNode>
     <UiNode as="label">Oklüzal<UiNode as="select" aria-label="Oklüzal" value={options.axis} disabled={busy} onChange={e=>setOptions(o=>({...o,axis:e.target.value as CadFormImportOptions['axis']}))}>{CAD_FORM_AXES.map(a=><UiNode as="option" key={a} value={a} translateChildren={false}>{a}</UiNode>)}</UiNode></UiNode>
     <UiNode as="button" type="button" disabled={busy} onClick={()=>setOptions(o=>({...o,rotation:(o.rotation+90)%360}))} translateChildren={false}>+90°</UiNode>
     <UiNode as="button" type="button" disabled={busy||!prepared.geometry||!name.trim()} onClick={()=>void save()}>{busy?'Kaydediliyor…':'Kaydet'}</UiNode>
-   </UiNode>}
-   {selected&&!source&&<><UiNode as="strong"><UserText>{selected.name}</UserText></UiNode><UserText>{'FDI '+selected.toothCode+' · '+selected.sizeMm.map(n=>n.toFixed(2)).join(' × ')+' mm'}</UserText><UiNode as="div" className="cad-library-actions">{onSelect&&<UiNode as="button" type="button" disabled={busy||!preview||Boolean(anatomyCode&&selected.toothCode!==anatomyCode)} onClick={()=>onSelect(selected)}>CAD’de kullan</UiNode>}{forms.some(f=>f.id===selected.id)&&<UiNode as="button" type="button" disabled={busy} onClick={()=>void remove()}>Sil</UiNode>}</UiNode></>}
-   {(error||prepared.error)&&<UiNode as="p" role="alert">{error||prepared.error}</UiNode>}{saved&&<UiNode as="p" role="status">Kaydedildi</UiNode>}
-  </UiNode></UiNode>
+    </UiNode>}
+    {selected&&!source&&<><UiNode as="strong"><UserText>{selected.name}</UserText></UiNode><UiNode as="span"><UserText>{'FDI '+selected.toothCode+' · '+selected.sizeMm.map(n=>n.toFixed(2)).join(' × ')+' mm'}</UserText></UiNode><UiNode as="div" className="cad-library-actions">{onSelect&&<UiNode as="button" type="button" disabled={busy||!preview||Boolean(anatomyCode&&selected.toothCode!==anatomyCode)} onClick={()=>onSelect(selected)}>CAD’de kullan</UiNode>}{forms.some(f=>f.id===selected.id)&&<UiNode as="button" type="button" disabled={busy} onClick={()=>void remove()}>Sil</UiNode>}</UiNode></>}
+    {(error||prepared.error)&&<UiNode as="p" role="alert">{error||prepared.error}</UiNode>}{saved&&<UiNode as="p" role="status">Kaydedildi</UiNode>}
+    </UiNode>}
+   </UiNode>
+  </UiNode>
+  <UiNode as="footer" className="cad-library-note">Form bu cihazda kaydedilir.</UiNode>
  </UiNode>;
 }

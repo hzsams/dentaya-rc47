@@ -11,12 +11,13 @@ import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, User } from "@supabase/supabase-js";
 import { getActiveMembership } from "@/lib/workspace-membership";
-import EmptyStateCard from "@/app/EmptyStateCard";
+import DentayaIcon from "@/app/DentayaIcon";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { dentayaError, isNonFutureDate, isReasonablePhone, isValidEmail, isFutureDate } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { requestIdentity, type RequestIdentity } from "@/lib/workflow-safety";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import "./patients.css";
 type Organization = {
     id: string;
     name: string;
@@ -90,6 +91,7 @@ export default function PatientsPage() {
     const [labs, setLabs] = useState<Lab[]>([]);
     const [scans, setScans] = useState<ScanMeta[]>([]);
     const [search, setSearch] = useState("");
+    const [selectedId, setSelectedId] = useState<string | null>(null);
     const [notice, setNotice] = useState("");
     const [showCreate, setShowCreate] = useState(false);
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -205,6 +207,8 @@ export default function PatientsPage() {
         }
         return map;
     }, [scans]);
+    const selected = filtered.find(patient => patient.id === selectedId) ?? filtered[0];
+    const selectedScan = selected ? scanMap.get(selected.id) : undefined;
     const recentPatients = patients.filter(p => Date.now() - new Date(p.created_at).getTime() < 30 * 86400000).length;
     const withScans = patients.filter(p => (scanMap.get(p.id)?.count ?? 0) > 0).length;
     async function createPatient(next: "stay" | "scan" | "case" = "stay") {
@@ -284,6 +288,8 @@ export default function PatientsPage() {
             openCase(created);
             return;
         }
+        setSearch("");
+        setSelectedId(created.id);
         setNotice(`${created.first_name} ${created.last_name} kaydedildi.`);
     }
     function openCase(patient: Patient) {
@@ -349,92 +355,84 @@ export default function PatientsPage() {
     }
     if (loading) return <LoadingExperience title="Hasta kayıtları yükleniyor…"/>;
     if (!org || org.org_type !== "clinic")
-        return <UiNode as="main" style={ui.page}><UiNode as="div" style={ui.center}><UiNode as="p" style={ui.eyebrow}>ROL AYRIMI</UiNode><UiNode as="h1">Hasta kayıtları klinik alanındadır.</UiNode><UiNode as="p" style={ui.muted}>Laboratuvar, yalnızca kendisine gönderilen vaka referanslarını görür.</UiNode><Link href={org?.org_type === "laboratory" ? "/lab" : "/"} style={ui.primaryLink}>Çalışma alanına dön</Link></UiNode></UiNode>;
-    return <UiNode as="main" style={ui.page}>
+        return <UiNode as="main" className="patients-workspace"><UiNode as="section" className="patient-access-message"><UiNode as="h1">Hasta kayıtları klinik alanındadır.</UiNode><Link href={org?.org_type === "laboratory" ? "/lab" : "/"} className="patient-command">Çalışma alanına dön</Link></UiNode></UiNode>;
+    return <UiNode as="main" className="patients-workspace">
     <ConnectionStatus />
-    <style>{`
-      *{box-sizing:border-box}
-      .patient-card{transition:transform var(--dy-motion-fast,150ms),border-color var(--dy-motion-fast,150ms),box-shadow var(--dy-motion-fast,150ms)}
-      .patient-card:hover{transform:translateY(-3px);border-color:var(--dy-accent,#6de2cf)!important;box-shadow:0 18px 48px var(--dy-shadow,rgba(0,0,0,.25))}
-      @media(max-width:920px){.patient-grid{grid-template-columns:1fr!important}.patient-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.patient-head{flex-direction:column!important;align-items:flex-start!important}}
-      @media(max-width:620px){.patient-stats{grid-template-columns:1fr!important}.patient-form-grid{grid-template-columns:1fr!important}.modal-actions{grid-template-columns:1fr!important}.patient-head>div:last-child{width:100%!important}.patient-head>div:last-child a,.patient-head>div:last-child button{flex:1 1 100%!important}}
-    `}</style>
-
-    <UiNode as="header" className="patient-head" style={ui.header}>
-      <UiNode as="div">
-        <Link href="/clinic" style={ui.back}>← Klinik Merkezi</Link>
-        <UiNode as="p" style={ui.eyebrow}>KLİNİK · HASTA YÖNETİMİ</UiNode>
-        <UiNode as="h1" style={ui.title}>{uiText("Hastalar")}</UiNode>
-        <UiNode as="p" style={ui.subtitle}>Hızlı hasta kaydı, Dental Twin, tarama ve laboratuvar vakası aynı hasta kartından başlar.</UiNode>
-      </UiNode>
-      <UiNode as="div" style={ui.headerActions}>
-        <Link href="/appointments" style={ui.secondaryLink}>{uiText("Randevular")}</Link>
-        <Link href="/scan-studio" style={ui.secondaryLink}>{uiText("Tarama Stüdyosu")}</Link>
-        <Link href="/finance" style={ui.secondaryLink}>Muhasebe</Link>
-        <UiNode as="button" type="button" onClick={() => setShowCreate(true)} style={ui.primaryButton}>{uiText("+ Yeni Hasta")}</UiNode>
+    <UiNode as="header" className="patient-workspace-title">
+      <DentayaIcon name="patient" size={18}/>
+      <UiNode as="h1">{uiText("Hastalar")}</UiNode>
+      <Link href="/clinic" className="patient-clinic-link"><UserText>{org.name}</UserText></Link>
+    </UiNode>
+    <UiNode as="div" className="patient-workspace-tools">
+      <UiNode as="button" type="button" onClick={() => { setNotice(""); setShowCreate(true); }} className="patient-command patient-command-primary">{uiText("+ Yeni Hasta")}</UiNode>
+      <UiNode as="label" className="patient-search">
+        <DentayaIcon name="search" size={16}/>
+        <UiNode as="input" type="search" aria-label="Hasta adı veya referans ara" value={search} onChange={e => setSearch(e.target.value)} placeholder="Ad, referans, telefon veya e-posta ara…"/>
       </UiNode>
     </UiNode>
+    {notice && !showCreate && !casePatient && <UiNode as="p" role="status" className="patient-notice">{notice}</UiNode>}
 
-    {notice && <UiNode as="div" style={ui.notice}>{notice}</UiNode>}
-
-    <UiNode as="section" className="patient-stats" style={ui.stats}>
-      <Stat label="Toplam Hasta" value={patients.length} detail="klinik kaydı"/>
-      <Stat label="Son 30 Gün" value={recentPatients} detail="yeni kayıt"/>
-      <Stat label="3D Tarama" value={withScans} detail="tarama geçmişi olan"/>
-      <Stat label="Dental Twin" value={patients.length} detail="erişilebilir kayıt"/>
-    </UiNode>
-
-    <UiNode as="section" style={ui.toolbar}>
-      <UiNode as="div" style={ui.searchWrap}>
-        <UiNode as="span" style={ui.searchIcon}>⌕</UiNode>
-        <UiNode as="input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Ad, referans, telefon veya e-posta ara…" style={ui.search}/>
+    <UiNode as="div" className="patient-records">
+      <UiNode as="section" className="patient-register" aria-label="Hasta Yönetimi">
+        <UiNode as="div" className="patient-table-overflow">
+          <UiNode as="table" className="patient-table">
+            <UiNode as="thead"><UiNode as="tr">
+              <UiNode as="th" scope="col">Hasta</UiNode>
+              <UiNode as="th" scope="col">Kod</UiNode>
+              <UiNode as="th" scope="col">Telefon</UiNode>
+              <UiNode as="th" scope="col">Tarama</UiNode>
+            </UiNode></UiNode>
+            <UiNode as="tbody">{filtered.map(patient => (
+              <UiNode as="tr" key={patient.id} className="patient-card patient-row" data-selected={selected?.id === patient.id} onClick={() => setSelectedId(patient.id)}>
+                <UiNode as="td"><UiNode as="button" type="button" aria-controls="patient-record-pane" aria-pressed={selected?.id === patient.id} onClick={() => setSelectedId(patient.id)}>
+                  <UserText>{patient.first_name}</UserText> <UserText>{patient.last_name}</UserText>
+                </UiNode></UiNode>
+                <UiNode as="td"><UserText>{patient.external_ref ?? "—"}</UserText></UiNode>
+                <UiNode as="td"><UserText>{patient.phone ?? "—"}</UserText></UiNode>
+                <UiNode as="td">{scanMap.get(patient.id)?.count ?? 0}</UiNode>
+              </UiNode>
+            ))}</UiNode>
+          </UiNode>
+        </UiNode>
+        {!filtered.length && <UiNode as="p" className="patient-empty" role="status">
+          {patients.length ? uiText("Aramana uyan hasta yok") : uiText("Hasta kaydı bulunamadı.")}
+          {search && <UiNode as="button" type="button" className="patient-command" onClick={() => setSearch("")}>Aramayı Temizle</UiNode>}
+        </UiNode>}
       </UiNode>
-      <UiNode as="span" style={ui.resultText}>{filtered.length} hasta gösteriliyor</UiNode>
+
+      <UiNode as="aside" className="patient-record-pane" id="patient-record-pane" aria-labelledby="patient-record-title">
+        <UiNode as="h2" id="patient-record-title">Hasta Kaydı</UiNode>
+        {selected && <UiNode as="div" className="patient-record-body">
+          <UiNode as="h3"><UserText>{selected.first_name}</UserText> <UserText>{selected.last_name}</UserText></UiNode>
+          {selected.demo_mode && <UiNode as="small">Demo</UiNode>}
+          <UiNode as="dl">
+            <PatientDetail label="Kod" value={selected.external_ref}/>
+            <PatientDetail label="Telefon" value={selected.phone}/>
+            <PatientDetail label="E-posta" value={selected.email}/>
+            <PatientDetail label="Doğum tarihi" value={selected.date_of_birth ? shortDate(selected.date_of_birth, intlLocale()) : null}/>
+            <PatientDetail label="Son tarama" value={selectedScan?.latest ? shortDate(selectedScan.latest, intlLocale()) : null}/>
+            {selected.dental_notes && <PatientDetail label="Dental not" value={selected.dental_notes}/>}
+          </UiNode>
+          <UiNode as="div" className="patient-record-actions">
+            <Link href={selected.demo_mode && selected.external_ref?.startsWith("DENTAYA-TRAINING-") ? `/training?case=${encodeURIComponent(selected.external_ref.replace("DENTAYA-TRAINING-", ""))}` : `/scans?patient=${selected.id}`} className="patient-command"><DentayaIcon name="scan" size={15}/>{selected.demo_mode && selected.external_ref?.startsWith("DENTAYA-TRAINING-") ? "Demo tarama / senaryo" : "Dental Twin / 3D"}</Link>
+            <Link href={`/scan-studio?patient=${selected.id}`} className="patient-command">Yeni Tarama</Link>
+            <UiNode as="button" type="button" onClick={() => openCase(selected)} className="patient-command"><DentayaIcon name="case" size={15}/>Vaka Aç</UiNode>
+          </UiNode>
+        </UiNode>}
+      </UiNode>
     </UiNode>
-
-    <UiNode as="section" className="patient-grid" style={ui.grid}>
-      {filtered.map((p, index) => {
-            const meta = scanMap.get(p.id) ?? { count: 0, latest: null };
-            return <UiNode as="article" key={p.id} className="patient-card" style={{ ...ui.card, animationDelay: `${Math.min(index, 10) * 25}ms` }}>
-          <UiNode as="div" style={ui.cardTop}>
-            <UiNode as="div" style={ui.avatar}>{initials(p)}</UiNode>
-            <UiNode as="div" style={{ minWidth: 0, flex: 1 }}>
-              <UiNode as="div" style={ui.cardName}><UserText>{p.first_name}</UserText> <UserText>{p.last_name}</UserText></UiNode>
-              <UiNode as="div" style={ui.ref}>{p.external_ref ?? "Referans oluşturuluyor"}</UiNode>
-            </UiNode>
-            {p.demo_mode && <UiNode as="span" style={ui.demo}>DEMO</UiNode>}
-          </UiNode>
-
-          <UiNode as="div" style={ui.contactLine}>
-            <UiNode as="span">{p.phone || "Telefon eklenmedi"}</UiNode>
-            <UiNode as="span">{p.email || "E-posta eklenmedi"}</UiNode>
-          </UiNode>
-
-          <UiNode as="div" style={ui.patientMetrics}>
-            <Mini label="Tarama" value={String(meta.count)}/>
-            <Mini label="Son Tarama" value={meta.latest ? shortDate(meta.latest, intlLocale()) : "—"}/>
-            <Mini label="Doğum" value={p.date_of_birth ? shortDate(p.date_of_birth, intlLocale()) : "—"}/>
-          </UiNode>
-
-          {p.dental_notes && <UiNode as="p" style={ui.note}>{p.dental_notes}</UiNode>}
-
-          <UiNode as="div" style={ui.cardActions}>
-            <Link href={p.demo_mode && p.external_ref?.startsWith("DENTAYA-TRAINING-") ? `/training?case=${encodeURIComponent(p.external_ref.replace("DENTAYA-TRAINING-", ""))}` : `/scans?patient=${p.id}`} style={ui.actionPrimary}>{p.demo_mode && p.external_ref?.startsWith("DENTAYA-TRAINING-") ? "Demo tarama / senaryo" : "Dental Twin / 3D"}</Link>
-            <Link href={`/scan-studio?patient=${p.id}`} style={ui.action}>Yeni Tarama</Link>
-            <UiNode as="button" type="button" onClick={() => openCase(p)} style={ui.action}>Vaka Aç</UiNode>
-          </UiNode>
-        </UiNode>;
-        })}
-      {!filtered.length && (patients.length === 0
-            ? <UiNode as="div" style={{ gridColumn: "1/-1" }}><EmptyStateCard eyebrow="İLK ADIM" title="İlk hastanı ekle" description="DentAYA klinik akışı hasta kaydıyla başlar. Ad ve soyad yeterli; tarama ve vaka kayıtlarını daha sonra bağlayabilirsin." actionLabel="Yeni Hasta Ekle" onAction={() => setShowCreate(true)} secondaryLabel="Başlangıç Rehberi" secondaryHref="/start"/></UiNode>
-            : <UiNode as="div" style={{ gridColumn: "1/-1" }}><EmptyStateCard eyebrow="ARAMA" title="Aramana uyan hasta yok" description="Arama ifadesini değiştir veya tüm hasta listesini tekrar göster." actionLabel="Aramayı Temizle" onAction={() => setSearch("")}/></UiNode>)}
+    <UiNode as="footer" className="patient-record-status">
+      <UiNode as="span">Toplam Hasta <UiNode as="strong">{patients.length}</UiNode></UiNode>
+      <UiNode as="span">Son 30 Gün <UiNode as="strong">{recentPatients}</UiNode></UiNode>
+      <UiNode as="span">En az bir taraması olan hasta <UiNode as="strong">{withScans}</UiNode></UiNode>
+      {filtered.length !== patients.length && <UiNode as="span" role="status"><UiNode as="strong">{filtered.length}</UiNode> hasta gösteriliyor</UiNode>}
     </UiNode>
 
     {showCreate && <UiNode as="div" style={ui.overlay} onMouseDown={() => setShowCreate(false)}>
-      <UiNode as="section" style={ui.modal} onMouseDown={e => e.stopPropagation()}>
+      <UiNode as="section" className="patient-dialog" style={ui.modal} role="dialog" aria-modal="true" aria-labelledby="patient-dialog-title" onMouseDown={e => e.stopPropagation()}>
         <UiNode as="div" style={ui.modalHead}>
-          <UiNode as="div"><UiNode as="p" style={ui.eyebrow}>HIZLI KAYIT</UiNode><UiNode as="h2" style={ui.modalTitle}>{uiText("Yeni Hasta")}</UiNode><UiNode as="p" style={ui.muted}>Ad ve soyad yeterli. Diğer bilgileri şimdi veya daha sonra ekleyebilirsin.</UiNode></UiNode>
-          <UiNode as="button" type="button" onClick={() => setShowCreate(false)} style={ui.close}>×</UiNode>
+          <UiNode as="h2" id="patient-dialog-title" style={ui.modalTitle}>{uiText("Yeni Hasta")}</UiNode>
+          <UiNode as="button" type="button" aria-label="Kapat" onClick={() => setShowCreate(false)} style={ui.close}>×</UiNode>
         </UiNode>
         <UiNode as="div" className="patient-form-grid" style={ui.formGrid}>
           <Field label="Ad *"><UiNode as="input" value={form.firstName} onChange={e => setForm(x => ({ ...x, firstName: e.target.value }))} autoFocus style={ui.input}/></Field>
@@ -454,6 +452,7 @@ export default function PatientsPage() {
           <Field label="Dental not" wide><UiNode as="textarea" value={form.dentalNotes} onChange={e => setForm(x => ({ ...x, dentalNotes: e.target.value }))} style={ui.textarea}/></Field>
         </UiNode>}
 
+        {notice && <UiNode as="p" role="alert" className="patient-notice">{notice}</UiNode>}
         <UiNode as="div" className="modal-actions" style={ui.modalActions}>
           <UiNode as="button" type="button" disabled={savingPatient} onClick={() => void createPatient("stay")} style={ui.secondaryButton}>{savingPatient ? uiText("Kaydediliyor…") : uiText("Kaydet")}</UiNode>
           <UiNode as="button" type="button" disabled={savingPatient} onClick={() => void createPatient("scan")} style={ui.secondaryButton}>Kaydet + Tarama Aç</UiNode>
@@ -463,8 +462,8 @@ export default function PatientsPage() {
     </UiNode>}
 
     {casePatient && <UiNode as="div" style={ui.overlay} onMouseDown={() => setCasePatient(null)}>
-      <UiNode as="section" style={ui.modal} onMouseDown={e => e.stopPropagation()}>
-        <UiNode as="div" style={ui.modalHead}><UiNode as="div"><UiNode as="p" style={ui.eyebrow}>{uiText("YENİ VAKA")}</UiNode><UiNode as="h2" style={ui.modalTitle}><UserText>{casePatient.first_name}</UserText> <UserText>{casePatient.last_name}</UserText></UiNode></UiNode><UiNode as="button" type="button" onClick={() => setCasePatient(null)} style={ui.close}>×</UiNode></UiNode>
+      <UiNode as="section" className="patient-dialog patient-dialog-case" style={ui.modal} role="dialog" aria-modal="true" aria-labelledby="patient-case-title" onMouseDown={e => e.stopPropagation()}>
+        <UiNode as="div" style={ui.modalHead}><UiNode as="h2" style={ui.modalTitle} id="patient-case-title">{uiText("Yeni vaka")} · <UserText>{casePatient.first_name}</UserText> <UserText>{casePatient.last_name}</UserText></UiNode><UiNode as="button" type="button" aria-label="Kapat" onClick={() => setCasePatient(null)} style={ui.close}>×</UiNode></UiNode>
         <UiNode as="div" className="patient-form-grid" style={ui.formGrid}>
           <Field label="Laboratuvar *"><UiNode as="select" value={caseForm.labOrgId} onChange={e => setCaseForm(x => ({ ...x, labOrgId: e.target.value }))} style={ui.input}>{labs.map(l => <UiNode as="option" key={l.id} value={l.id}><UserText>{l.name}</UserText></UiNode>)}</UiNode></Field>
           <Field label="İş tipi"><UiNode as="select" value={caseForm.caseType} onChange={e => setCaseForm(x => ({ ...x, caseType: e.target.value }))} style={ui.input}><UiNode as="option" value="Crown">Kron</UiNode><UiNode as="option" value="Bridge">{uiText("Köprü")}</UiNode><UiNode as="option" value="Veneer">Lamine / Veneer</UiNode><UiNode as="option" value="Inlay / Onlay">Inlay / Onlay</UiNode><UiNode as="option" value="Implant Crown">İmplant Üstü Kron</UiNode><UiNode as="option" value="Night Guard">Gece Plağı</UiNode><UiNode as="option" value="Other">Diğer</UiNode></UiNode></Field>
@@ -476,6 +475,7 @@ export default function PatientsPage() {
           <Field label={uiText("Öncelik")}><UiNode as="select" value={caseForm.priority} onChange={e => setCaseForm(x => ({ ...x, priority: e.target.value as CaseForm["priority"] }))} style={ui.input}><UiNode as="option" value="normal">{uiText("Normal")}</UiNode><UiNode as="option" value="high">Yüksek</UiNode><UiNode as="option" value="urgent">{uiText("Acil")}</UiNode><UiNode as="option" value="low">Düşük</UiNode></UiNode></Field>
           <Field label="Klinik not" wide><UiNode as="textarea" value={caseForm.clinicalNotes} onChange={e => setCaseForm(x => ({ ...x, clinicalNotes: e.target.value }))} style={ui.textarea}/></Field>
         </UiNode>
+        {notice && <UiNode as="p" role="alert" className="patient-notice">{notice}</UiNode>}
         <UiNode as="div" style={ui.modalActions}><UiNode as="button" type="button" onClick={() => setCasePatient(null)} style={ui.secondaryButton}>Vazgeç</UiNode><UiNode as="button" type="button" disabled={savingCase} onClick={() => void createCase()} style={ui.primaryButton}>{savingCase ? "Oluşturuluyor…" : "Vakayı Oluştur"}</UiNode></UiNode>
       </UiNode>
     </UiNode>}
@@ -489,19 +489,12 @@ function Field({ label, children, wide = false }: {
     const { t: uiText } = useTranslation();
     return <UiNode as="label" style={{ ...ui.field, gridColumn: wide ? "1 / -1" : undefined }}><UiNode as="span">{uiText(label)}</UiNode>{children}</UiNode>;
 }
-function Stat({ label, value, detail }: {
-    label: string;
-    value: number;
-    detail: string;
-}) {
-    const { t: uiText } = useTranslation();
-    return <UiNode as="div" style={ui.stat}><UiNode as="span">{uiText(label)}</UiNode><UiNode as="strong">{value}</UiNode><UiNode as="small">{detail}</UiNode></UiNode>;
+function PatientDetail({ label, value }: { label: string; value: string | null }) {
+    return <UiNode as="div">
+      <UiNode as="dt">{label}</UiNode>
+      <UiNode as="dd"><UserText>{value ?? "—"}</UserText></UiNode>
+    </UiNode>;
 }
-function Mini({ label, value }: {
-    label: string;
-    value: string;
-}) { return <UiNode as="div" style={ui.mini}><UiNode as="span">{label}</UiNode><UiNode as="strong">{value}</UiNode></UiNode>; }
-function initials(p: Patient) { return `${p.first_name[0] ?? ""}${p.last_name[0] ?? ""}`.toUpperCase(); }
 function shortDate(value: string, localeTag: string = "tr-TR") { try {
     return new Intl.DateTimeFormat(localeTag, { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 }
@@ -509,15 +502,17 @@ catch {
     return value;
 } }
 const ui: Record<string, CSSProperties> = {
-    page: { minHeight: "100vh", padding: "24px clamp(18px,4vw,52px) 60px", background: dy.bg, color: dy.text, fontFamily: "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", fontSize: 15 },
-    center: { width: "min(760px,100%)", margin: "100px auto", padding: 28, border: `1px solid ${dy.border}`, borderRadius: dy.radius, background: dy.surface, backdropFilter: dy.backdrop, textAlign: "center" },
-    header: { maxWidth: 1460, margin: "0 auto 20px", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 24 },
-    back: { color: dy.muted, textDecoration: "none", fontSize: 13 }, eyebrow: { margin: "14px 0 7px", color: dy.accent, fontSize: 13, fontWeight: 900, letterSpacing: ".15em" },
-    title: { margin: "0 0 10px", fontSize: "clamp(38px,5vw,60px)", lineHeight: 1, letterSpacing: "-.045em" }, subtitle: { maxWidth: 820, margin: 0, color: dy.muted, fontSize: 15, lineHeight: 1.65 }, muted: { color: dy.muted, lineHeight: 1.6 },
-    headerActions: { display: "flex", gap: 8, flexWrap: "wrap" }, primaryButton: { minHeight: 42, padding: "0 14px", border: 0, borderRadius: 11, background: dy.accent, color: dy.accentContrast, fontWeight: 900, fontSize: 13, cursor: "pointer" }, secondaryButton: { minHeight: 42, padding: "0 14px", border: `1px solid ${dy.border}`, borderRadius: 11, background: dy.surface2, color: dy.text, fontWeight: 850, fontSize: 13, cursor: "pointer" }, primaryLink: { display: "inline-grid", placeItems: "center", minHeight: 42, padding: "0 14px", borderRadius: 11, background: dy.accent, color: dy.accentContrast, textDecoration: "none", fontWeight: 900, fontSize: 13 }, secondaryLink: { display: "inline-grid", placeItems: "center", minHeight: 42, padding: "0 14px", borderRadius: 11, border: `1px solid ${dy.border}`, background: dy.surface, color: dy.text, textDecoration: "none", fontWeight: 850, fontSize: 13 },
-    notice: { maxWidth: 1460, margin: "0 auto 12px", padding: "12px 14px", borderRadius: 12, border: `1px solid ${dy.border}`, background: dy.surface2, color: dy.muted, fontSize: 13 },
-    stats: { maxWidth: 1460, margin: "0 auto 12px", display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 9 }, stat: { minHeight: 105, padding: 15, display: "grid", alignContent: "space-between", gap: 5, borderRadius: 14, border: `1px solid ${dy.border}`, background: dy.surface, backdropFilter: dy.backdrop },
-    toolbar: { maxWidth: 1460, margin: "0 auto 12px", padding: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, border: `1px solid ${dy.border}`, borderRadius: 14, background: dy.surface }, searchWrap: { minWidth: 0, flex: 1, display: "flex", alignItems: "center", gap: 8, padding: "0 11px", border: `1px solid ${dy.border}`, borderRadius: 11, background: dy.input }, searchIcon: { color: dy.accent, fontSize: 20 }, search: { width: "100%", minHeight: 43, border: 0, outline: "none", background: "transparent", color: dy.text, fontSize: 14 }, resultText: { color: dy.muted, fontSize: 13, whiteSpace: "nowrap" },
-    grid: { maxWidth: 1460, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(315px,1fr))", gap: 10 }, card: { minHeight: 310, padding: 17, display: "flex", flexDirection: "column", border: `1px solid ${dy.border}`, borderRadius: 16, background: dy.surface, backdropFilter: dy.backdrop }, cardTop: { display: "flex", alignItems: "center", gap: 12 }, avatar: { width: 50, height: 50, display: "grid", placeItems: "center", borderRadius: 15, background: dy.accentSoft, color: dy.accent, fontWeight: 900, fontSize: 16 }, cardName: { fontWeight: 900, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, ref: { color: dy.muted, fontSize: 13, marginTop: 3 }, demo: { padding: "5px 7px", borderRadius: 999, background: "#2d2413", color: "#e6c872", fontSize: 13, fontWeight: 900 }, contactLine: { marginTop: 15, display: "grid", gap: 5, color: dy.muted, fontSize: 13 }, patientMetrics: { marginTop: 14, display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 }, mini: { minHeight: 66, padding: 9, display: "grid", alignContent: "space-between", gap: 5, borderRadius: 10, border: `1px solid ${dy.border}`, background: dy.input, fontSize: 13 }, note: { margin: "13px 0 0", padding: 10, borderRadius: 10, background: dy.surface2, color: dy.muted, fontSize: 13, lineHeight: 1.5 }, cardActions: { marginTop: "auto", paddingTop: 14, display: "grid", gridTemplateColumns: "1.2fr 1fr .8fr", gap: 6 }, actionPrimary: { minHeight: 40, display: "grid", placeItems: "center", borderRadius: 10, background: dy.accent, color: dy.accentContrast, textDecoration: "none", fontWeight: 900, fontSize: 13 }, action: { minHeight: 40, display: "grid", placeItems: "center", border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.surface2, color: dy.text, textDecoration: "none", fontWeight: 850, fontSize: 13, cursor: "pointer" }, empty: { gridColumn: "1/-1", minHeight: 180, display: "grid", placeItems: "center", border: `1px dashed ${dy.border}`, borderRadius: 16, color: dy.muted },
-    overlay: { position: "fixed", inset: 0, zIndex: 100, display: "grid", placeItems: "center", padding: 18, background: "rgba(0,0,0,.58)", backdropFilter: "blur(8px)" }, modal: { width: "min(820px,100%)", maxHeight: "92vh", overflowY: "auto", padding: 20, border: `1px solid ${dy.border}`, borderRadius: 18, background: dy.surface, color: dy.text, boxShadow: `0 28px 90px ${dy.shadow}` }, modalHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14, marginBottom: 14 }, modalTitle: { margin: "4px 0 6px", fontSize: 28 }, close: { width: 38, height: 38, borderRadius: 10, border: `1px solid ${dy.border}`, background: dy.surface2, color: dy.text, fontSize: 22, cursor: "pointer" }, formGrid: { display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }, field: { display: "grid", gap: 5, color: dy.muted, fontSize: 13, fontWeight: 750 }, input: { width: "100%", minHeight: 43, padding: "0 11px", borderRadius: 10, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, outline: "none", fontSize: 14 }, textarea: { width: "100%", minHeight: 86, padding: 11, borderRadius: 10, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, outline: "none", resize: "vertical", fontSize: 14 }, advancedButton: { margin: "12px 0", minHeight: 38, padding: "0 11px", border: `1px solid ${dy.border}`, borderRadius: 10, background: dy.surface2, color: dy.muted, fontWeight: 800, cursor: "pointer" }, modalActions: { marginTop: 16, display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8 },
+    overlay: { position: "fixed", inset: 0, zIndex: 100, display: "grid", placeItems: "center", padding: 12, background: "rgba(20,26,32,.42)" },
+    modal: { maxHeight: "calc(100dvh - 24px)", overflowY: "auto", padding: 14, border: `1px solid ${dy.border}`, borderRadius: 4, background: "var(--studio-panel, var(--dy-panel-surface))", color: dy.text, boxShadow: `0 10px 28px ${dy.shadow}` },
+    modalHead: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, margin: "-14px -14px 12px", padding: "5px 12px", background: "var(--studio-inset, var(--dy-surface2))", borderBottom: `1px solid ${dy.border}` },
+    modalTitle: { margin: 0, fontSize: 16, fontWeight: 620 },
+    close: { width: 30, height: 28, borderRadius: 3, border: `1px solid ${dy.border}`, background: dy.surface2, color: dy.text, fontSize: 18, cursor: "pointer" },
+    formGrid: { display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 },
+    field: { display: "grid", gap: 4, minWidth: 0, color: dy.muted, fontSize: 12, fontWeight: 550 },
+    input: { width: "100%", minWidth: 0, minHeight: 33, padding: "5px 7px", borderRadius: 3, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, font: "inherit" },
+    textarea: { width: "100%", minHeight: 68, padding: 7, borderRadius: 3, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, resize: "vertical", font: "inherit" },
+    advancedButton: { margin: "10px 0", minHeight: 30, padding: "0 8px", borderRadius: 3, border: `1px solid ${dy.border}`, background: dy.surface2, color: dy.text, cursor: "pointer" },
+    modalActions: { marginTop: 12, paddingTop: 9, borderTop: `1px solid ${dy.border}`, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 5 },
+    primaryButton: { minHeight: 32, padding: "0 9px", border: `1px solid ${dy.accent}`, borderRadius: 3, background: dy.accentSoft, color: dy.text, fontWeight: 620, cursor: "pointer" },
+    secondaryButton: { minHeight: 32, padding: "0 9px", border: `1px solid ${dy.border}`, borderRadius: 3, background: dy.surface2, color: dy.text, cursor: "pointer" },
 };

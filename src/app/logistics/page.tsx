@@ -739,9 +739,13 @@ function LogisticsWorkspace() {
         }
     }
     if (loading) return <LoadingExperience title="Lojistik verileri yükleniyor…"/>;
-    return <UiNode as="main" className="logistics-page" translateChildren={false}>
+    return <UiNode as="main" className="logistics-page" data-logistics-view={view} translateChildren={false}>
       <UiNode as="header" className="logistics-header" translateChildren={false}>
-        <UiNode as="div" translateChildren={false}><UiNode as="h1">{title}</UiNode>{scope && <UiNode as="p"><UserText>{org?.name}</UserText> · {displayMode}</UiNode>}</UiNode>
+        <UiNode as="div" className="logistics-work-title" translateChildren={false}>
+          <DentayaIcon name={view === 'map' ? "route" : "logistics"} size={18}/>
+          <UiNode as="h1">{title}</UiNode>
+          {scope && <UiNode as="p"><UserText>{org?.name}</UserText>{view === 'home' && ` · ${displayMode}`}</UiNode>}
+        </UiNode>
         {scope && <UiNode as="div" className="logistics-header-tools">
           {updatedAt && <UiNode as="span" className="logistics-refreshed">{workspaceCopy.refreshed} <UiNode as="time" dateTime={updatedAt}>{fmtTime(updatedAt,intlLocale())}</UiNode></UiNode>}
           <UiNode as="button" type="button" disabled={refreshing || busy || deliveryFormOpen} onClick={() => void refreshQueue()}><DentayaIcon name="history" size={14}/>{refreshing ? workspaceCopy.refreshing : workspaceCopy.refresh}</UiNode>
@@ -754,10 +758,13 @@ function LogisticsWorkspace() {
         </UiNode>}
         {scope.mode === 'driver' && !scope.driverIds.length && <UiNode as="p" className="logistics-notice">{workspaceCopy.unlinked}</UiNode>}
         {loadedCount === null ? <UiNode as="p" className="logistics-notice">{workspaceCopy.unavailable}</UiNode> : <>
-          <UiNode as="section" className="logistics-stats" translateChildren={false}>
+          {view !== 'map' && <UiNode as="dl" className="logistics-stats" translateChildren={false}>
             {(['active','pickups','transit','delivered','unassigned'] as const).filter(key => key !== 'unassigned' || scope.mode === 'dispatcher').map(key =>
-                <UiNode key={key} as="div" data-logistics-stat={key} translateChildren={false}><UiNode as="span">{workspaceCopy[key]}</UiNode><UiNode as="strong">{counts[key].toLocaleString(intlLocale())}</UiNode></UiNode>)}
-          </UiNode>
+              <UiNode key={key} as="div" data-logistics-stat={key} translateChildren={false}>
+                <UiNode as="dt">{workspaceCopy[key]}</UiNode>
+                <UiNode as="dd">{counts[key].toLocaleString(intlLocale())}</UiNode>
+              </UiNode>)}
+          </UiNode>}
           {refreshFailed && <UiNode as="p" className="logistics-notice">{workspaceCopy.stale}</UiNode>}
           {loadedCount > shipments.length && <UiNode as="p" className="logistics-notice">{workspaceCopy.shownSubset(shipments.length,loadedCount)}</UiNode>}
           <UiNode as="section" className="logistics-shell" style={{'--logistics-detail-width':`${detailWidth}px`} as CSSProperties} translateChildren={false}>
@@ -773,18 +780,22 @@ function LogisticsWorkspace() {
                 <UiNode as="table" className="logistics-table" translateChildren={false}>
                   <UiNode as="thead" translateChildren={false}><UiNode as="tr" translateChildren={false}>
                     <UiNode as="th" scope="col" aria-sort={sort.column === 'tracking' ? sort.direction : 'none'}><UiNode as="button" type="button" onClick={() => chooseSort('tracking')}>{workspaceCopy.tracking}</UiNode></UiNode>
-                    {scope.mode === 'participant' && <UiNode as="th" scope="col">{workspaceCopy.caseNumber}</UiNode>}
-                    <UiNode as="th" scope="col">{workspaceCopy.from}</UiNode>
-                    <UiNode as="th" scope="col">{workspaceCopy.to}</UiNode>
-                    {(['status','updated'] as const).map(column => <UiNode as="th" key={column} scope="col" aria-sort={sort.column === column ? sort.direction : 'none'}><UiNode as="button" type="button" onClick={() => chooseSort(column)}>{workspaceCopy[column]}</UiNode></UiNode>)}
+                    {view !== 'map' && <>
+                      {scope.mode === 'participant' && <UiNode as="th" scope="col">{workspaceCopy.caseNumber}</UiNode>}
+                      <UiNode as="th" scope="col">{workspaceCopy.from}</UiNode>
+                      <UiNode as="th" scope="col">{workspaceCopy.to}</UiNode>
+                    </>}
+                    {(view === 'map' ? ['status'] as const : ['status','updated'] as const).map(column => <UiNode as="th" key={column} scope="col" aria-sort={sort.column === column ? sort.direction : 'none'}><UiNode as="button" type="button" onClick={() => chooseSort(column)}>{workspaceCopy[column]}</UiNode></UiNode>)}
                   </UiNode></UiNode>
                   <UiNode as="tbody" translateChildren={false}>{filtered.map(shipment => <UiNode as="tr" key={shipment.id} data-selected={shipment.id === selectedId} translateChildren={false}>
                     <UiNode as="th" scope="row"><UiNode as="button" type="button" aria-pressed={shipment.id === selectedId} disabled={busy || deliveryFormOpen} onClick={() => setPreferredId(shipment.id)}><UserText>{shipment.tracking_code || shortId(shipment.id)}</UserText></UiNode></UiNode>
-                    {scope.mode === 'participant' && <UiNode as="td"><UserText>{caseMap.get(shipment.case_id)?.case_number ?? '—'}</UserText></UiNode>}
-                    <UiNode as="td" className="logistics-route-cell"><UserText>{shipment.pickup_label || orgMap.get(shipment.from_org_id)?.name || '—'}</UserText></UiNode>
-                    <UiNode as="td" className="logistics-route-cell"><UserText>{shipment.dropoff_label || orgMap.get(shipment.to_org_id)?.name || '—'}</UserText></UiNode>
+                    {view !== 'map' && <>
+                      {scope.mode === 'participant' && <UiNode as="td"><UserText>{caseMap.get(shipment.case_id)?.case_number ?? '—'}</UserText></UiNode>}
+                      <UiNode as="td" className="logistics-route-cell"><UserText>{shipment.pickup_label || orgMap.get(shipment.from_org_id)?.name || '—'}</UserText></UiNode>
+                      <UiNode as="td" className="logistics-route-cell"><UserText>{shipment.dropoff_label || orgMap.get(shipment.to_org_id)?.name || '—'}</UserText></UiNode>
+                    </>}
                     <UiNode as="td"><Status value={shipment.status}/></UiNode>
-                    <UiNode as="td">{fmt(shipment.updated_at,intlLocale())}</UiNode>
+                    {view !== 'map' && <UiNode as="td">{fmt(shipment.updated_at,intlLocale())}</UiNode>}
                   </UiNode>)}</UiNode>
                 </UiNode>
               </UiNode>
@@ -796,13 +807,15 @@ function LogisticsWorkspace() {
           <UiNode as="div" className="logistics-section-head logistics-detail-head" translateChildren={false}>
             <UiNode as="h2"><UserText>{selected.tracking_code || shortId(selected.id)}</UserText></UiNode>
             <Status value={selected.status} />
-            <UiNode as="input" className="logistics-detail-width" aria-label={workspaceCopy.detailWidth} title={workspaceCopy.detailWidth} type="range" min={360} max={760} value={detailWidth} onChange={event => setDetailWidth(Number(event.target.value))}/>
+            {view !== 'map' && <UiNode as="input" className="logistics-detail-width" aria-label={workspaceCopy.detailWidth} title={workspaceCopy.detailWidth} type="range" min={360} max={760} value={detailWidth} onChange={event => setDetailWidth(Number(event.target.value))}/>}
           </UiNode>
           {mayAssignNetwork && <Link href={`/cases/${selected.case_id}`} className="logistics-case-link" translateChildren={false}>{workspaceCopy.openCase}</Link>}
           <UiNode as="dl" className="logistics-addresses">
             <Info label="Alım noktası" value={selected.pickup_label || orgMap.get(selected.from_org_id)?.name || "Başlangıç kurum"} detail={selected.pickup_address_text}/>
             <Info label="Teslim noktası" value={selected.dropoff_label || orgMap.get(selected.to_org_id)?.name || "Varış kurum"} detail={selected.dropoff_address_text}/>
           </UiNode>
+
+          {view === 'map' && <CourierRouteMap key={selected.id} points={selectedMapPoints} trackingCode={selected.tracking_code || shortId(selected.id)} directions={navigationHref} routesConfigured={routesConfigured} route={route} routeBusy={routeBusy} routeError={routeError} onRefresh={() => { void loadLocation(selected.id); void loadRoute(selected.id, true); }}/>}
 
           {canOperate && isActiveShipment(selected.status) && <UiNode as="section" className="logistics-command-section">
             {scope.mode === 'dispatcher' && <UiNode as="label" className="logistics-field"><UiNode as="span">Sürücü</UiNode><UiNode as="select" aria-label={uiText('Sürücü')} value={selected.courier_driver_id ?? ""} onChange={e => void assignDriver(e.target.value)} disabled={busy || !["created", "pickup_requested"].includes(selected.status)}><UiNode as="option" value="">Sürücü seç</UiNode>{drivers.filter(d => ['available','assigned'].includes(d.status) || d.id === selected.courier_driver_id).map(d => <UiNode as="option" key={d.id} value={d.id} disabled={!['available','assigned'].includes(d.status)}><UserText>{d.full_name}</UserText> · {vehicleLabel(d.vehicle_type)} {d.plate ? <UiMessage source="· {0}" values={[d.plate]} userValues={[0]}/> : ""}</UiNode>)}</UiNode></UiNode>}
@@ -845,10 +858,10 @@ function LogisticsWorkspace() {
             {proofPhotoUrl && <UiNode as="a" className="logistics-command-link" href={proofPhotoUrl} target="_blank" rel="noreferrer">Teslimat fotoğrafını aç ↗</UiNode>}
           </UiNode>}
 
-          {view === 'map' && <CourierRouteMap key={selected.id} points={selectedMapPoints} trackingCode={selected.tracking_code || shortId(selected.id)} directions={navigationHref} routesConfigured={routesConfigured} route={route} routeBusy={routeBusy} routeError={routeError} onRefresh={() => { void loadLocation(selected.id); void loadRoute(selected.id, true); }}/>}
           {shipmentEvents && shipmentEvents.length > 0 && <UiNode as="section" translateChildren={false} className="logistics-events" aria-label={workspaceCopy.events}>
             <UiNode as="h3">{workspaceCopy.events}</UiNode>
             <UiNode as="ol">{shipmentEvents.map(event => <UiNode as="li" key={event.id}>
+              <UiNode as="span" className="logistics-event-node" aria-hidden="true"/>
               <UiNode as="time" dateTime={event.occurred_at}>{fmt(event.occurred_at, intlLocale())}</UiNode>
               <UiNode as="span">{event.event_type === 'status_changed' ? uiText(statusLabel(event.to_status)) : workspaceCopy.eventLabels[event.event_type]}</UiNode>
             </UiNode>)}</UiNode>

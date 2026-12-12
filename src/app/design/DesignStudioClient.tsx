@@ -1815,7 +1815,6 @@ export default function DesignStudioClient() {
     if (blocked) {
         return (<UiNode as="main" style={ui.blocked}>
         <UiNode as="section" style={ui.blockCard}>
-          <UiNode as="p" style={ui.eyebrow}>ROL KONTROLÜ</UiNode>
           <UiNode as="h1" style={ui.blockTitle}>DentAYA CAD</UiNode>
           <UiNode as="p" style={ui.muted}>{blocked}</UiNode>
           <Link href={org?.org_type === "clinic" ? "/clinic" : "/"} style={ui.primaryLink}>
@@ -1830,10 +1829,10 @@ export default function DesignStudioClient() {
       <CadJobSetupPanel open={setupOpen} caseNumber={selectedCase?.case_number} caseTitle={selectedCase?.title} setup={jobSetup} onChange={changeJobSetup} onClose={() => setSetupOpen(false)} onConfirm={confirmJobSetup} onOpenLibrary={setLibraryTarget} libraryNames={Object.fromEntries(Object.values(settings.cad_library_assets??{}).map(f=>[f.id,f.name]))}/>
       <CadLibraryDialog open={libraryTarget!==null} onClose={()=>setLibraryTarget(null)} ownerId={user?.id??''} anatomyCode={jobSetup.units.find(u=>u.id===libraryTarget)?.anatomy_code} projectForms={Object.values(settings.cad_library_assets??{})} onSelect={libraryTarget?selectLibraryForm:undefined}/>
       <UiNode as="header" className="cad-session-strip">
-        <UiNode as="div" className="cad-document-brand"><BrandLogo width={116} height={24} priority surface="dark"/><UiNode as="strong">CAD</UiNode></UiNode>
+        <UiNode as="div" className="cad-document-brand"><BrandLogo width={94} height={21} priority/><UiNode as="strong">CAD</UiNode></UiNode>
         <UiNode as="select" aria-label="Çalışma vakası" className="cad-case-select" value={selectedCaseId} disabled={saving||exiting||submitting||contextLoading} onChange={event=>void switchCase(event.target.value)}>{cases.map(item => <UiNode as="option" key={item.id} value={item.id}><UserText>{item.case_number} · {item.title}</UserText></UiNode>)}</UiNode>
         <UiNode as="button" type="button" className="cad-button" aria-label="İş tanımı" title="İş tanımı" onClick={() => setSetupOpen(true)} data-required={!jobSetup.complete}><CadIcon name="design" size={16}/><UiNode as="span">İş tanımı</UiNode></UiNode>
-        <UiNode as="div" className="cad-document-task" aria-current="step"><CadIcon name={activeStepId} size={16}/><UiNode as="span">{activeTaskLabel}</UiNode></UiNode>
+        {workspaceMode === 'expert' && <UiNode as="div" className="cad-document-task" aria-current="step"><CadIcon name={activeStepId} size={15}/><UiNode as="span">{activeTaskLabel}</UiNode></UiNode>}
         <UiNode as="div" className="cad-case-material"><UiNode as="span">{selectedCase?.material || '—'}</UiNode><UiNode as="b">{selectedCase?.shade || '—'}</UiNode><StatusBadge value={project?.status ?? 'draft'}/></UiNode>
         <UiNode as="span" className="cad-save-state" data-save-state={saving?'saving':hasUnsavedChanges?'dirty':'saved'} translateChildren={false} title={saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:cadCopy.saved}><CadIcon name={saving?'save':hasUnsavedChanges?'save':'check'} size={14}/><UiNode as="span">{saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:uiText('Kaydedildi')}</UiNode></UiNode>
       </UiNode>
@@ -2275,13 +2274,6 @@ export default function DesignStudioClient() {
               <UiNode as="details" className="cad-scene-files"><UiNode as="summary">Tasarım sürümleri <UiNode as="b">{versions.length}</UiNode></UiNode>{versions.map(version => <UiNode as="div" key={version.id}><UiNode as="b">v{version.version_number}</UiNode><UiNode as="span">{statusLabel(version.status)}</UiNode><UiNode as="small">{formatDate(version.created_at, intlLocale())}</UiNode></UiNode>)}</UiNode>
             </>}
           </UiNode>}
-          <UiNode as="aside" className="cad-view-toolbar" aria-label="Kamera ve analiz araçları">
-            <CadCommand label="Ekrana sığdır" icon="fit" shortcut="Num 5" disabled={!cadReady} onClick={() => viewportRef.current?.fit()}/>
-            <UiNode as="details" name="cad-chrome" className="cad-chrome-menu" data-cad-menu="camera"><UiNode as="summary" aria-label="Kamera ve analiz araçları" title="Kamera ve analiz araçları"><CadIcon name="iso" size={19}/></UiNode><UiNode as="div" className="cad-menu-content">{(['iso', 'top', 'bottom', 'front', 'back', 'left', 'right'] as const).map(view => <UiNode as="button" type="button" key={view} disabled={!cadReady} onClick={() => { viewportRef.current?.setView(view); closeChromeMenus(); }}><CadIcon name={view === 'back' ? 'rear' : view} size={17}/><UiNode as="span">{cameraLabel(view)}</UiNode></UiNode>)}</UiNode></UiNode>
-            <UiNode as="details" name="cad-chrome" className="cad-chrome-menu" data-cad-menu="analysis"><UiNode as="summary" aria-label="Kalınlık & kontrol" title="Kalınlık & kontrol"><CadIcon name={viewMode === 'contact' ? 'contacts' : viewMode} size={19}/></UiNode><UiNode as="div" className="cad-menu-content">{activeViews.map(mode => <UiNode as="button" type="button" key={mode} aria-pressed={viewMode === mode} disabled={!cadReady} onClick={() => { selectViewMode(mode); closeChromeMenus(); }}><CadIcon name={mode === 'contact' ? 'contacts' : mode} size={17}/><UiNode as="span">{viewLabel(mode)}</UiNode></UiNode>)}</UiNode></UiNode>
-            {(!toolPanelVisible || focusMode) && <CadCommand label="Tasarım paneli" icon="tools" onClick={() => { setToolPanelVisible(true); setFocusMode(false); }}/>}
-          </UiNode>
-          <UiNode as="div" className="cad-active-display"><CadIcon name={tool} size={19}/><UiNode as="strong">{toolLabel(tool)}</UiNode><UiNode as="span">{viewLabel(viewMode)}</UiNode>{['add', 'reduce', 'smooth', 'flatten'].includes(tool) && <UiNode as="span">Ø {(settings.brush_radius_mm * 2).toFixed(1)} mm</UiNode>}</UiNode>
           {viewMode==='contact'&&!sceneState.antagonistReady&&<UiNode as="div" className="cad-analysis-key">Antagonist ve kapanış verisini kontrol et</UiNode>}
           {viewMode !== 'natural' && viewMode !== 'wireframe' && viewMode !== 'section' && (viewMode!=='contact'||sceneState.antagonistReady) && <UiNode as="div" className="cad-analysis-key"><UiNode as="strong">{viewLabel(viewMode)}</UiNode><UiNode as="div"/><UiNode as="span">{viewMode === 'undercut' ? 'Ters yüzey → giriş yönü' : viewMode === 'thickness' ? <UiMessage source="Kaynak mesafesi · hedef {0} mm" values={[settings.minimum_thickness_mm.toFixed(2)]} userValues={[]}/> : 'Kaynak yüzeyine mesafe'}</UiNode></UiNode>}
           {recoveryDecisionPending && recoveryCandidate && <UiNode as="div" className="cad-recovery-notice" role="alert"><CadIcon name="reset"/><UiNode data-dy-copy-stack as="div"><UiNode as="strong">Kurtarma kaydı bulundu</UiNode><UiNode as="span">{formatRecoveryTime(recoveryCandidate.savedAt, intlLocale())} · Geometri ve ayarlar</UiNode></UiNode><UiNode as="button" type="button" onClick={restoreRecoveryDraft}>Geri yükle</UiNode><UiNode as="button" type="button" onClick={discardRecoveryDraft}>Vazgeç</UiNode></UiNode>}
@@ -2322,6 +2314,15 @@ export default function DesignStudioClient() {
               </UiNode>)}
 
 
+        </UiNode>
+        <UiNode as="div" className="cad-view-strip">
+          <UiNode as="aside" className="cad-view-toolbar" aria-label="Kamera ve analiz araçları">
+            <CadCommand label="Ekrana sığdır" icon="fit" shortcut="Num 5" disabled={!cadReady} onClick={() => viewportRef.current?.fit()}/>
+            <UiNode as="details" name="cad-chrome" className="cad-chrome-menu" data-cad-menu="camera"><UiNode as="summary" aria-label="Kamera ve analiz araçları" title="Kamera ve analiz araçları"><CadIcon name="iso" size={19}/></UiNode><UiNode as="div" className="cad-menu-content">{(['iso', 'top', 'bottom', 'front', 'back', 'left', 'right'] as const).map(view => <UiNode as="button" type="button" key={view} disabled={!cadReady} onClick={() => { viewportRef.current?.setView(view); closeChromeMenus(); }}><CadIcon name={view === 'back' ? 'rear' : view} size={17}/><UiNode as="span">{cameraLabel(view)}</UiNode></UiNode>)}</UiNode></UiNode>
+            <UiNode as="details" name="cad-chrome" className="cad-chrome-menu" data-cad-menu="analysis"><UiNode as="summary" aria-label="Kalınlık & kontrol" title="Kalınlık & kontrol"><CadIcon name={viewMode === 'contact' ? 'contacts' : viewMode} size={19}/></UiNode><UiNode as="div" className="cad-menu-content">{activeViews.map(mode => <UiNode as="button" type="button" key={mode} aria-pressed={viewMode === mode} disabled={!cadReady} onClick={() => { selectViewMode(mode); closeChromeMenus(); }}><CadIcon name={mode === 'contact' ? 'contacts' : mode} size={17}/><UiNode as="span">{viewLabel(mode)}</UiNode></UiNode>)}</UiNode></UiNode>
+            {(!toolPanelVisible || focusMode) && <CadCommand label="Tasarım paneli" icon="tools" onClick={() => { setToolPanelVisible(true); setFocusMode(false); }}/>}
+          </UiNode>
+          <UiNode as="div" className="cad-active-display"><CadIcon name={tool} size={19}/><UiNode as="strong">{toolLabel(tool)}</UiNode><UiNode as="span">{viewLabel(viewMode)}</UiNode>{['add', 'reduce', 'smooth', 'flatten'].includes(tool) && <UiNode as="span">Ø {(settings.brush_radius_mm * 2).toFixed(1)} mm</UiNode>}</UiNode>
         </UiNode>
         {ayaOpen&&<CadAyaPanel key={ayaScope} context={ayaContext} onRun={runAyaAction} onClose={()=>setAyaOpen(false)}/>}
         <UiNode as="dialog" ref={saveDialogRef} className="cad-save-dialog" aria-label={exitFailure?'CAD projesi kaydedilemedi.':contextLoading?'Vaka yükleniyor…':'Kaydediliyor…'} onCancel={e=>{e.preventDefault();if(!exiting&&!submitting)setExitFailure(false);}}>

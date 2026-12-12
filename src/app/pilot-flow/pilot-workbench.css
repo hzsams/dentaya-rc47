@@ -1,0 +1,42 @@
+.pilot-workbench .pilot-document-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+    padding: 7px 10px;
+    background: var(--check-bar);
+    border-block-end: 1px solid var(--check-line);
+}
+.pilot-document-bar label { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.pilot-document-bar select {
+    min-height: 30px;
+    min-width: 0;
+    max-width: min(420px, 54vw);
+    border: 1px solid var(--check-line);
+    border-radius: 3px;
+    padding: 3px 6px;
+    color: inherit;
+    background: var(--dy-input);
+    font: inherit;
+}
+.pilot-document-bar > span { color: var(--check-muted); }
+.pilot-document-bar .pilot-progress { margin-inline-start: auto; }
+.pilot-progress progress { width: 100px; accent-color: var(--dy-accent); }
+.pilot-register { display: grid; grid-template-columns: minmax(0, 1fr) minmax(175px, 245px); }
+.pilot-stage-table th span { display: block; color: var(--check-muted); margin-top: 2px; font-weight: 400; }
+.pilot-stage-table [data-next=true] th { border-inline-start: 3px solid var(--dy-accent); }
+.pilot-stage-table .pilot-stage-action { color: var(--dy-accent); }
+.pilot-inspector { min-width: 0; border-inline-start: 1px solid var(--check-line); }
+.pilot-inspector h2 { margin: 0; padding: 7px 10px; border-block-end: 1px solid var(--check-line); background: var(--check-bar); font-size: 13px; font-weight: 650; }
+.pilot-inspector :is(p, ul, .pilot-next-action) { margin: 0; padding: 7px 10px; color: var(--check-muted); }
+.pilot-inspector ul { padding-inline-start: 26px; }
+.pilot-inspector li + li { margin-block-start: 4px; }
+.pilot-next-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+.pilot-metrics { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin: 0; padding: 7px 10px; }
+.pilot-metrics dt { color: var(--check-muted); }
+.pilot-metrics dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.pilot-notice { padding: 7px 10px; margin: 0 0 8px; border-inline-start: 3px solid var(--dy-accent); background: var(--check-bar); }
+@media(max-width: 790px) {
+    .pilot-register { grid-template-columns: minmax(0, 1fr); }
+    .pilot-inspector { border-inline-start: 0; }
+}

@@ -1,0 +1,11 @@
+.desktop-document-status { min-height: 100%; display: grid; place-items: center; padding: 12px; background: var(--dy-bg); color: var(--dy-text); font: 13px/1.5 "Segoe UI", system-ui, sans-serif; }
+.desktop-document-status > section { width: min(100%, 470px); border: 1px solid var(--dy-border); border-radius: 4px; background: var(--dy-surface); box-shadow: 0 3px 9px var(--dy-shadow); }
+.desktop-document-status header { padding: 7px 11px; border-bottom: 1px solid var(--dy-border); background: var(--dy-surface2); }
+.desktop-document-status h1 { margin: 0; font-size: 15px; font-weight: 650; }
+.desktop-document-status-copy { display: flex; align-items: start; gap: 9px; padding: 14px 11px; }
+.desktop-document-status-copy svg { flex: none; color: var(--dy-muted); }
+.desktop-document-status-copy p { margin: 0; overflow-wrap: anywhere; }
+.desktop-document-status footer { display: flex; justify-content: end; gap: 6px; padding: 7px 11px; border-top: 1px solid var(--dy-border); }
+.desktop-document-status :is(button,a) { display: inline-flex; align-items: center; min-height: 29px; padding: 3px 9px; border: 1px solid var(--dy-border); border-radius: 3px; background: var(--dy-surface2); color: var(--dy-text); font: inherit; cursor: pointer; text-decoration: none; }
+.desktop-document-status [data-primary=true] { border-color: var(--dy-accent); background: var(--dy-accent); color: var(--dy-accent-contrast); }
+.desktop-document-status :is(button,a):hover { filter: brightness(1.07); }

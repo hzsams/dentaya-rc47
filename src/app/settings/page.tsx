@@ -3,7 +3,6 @@ import "./settings.css";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
-import {memberRoleLabel} from '@/lib/display-labels';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
@@ -27,6 +26,8 @@ import { supabase } from "@/lib/supabase";
 import { getActiveMembership, workspacePolicy } from "@/lib/workspace-membership";
 import { DEFAULT_WORKSPACE_PERSONALIZATION, WORKSPACE_PRESETS, loadWorkspacePersonalization, saveWorkspacePersonalization, type WorkspaceCardStyle, type WorkspaceDensity, type WorkspaceHeaderScale, type WorkspacePersonalization, } from "@/lib/dentaya-workspace-personalization";
 import { applyDentayaPreferences, DENTAYA_DEFAULT_PREFERENCES, dy, loadDentayaPreferences, saveDentayaPreferences, type DentayaPreferences, type FontScale, type MotionLevel, type SurfaceStyle, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
+const SETTINGS_SECTIONS = ["account", "appearance", "workspace", "interaction", "language", "aya", "notifications", "organization", "system"] as const;
+type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 type Org = {
     id: string;
     name: string;
@@ -142,21 +143,11 @@ export default function SettingsPage() {
     const [geocoding, setGeocoding] = useState(false);
     const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
     const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePersonalization>(DEFAULT_WORKSPACE_PERSONALIZATION);
-    const [activeSection, setActiveSection] = useState<"account" | "appearance" | "workspace" | "notifications" | "organization" | "system">("account");
+    const [activeSection, setActiveSection] = useState<SettingsSection>("account");
     useEffect(() => {
         const requested = new URLSearchParams(window.location.search).get("section");
-        const allowed = [
-            "account",
-            "appearance",
-            "workspace",
-            "notifications",
-            "organization",
-            "system",
-        ] as const;
-        if (requested &&
-            allowed.includes(requested as (typeof allowed)[number])) {
-            setActiveSection(requested as (typeof allowed)[number]);
-        }
+        const section = SETTINGS_SECTIONS.find(option => option === requested);
+        if (section) setActiveSection(section);
     }, []);
     useEffect(() => {
         let active = true;
@@ -598,84 +589,48 @@ export default function SettingsPage() {
     }
     if (loading) return <LoadingExperience title="Ayarlar yükleniyor…"/>;
     if (!userId || !workspace) return <GuestLocalSettings/>;
-    return (<UiNode as="main" className="settings-studio" style={s.page}>
+    return (<UiNode as="main" className="settings-studio">
       <ConnectionStatus />
-      <UiNode as="header" className="settings-titlebar" style={s.header}>
+      <UiNode as="header" className="settings-titlebar">
         <UiNode as="div" className="settings-window-title">
-          <DentayaIcon name="settings" size={18}/>
-          <UiNode as="h1" style={s.title}>{uiText(" Ayarlar ")}</UiNode>
+          <DentayaIcon name="settings" size={16}/>
+          <UiNode as="h1">{uiText("Ayarlar")}</UiNode>
+          <UiNode as="span" className="settings-toolbar-context"><UserText>{org?.name}</UserText></UiNode>
         </UiNode>
-        <Link href={workspacePolicy[workspace.type].home} style={s.back}>← Ana panel</Link>
-      </UiNode>
-      <UiNode as="div" className="settings-toolbar">
-        <UiNode as="div" className="settings-toolbar-context">
-          <UiNode as="strong"><UserText>{org?.name}</UserText></UiNode>
-          <UiNode as="span">{memberRoleLabel(membership?.role ?? "member")}</UiNode>
-        </UiNode>
-        <UiNode as="div" style={s.headerActions}>
-          <UiNode as="button" type="button" onClick={resetAppearance} style={s.secondaryButton}>Görünümü Sıfırla</UiNode>
+        <UiNode as="div" className="settings-toolbar-actions">
+          <Link href={workspacePolicy[workspace.type].home} className="settings-back">← Ana panel</Link>
+          {activeSection === "appearance" && <UiNode as="button" type="button" onClick={resetAppearance} style={s.secondaryButton}>Görünümü Sıfırla</UiNode>}
           <UiNode as="button" type="button" onClick={() => void saveAll()} disabled={saving} style={s.primary}>
             {saving ? uiText("Kaydediliyor…") : "Tümünü Kaydet"}
           </UiNode>
         </UiNode>
       </UiNode>
 
-      {message && (<UiNode as="div" style={s.notice}>
+      {message && (<UiNode as="div" className="settings-notice" role="status">
           {message}
         </UiNode>)}
 
-      <UiNode as="div" className="settings-shell" style={s.shell}>
-        <UiNode as="nav" className="settings-nav" aria-label={uiText("Ayarlar")} style={s.nav}>
-          <NavButton active={activeSection ===
-            "account"} icon="patient" label="Hesabım" detail="Profil ve erişim" onClick={() => setActiveSection("account")}/>
-
-          <NavButton active={activeSection ===
-            "appearance"} icon="settings" label={uiText("Görünüm")} detail="Tema ve hareket" onClick={() => setActiveSection("appearance")}/>
-
-          <NavButton active={activeSection ===
-            "workspace"} icon="home" label={uiText("Çalışma Alanı")} detail="Rol & yoğunluk" onClick={() => setActiveSection("workspace")}/>
-
-          <NavButton active={activeSection ===
-            "notifications"} icon="notification" label={uiText("Bildirimler")} detail="Kategori tercihleri" onClick={() => setActiveSection("notifications")}/>
-
-          <NavButton active={activeSection ===
-            "organization"} icon={org?.org_type === "laboratory" ? "lab" : "clinic"} label={org?.org_type ===
-            "laboratory"
-            ? "Laboratuvar Profili"
-            : "Kurum"} detail="Profil bilgileri" onClick={() => setActiveSection("organization")}/>
-
-          <NavButton active={activeSection ===
-            "system"} icon="shield" label="Sistem" detail="Senkronizasyon" onClick={() => setActiveSection("system")}/>
-
-          <Link data-dy-copy-stack href="/start" style={s.guideLink}>
-            <UiNode as="strong">Öğrenim Rehberi</UiNode>
-            <UiNode as="span">Rolüne göre kullanım akışı</UiNode>
-          </Link>
-
-          <Link data-dy-copy-stack href="/ai" style={s.guideLink}>
-            <UiNode as="strong">AYA · Akıllı Yardım Asistanı</UiNode>
-            <UiNode as="span">Vaka, modül, ayar ve kullanım yardımı</UiNode>
-          </Link>
-
-          <UiNode as="div" style={s.navIdentity}>
-            <UiNode as="span">
-              <UserText>{org?.name}</UserText>
-            </UiNode>
-
-            <UiNode as="strong">
-              {orgTypeLabel(org?.org_type)}
-            </UiNode>
-
-            <UiNode as="small">
-              {memberRoleLabel(membership?.role ?? "member")}
-            </UiNode>
+      <UiNode as="div" className="settings-shell">
+        <UiNode as="nav" className="settings-nav" aria-label={uiText("Ayarlar")}>
+          <UiNode as="div" className="settings-nav-group">
+            <NavButton active={activeSection === "account"} icon="patient" label="Hesabım" onClick={() => setActiveSection("account")}/>
+            <NavButton active={activeSection === "appearance"} icon="settings" label={uiText("Görünüm")} onClick={() => setActiveSection("appearance")}/>
+            <NavButton active={activeSection === "workspace"} icon="home" label={uiText("Çalışma Alanı")} onClick={() => setActiveSection("workspace")}/>
+            <NavButton active={activeSection === "interaction"} icon="guide" label="Geçişler ve çalışma sesleri" onClick={() => setActiveSection("interaction")}/>
+            <NavButton active={activeSection === "language"} icon="message" label="Dil ve bölge" onClick={() => setActiveSection("language")}/>
+            <NavButton active={activeSection === "aya"} icon="ai" label="AYA" onClick={() => setActiveSection("aya")}/>
+          </UiNode>
+          <UiNode as="div" className="settings-nav-group">
+            <NavButton active={activeSection === "organization"} icon={org?.org_type === "laboratory" ? "lab" : "clinic"} label={org?.org_type === "laboratory" ? "Laboratuvar Profili" : "Kurum"} onClick={() => setActiveSection("organization")}/>
+            <NavButton active={activeSection === "notifications"} icon="notification" label={uiText("Bildirimler")} onClick={() => setActiveSection("notifications")}/>
+            <NavButton active={activeSection === "system"} icon="shield" label="Sistem" onClick={() => setActiveSection("system")}/>
           </UiNode>
         </UiNode>
 
-        <UiNode as="section" id="settings-content" className="settings-inspector" style={s.content}>
+        <UiNode as="section" id="settings-content" className="settings-inspector">
           {activeSection ===
             "account" && (<>
-              <Panel eyebrow="HESAP" title="Kişisel profil" right={<UiNode as="span" style={s.tag}>
+              <Panel title="Kişisel profil" right={<UiNode as="span" style={s.tag}>
                     {roleLabel(membership?.role)}
                   </UiNode>}>
                 <UiNode as="div" className="form-grid" style={s.formGrid}>
@@ -711,7 +666,7 @@ export default function SettingsPage() {
                 </UiNode>
               </Panel>
 
-              <Panel eyebrow="ERİŞİM" title="Rol ve kurum" right={(membership?.role ===
+              <Panel title="Rol ve kurum" right={(membership?.role ===
                 "owner" ||
                 membership?.role ===
                     "admin") ? (<Link href="/team" style={s.secondary}>
@@ -729,17 +684,14 @@ export default function SettingsPage() {
 
           {activeSection ===
             "appearance" && (<>
-              <Panel eyebrow="KİŞİSEL STÜDYO" title="Renkler ve görünüm" right={<UiNode as="span" style={s.tag}>Otomatik kaydedilir</UiNode>}>
+              <Panel title="Renkler ve görünüm" right={<UiNode as="span" style={s.tag}>Otomatik kaydedilir</UiNode>}>
                 <CustomizationPanel />
               </Panel>
-              <Panel eyebrow="ETKİLEŞİM" title="Geçişler ve çalışma sesleri"><ExperienceSettings /></Panel><Panel eyebrow="YEREL ASİSTAN" title="AYA çalışma tercihleri"><AyaPreferencesPanel /><AyaModelCenterSettings /></Panel>
-              <LanguageSettings />
-              {allows("/design") && <Panel eyebrow={uiText("DİŞ SEÇİMİ")} title={uiText("Anatomik görünüm")} right={<UiNode as="span" style={s.tag}>Otomatik kaydedilir</UiNode>}><ToothAppearanceSettings /></Panel>}
-              <Panel eyebrow="DENTAYA KİMLİĞİ" title="Logo seçimi" right={<UiNode as="span" style={s.tag}>Seçim bu cihazda saklanır</UiNode>}>
+              {allows("/design") && <Panel title={uiText("Anatomik görünüm")} right={<UiNode as="span" style={s.tag}>Otomatik kaydedilir</UiNode>}><ToothAppearanceSettings /></Panel>}
+              <Panel title="Logo seçimi" right={<UiNode as="span" style={s.tag}>Seçim bu cihazda saklanır</UiNode>}>
                 <LogoPicker />
               </Panel>
-              <UiNode as="div" className="preview-grid" style={s.previewGrid}>
-                <Panel eyebrow="YÜZEY" title="Panel stili">
+              <Panel title="Panel stili">
                   <UiNode as="div" className="choice-grid" style={s.choiceGrid}>
                     {([
                 [
@@ -766,12 +718,9 @@ export default function SettingsPage() {
                     surface_style: id,
                 })}/>))}
                   </UiNode>
-                </Panel>
+              </Panel>
 
-
-              </UiNode>
-
-              <Panel eyebrow="ERİŞİLEBİLİRLİK" title="Hareket & okunabilirlik">
+              <Panel title="Hareket & okunabilirlik">
                 <SettingBlock title="Animasyon yoğunluğu" description="Sayfa geçişi ve mikro animasyonların hızını ayarlar.">
                   <Segmented value={prefs.motion_level} options={[
                 [
@@ -812,9 +761,18 @@ export default function SettingsPage() {
               </Panel>
             </>)}
 
+          {activeSection === "interaction" && <Panel title="Geçişler ve çalışma sesleri"><ExperienceSettings/></Panel>}
+          {activeSection === "language" && <LanguageSettings/>}
+          {activeSection === "aya" && (
+            <Panel title="AYA çalışma tercihleri" right={<Link href="/ai" style={s.secondary}>AYA&apos;yı Aç</Link>}>
+              <AyaPreferencesPanel showTitle={false}/>
+              <AyaModelCenterSettings/>
+            </Panel>
+          )}
+
           {activeSection ===
             "workspace" && (<>
-              <Panel eyebrow="HAZIR DÜZENLER" title="Ana sayfa düzeni" right={<UiNode as="span" style={s.tag}>Anında uygulanır</UiNode>}>
+              <Panel title="Ana sayfa düzeni" right={<UiNode as="span" style={s.tag}>Anında uygulanır</UiNode>}>
                 <UiNode as="div" className="workspace-presets">
                   {WORKSPACE_PRESETS.map(preset => <UiNode as="button" key={preset.id} type="button" aria-pressed={Object.entries(preset.value).every(([key, value]) => workspacePrefs[key as keyof WorkspacePersonalization] === value)} onClick={() => updateWorkspacePrefs(preset.value)}>
                     <UiNode as="span" className={`workspace-preset-preview preset-${preset.id}`} aria-hidden="true"><UiNode as="i"/><UiNode as="span"><UiNode as="b"/><UiNode as="b"/><UiNode as="b"/></UiNode></UiNode>
@@ -823,7 +781,7 @@ export default function SettingsPage() {
                 </UiNode>
                 <UiNode as="p" style={{ color: dy.muted, fontSize: 13, lineHeight: 1.6 }}>Öncelikli işler ve bildirimler her düzende görünür. Alt seçeneklerle düzeni ayrıca özelleştirebilirsiniz.</UiNode>
               </Panel>
-              <Panel eyebrow="KİŞİSEL ÇALIŞMA ALANI" title="DentAYA'yı kendine göre ayarla" right={<UiNode as="span" style={s.tag}>Canlı uygulanır</UiNode>}>
+              <Panel title="Çalışma alanı ayarları" right={<UiNode as="span" style={s.tag}>Canlı uygulanır</UiNode>}>
                 <SettingBlock title="Kart yoğunluğu" description="Lobi ve merkez ekranlarında boşluk miktarını ayarlar.">
                   <Segmented value={workspacePrefs.density} options={[
                 ["comfortable", "Rahat"],
@@ -881,7 +839,7 @@ export default function SettingsPage() {
                 </UiNode>
               </Panel>
 
-              <Panel eyebrow="YOĞUNLUK" title={uiText("Çalışma düzeni")}>
+              <Panel title={uiText("Çalışma düzeni")}>
                 <UiNode as="label" className="settings-toggle-row" style={s.toggleRow}>
                   <UiNode data-dy-copy-stack as="div">
                     <UiNode as="strong">
@@ -904,7 +862,7 @@ export default function SettingsPage() {
 
 
 
-              {shortcuts.length > 0 && <Panel eyebrow="HIZLI ERİŞİM" title="Sık kullanılan alanlar">
+              {shortcuts.length > 0 && <Panel title="Sık kullanılan alanlar">
                 <UiNode as="div" style={s.quickLinks}>
                   {shortcuts.map((item) => (<Link key={item.href} href={item.href} style={s.quickLink}>
                         <UiNode as="span">
@@ -921,7 +879,7 @@ export default function SettingsPage() {
 
           {activeSection ===
             "notifications" && (<>
-              <Panel eyebrow={uiText("BİLDİRİM MERKEZİ")} title="Gösterilecek bildirimler" right={<Link href="/notifications" style={s.secondary}>
+              <Panel title="Gösterilecek bildirimler" right={<Link href="/notifications" style={s.secondary}>
                     Bildirimleri Aç
                   </Link>}>
                 <UiNode as="p" style={s.panelText}>
@@ -970,7 +928,7 @@ export default function SettingsPage() {
 
           {activeSection ===
             "organization" && (<>
-              <Panel eyebrow="KURUM" title="Çalışma alanı kimliği" right={(membership?.role ===
+              <Panel title="Çalışma alanı kimliği" right={(membership?.role ===
                 "owner" ||
                 membership?.role ===
                     "admin") ? (<Link href="/team" style={s.secondary}>
@@ -1025,7 +983,7 @@ export default function SettingsPage() {
               </Panel>
 
               {(org?.org_type === "clinic" ||
-                org?.org_type === "laboratory") && (<Panel eyebrow="KURYE ROTASI" title="Alım / teslimat adresi" right={organizationForm.addressVerifiedAt ? (<UiNode as="span" style={s.tag}>Harita doğrulandı</UiNode>) : (<UiNode as="span" style={s.tagMuted}>Koordinat bekliyor</UiNode>)}>
+                org?.org_type === "laboratory") && (<Panel title="Alım / teslimat adresi" right={organizationForm.addressVerifiedAt ? (<UiNode as="span" style={s.tag}>Harita doğrulandı</UiNode>) : (<UiNode as="span" style={s.tagMuted}>Koordinat bekliyor</UiNode>)}>
                   <UiNode as="p" style={s.panelText}>
                     Bu adres yeni kurye görevlerine otomatik aktarılır. Klinik teslim noktası, laboratuvar ise alım noktası olarak kullanılır.
                   </UiNode>
@@ -1065,7 +1023,7 @@ export default function SettingsPage() {
                 </Panel>)}
 
               {org?.org_type ===
-                "laboratory" && (<Panel eyebrow="LABORATUVAR DİZİNİ" title="Laboratuvar profili" right={<Link href="/labs" style={s.secondary}>
+                "laboratory" && (<Panel title="Laboratuvar profili" right={<Link href="/labs" style={s.secondary}>
                       Dizini Gör
                     </Link>}>
                   <UiNode as="div" className="form-grid" style={s.formGrid}>
@@ -1148,22 +1106,7 @@ export default function SettingsPage() {
 
           {activeSection ===
             "system" && (<>
-              <Panel eyebrow="AYA" title="Akıllı Yardım Asistanı" right={<Link href="/ai" style={s.secondary}>
-                    AYA&apos;yı Aç
-                  </Link>}>
-                <UiNode as="div" className="settings-identity-grid" style={s.identityGrid}>
-                  <Identity label="Asistan adı" value="AYA"/>
-                  <Identity label="Açılım" value="Akıllı Yardım Asistanı"/>
-                  <Identity label="Kapsam" value="Vaka · Modül · Ayar · Rehber"/>
-                </UiNode>
-
-                <UiNode as="p" style={s.panelText}>
-                  AYA, DentAYA içindeki vaka akışları kadar platform kullanımı,
-                  modül yönlendirmesi, ayarlar ve öğrenim rehberi için de yardımcı olur.
-                </UiNode>
-              </Panel>
-
-              <Panel eyebrow="SENKRONİZASYON" title="Tercih senkronizasyonu">
+              <Panel title="Tercih senkronizasyonu">
                 <UiNode as="div" style={s.systemRows}>
                   <SystemRow title="Yerel önbellek" detail="Tema değişikliği anında bu cihazda uygulanır." state="Aktif"/>
 
@@ -1173,40 +1116,8 @@ export default function SettingsPage() {
                 </UiNode>
               </Panel>
 
-              <Panel eyebrow="KISAYOLLAR" title="Sistem araçları">
+              <Panel title="Sistem araçları">
                 <UiNode as="div" style={s.quickLinks}>
-                  <Link href="/messages" style={s.quickLink}>
-                    <UiNode as="span">
-                      {uiText(" İLETİŞİM ")}</UiNode>
-                    <UiNode as="strong">
-                      {uiText(" Mesajlar ")}</UiNode>
-                  </Link>
-
-                  {allows("/scans") && <Link href="/scans" style={s.quickLink}>
-                    <UiNode as="span">
-                      3D
-                    </UiNode>
-                    <UiNode as="strong">
-                      {uiText(" Taramalar ")}</UiNode>
-                  </Link>}
-
-                  {allows("/cases") && <Link href="/cases" style={s.quickLink}>
-                    <UiNode as="span">
-                      İŞ AKIŞI
-                    </UiNode>
-                    <UiNode as="strong">
-                      {uiText(" Vakalar ")}</UiNode>
-                  </Link>}
-
-                  <Link href="/ai" style={s.quickLink}>
-                    <UiNode as="span">
-                      COPILOT
-                    </UiNode>
-                    <UiNode as="strong">
-                      AYA · Akıllı Yardım Asistanı
-                    </UiNode>
-                  </Link>
-
                   {allows("/release-check") && <Link href="/release-check" style={s.quickLink}>
                     <UiNode as="span">
                       RELEASE
@@ -1252,60 +1163,35 @@ export default function SettingsPage() {
       </UiNode>
     </UiNode>);
 }
-function NavButton({ active, label, detail, icon, onClick, }: {
+function NavButton({ active, label, icon, onClick }: {
     active: boolean;
     label: string;
-    detail: string;
     icon: DentayaIconName;
     onClick: () => void;
 }) {
-    return (<UiNode as="button" type="button" className="settings-nav-item" aria-pressed={active} aria-controls="settings-content" onClick={onClick} style={{
-            ...s.navButton,
-            ...(active
-                ? s.navButtonActive
-                : {}),
-        }}>
-      <UiNode as="span" style={{
-            width: 28,
-            height: 28,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 4,
-            background: active ? "#ffffff12" : "transparent",
-            color: "inherit",
-            border: "1px solid transparent",
-        }}>
-        <DentayaIcon name={icon} size={17}/>
+    return (
+      <UiNode as="button" type="button" className="settings-nav-item" aria-pressed={active} aria-controls="settings-content" onClick={onClick}>
+        <DentayaIcon name={icon} size={16}/>
+        <UiNode as="span">{label}</UiNode>
       </UiNode>
-      <UiNode data-dy-copy-stack as="span" style={{ display: "grid", gap: 3, textAlign: "left" }}>
-        <UiNode as="strong">{label}</UiNode>
-        <UiNode as="small">{detail}</UiNode>
-      </UiNode>
-    </UiNode>);
+    );
 }
-function Panel({ eyebrow, title, right, children, }: {
-    eyebrow: string;
+
+function Panel({ title, right, children }: {
     title: string;
     right?: React.ReactNode;
     children: React.ReactNode;
 }) {
     const { t: uiText } = useTranslation();
-    return (<UiNode as="section" className="settings-parameter-panel" style={s.panel}>
-      <UiNode as="header" className="settings-panel-title" style={s.sectionHead}>
-        <UiNode as="div">
-          <UiNode as="p" style={s.eyebrow}>
-            {eyebrow}
-          </UiNode>
-
-          <UiNode as="h2" style={s.h2}>
-            {uiText(title)}
-          </UiNode>
+    return (
+      <UiNode as="section" className="settings-parameter-panel">
+        <UiNode as="header" className="settings-panel-title">
+          <UiNode as="h2">{uiText(title)}</UiNode>
+          {right && <UiNode as="div" className="settings-panel-actions">{right}</UiNode>}
         </UiNode>
-
-        {right && <UiNode as="div" className="settings-panel-actions">{right}</UiNode>}
+        <UiNode as="div" className="settings-panel-body">{children}</UiNode>
       </UiNode>
-      <UiNode as="div" className="settings-panel-body">{children}</UiNode>
-    </UiNode>);
+    );
 }
 function ChoiceCard({ active, title, detail, onClick, }: {
     active: boolean;
@@ -1552,241 +1438,43 @@ function quickLinks(type: Org["org_type"] | undefined) {
     return [];
 }
 const s: Record<string, CSSProperties> = {
-    page: {
-        minHeight: "100%",
-        background: dy.bg,
-        color: dy.text,
-        padding: 16,
-        fontFamily: dy.fontFamily,
-        fontSize: `calc(13px * ${dy.fontScale} * var(--dy-custom-text-scale,1))`,
-    },
-    center: {
-        maxWidth: 700,
-        margin: "100px auto",
-        padding: 25,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 5,
-        background: dy.surface,
-        backdropFilter: dy.backdrop,
-        textAlign: "center",
-    },
-    header: {
-        minHeight: 43,
-        margin: 0,
-        padding: "8px 14px",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 16,
-        border: "1px solid var(--studio-border, var(--dy-border))",
-        borderRadius: "5px 5px 0 0",
-        color: "var(--studio-on-chrome, #fff)",
-        background: "linear-gradient(color-mix(in srgb, var(--studio-chrome, var(--dy-accent)) 92%, white), var(--studio-chrome, var(--dy-accent)))",
-        boxShadow: "inset 0 1px #ffffff24",
-    },
-    headerActions: {
-        display: "flex",
-        gap: 8,
-        flexWrap: "wrap",
-    },
-    back: {
-        color: "inherit",
-        textDecoration: "none",
-        fontSize: 12,
-        opacity: .9,
-        whiteSpace: "nowrap",
-    },
-    eyebrow: {
-        color: "inherit",
-        fontWeight: 600,
-        letterSpacing: ".08em",
-        fontSize: 10,
-        opacity: .78,
-        margin: 0,
-    },
-    title: {
-        fontSize: 16,
-        fontWeight: 600,
-        lineHeight: 1.3,
-        letterSpacing: 0,
-        margin: 0,
-    },
     primary: {
-        minHeight: 36,
-        padding: "0 14px",
-        borderRadius: 4,
-        background: "linear-gradient(color-mix(in srgb, var(--dy-accent) 87%, white), var(--dy-accent))",
+        minHeight: 30,
+        padding: "3px 9px",
+        borderRadius: 3,
+        background: dy.accent,
         color: dy.accentContrast,
-        boxShadow: "inset 0 1px #ffffff38, 0 1px 2px #21192c20",
-        border: "1px solid color-mix(in srgb, var(--dy-accent) 75%, #30283e)",
+        border: `1px solid ${dy.accent}`,
         fontWeight: 650,
         cursor: "pointer",
         textDecoration: "none",
     },
     secondary: {
-        minHeight: 36,
+        minHeight: 28,
         display: "inline-grid",
         placeItems: "center",
-        padding: "0 13px",
+        padding: "3px 8px",
         border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: "linear-gradient(var(--studio-button-top, var(--dy-surface)), var(--studio-button-bottom, var(--dy-surface2)))",
+        borderRadius: 3,
+        background: dy.surface,
         color: dy.text,
-        boxShadow: "inset 0 1px #ffffff80, 0 1px 2px #21192c12",
         fontWeight: 600,
         textDecoration: "none",
     },
     secondaryButton: {
-        minHeight: 36,
-        padding: "0 14px",
+        minHeight: 30,
+        padding: "3px 8px",
         border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: "linear-gradient(var(--studio-button-top, var(--dy-surface)), var(--studio-button-bottom, var(--dy-surface2)))",
+        borderRadius: 3,
+        background: dy.surface,
         color: dy.text,
-        boxShadow: "inset 0 1px #ffffff80, 0 1px 2px #21192c12",
         fontWeight: 600,
         cursor: "pointer",
-    },
-    notice: {
-        maxWidth: "none",
-        margin: "0 0 12px",
-        padding: 12,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: dy.surface2,
-        color: dy.muted,
-    },
-    shell: {
-        maxWidth: "none",
-        margin: "0 auto",
-        display: "grid",
-        gridTemplateColumns: "210px minmax(0,1fr)",
-        gap: 12,
-        alignItems: "start",
-    },
-    nav: {
-        position: "sticky",
-        top: 0,
-        padding: 7,
-        display: "grid",
-        gap: 3,
-        border: "1px solid #211d29",
-        borderRadius: 5,
-        background: "linear-gradient(90deg, #2b2833, #35313d)",
-        color: "#e6e0ec",
-        boxShadow: "inset 0 1px #ffffff0d, 0 1px 2px #21192c16",
-    },
-    navButton: {
-        minHeight: 52,
-        display: "grid",
-        gridTemplateColumns: "28px minmax(0,1fr)",
-        alignItems: "center",
-        gap: 8,
-        minWidth: 0,
-        padding: "7px 8px",
-        textAlign: "left",
-        border: "1px solid transparent",
-        borderRadius: 4,
-        background: "transparent",
-        color: "#ded8e5",
-        cursor: "pointer",
-    },
-    navButtonActive: {
-        borderColor: "#c9b9db55",
-        background: "linear-gradient(color-mix(in srgb, var(--dy-accent) 65%, #6a5a77), color-mix(in srgb, var(--dy-accent) 60%, #372e43))",
-        color: "#fff",
-        boxShadow: "inset 0 1px #ffffff20, 0 1px 2px #0003",
-    },
-    guideLink: {
-        padding: "10px 8px",
-        display: "grid",
-        gap: 3,
-        borderTop: "1px solid #ffffff15",
-        color: "#e1dbe9",
-        textDecoration: "none",
-        fontSize: 12,
-    },
-    navIdentity: {
-        marginTop: 4,
-        padding: "11px 8px 6px",
-        display: "grid",
-        gap: 4,
-        borderTop: "1px solid #ffffff18",
-        color: "#c2bbc9",
-        fontSize: 11,
-    },
-    content: {
-        minWidth: 0,
-        display: "grid",
-        gap: 12,
-    },
-    panel: {
-        minWidth: 0,
-        padding: 0,
-        border: "1px solid var(--studio-border, var(--dy-border))",
-        borderRadius: 5,
-        background: "var(--studio-panel, var(--dy-surface))",
-        boxShadow: "inset 0 1px #ffffff55, 0 2px 4px #21192c0b",
-        overflow: "hidden",
-    },
-    sectionHead: {
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-        minHeight: 38,
-        padding: "8px 13px",
-        borderBottom: "1px solid #21192c26",
-        background: "linear-gradient(color-mix(in srgb, var(--studio-chrome, var(--dy-accent)) 90%, white), var(--studio-chrome, var(--dy-accent)))",
-        color: "var(--studio-on-chrome, #fff)",
-        boxShadow: "inset 0 1px #ffffff20",
-    },
-    h2: {
-        margin: 0,
-        fontSize: 13,
-        fontWeight: 600,
-        lineHeight: 1.35,
     },
     tag: {
-        padding: "3px 6px",
-        border: "1px solid #ffffff30",
-        borderRadius: 3,
-        background: "#ffffff12",
-        color: "inherit",
+        color: dy.muted,
         fontSize: 11,
         fontWeight: 500,
-    },
-    themes: {
-        display: "grid",
-        gridTemplateColumns: "repeat(4,minmax(0,1fr))",
-        gap: 8,
-    },
-    themeCard: {
-        minHeight: 112,
-        textAlign: "left",
-        padding: 11,
-        border: "1px solid",
-        borderRadius: 4,
-        color: dy.text,
-        cursor: "pointer",
-        display: "grid",
-        alignContent: "start",
-        gap: 7,
-    },
-    swatches: {
-        display: "flex",
-        gap: 4,
-    },
-    swatch: {
-        width: 20,
-        height: 20,
-        borderRadius: 7,
-        border: "1px solid rgba(128,128,128,.18)",
-    },
-    previewGrid: {
-        display: "grid",
-        gridTemplateColumns: "minmax(0,1.2fr) minmax(280px,.8fr)",
-        gap: 12,
     },
     choiceGrid: {
         display: "grid",
@@ -1794,90 +1482,23 @@ const s: Record<string, CSSProperties> = {
         gap: 8,
     },
     choiceCard: {
-        minHeight: 64,
-        padding: 12,
+        minHeight: 40,
+        padding: "5px 8px",
         display: "grid",
-        gap: 6,
-        textAlign: "left",
+        gap: 2,
+        textAlign: "start",
         border: "1px solid",
-        borderRadius: 4,
+        borderRadius: 3,
         color: dy.text,
         cursor: "pointer",
-    },
-    previewCard: {
-        padding: 14,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 5,
-        background: dy.surface2,
-        display: "grid",
-        gap: 9,
-    },
-    previewTop: {
-        display: "flex",
-        gap: 10,
-        alignItems: "center",
-    },
-    fakeAvatar: {
-        width: 40,
-        height: 40,
-        borderRadius: 4,
-        display: "grid",
-        placeItems: "center",
-        background: dy.accentSoft,
-        color: dy.accent,
-        fontWeight: 650,
-    },
-    previewMetric: {
-        display: "flex",
-        justifyContent: "space-between",
-        padding: 9,
-        borderRadius: 4,
-        background: dy.input,
-    },
-    customAccentRow: {
-        display: "grid",
-        gridTemplateColumns: "minmax(260px,1fr) minmax(260px,1fr) auto",
-        gap: 10,
-        alignItems: "stretch",
-    },
-    colorPickerWrap: {
-        minHeight: 72,
-        display: "flex",
-        alignItems: "center",
-        gap: 12,
-        padding: 12,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: dy.surface2,
-        color: dy.text,
-    },
-    colorPicker: {
-        width: 48,
-        height: 48,
-        padding: 2,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: dy.input,
-        cursor: "pointer",
-    },
-    toggleRowCompact: {
-        minHeight: 72,
-        padding: 12,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: dy.surface2,
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
     },
     settingBlock: {
-        minHeight: 60,
+        minHeight: 42,
         display: "grid",
         gridTemplateColumns: "minmax(0,1fr) auto",
         alignItems: "center",
-        gap: 18,
-        padding: "10px 0",
+        gap: 12,
+        padding: "5px 0",
         borderBottom: `1px solid ${dy.border}`,
     },
     segmented: {
@@ -1886,19 +1507,17 @@ const s: Record<string, CSSProperties> = {
         flexWrap: "wrap",
     },
     segment: {
-        minHeight: 36,
-        padding: "0 11px",
+        minHeight: 30,
+        padding: "3px 8px",
         border: `1px solid ${dy.border}`,
-        borderRadius: 4,
+        borderRadius: 3,
         cursor: "pointer",
         fontWeight: 600,
     },
     toggleRow: {
-        minHeight: 60,
-        padding: 12,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: dy.surface2,
+        minHeight: 42,
+        padding: "5px 0",
+        borderBottom: `1px solid ${dy.border}`,
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
@@ -1923,35 +1542,33 @@ const s: Record<string, CSSProperties> = {
     },
     quickLinks: {
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))",
-        gap: 7,
+        borderTop: `1px solid ${dy.border}`,
     },
     quickLink: {
-        minHeight: 58,
-        padding: 11,
+        minHeight: 32,
+        padding: "4px 6px",
         display: "grid",
-        alignContent: "space-between",
-        gap: 7,
-        border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: dy.surface2,
+        alignItems: "center",
+        gridTemplateColumns: "minmax(75px, 1fr) minmax(0, 3fr)",
+        gap: 8,
+        borderBottom: `1px solid ${dy.border}`,
         color: dy.text,
         textDecoration: "none",
     },
     identityGrid: {
         display: "grid",
-        gridTemplateColumns: "repeat(3,1fr)",
-        gap: 8,
+        borderTop: `1px solid ${dy.border}`,
     },
     identity: {
-        minHeight: 62,
-        padding: 11,
+        minHeight: 34,
+        padding: "4px 6px",
         display: "grid",
-        gap: 5,
-        borderRadius: 4,
-        border: `1px solid ${dy.border}`,
-        background: dy.surface2,
+        alignItems: "center",
+        gridTemplateColumns: "minmax(75px, 1fr) minmax(0, 3fr)",
+        gap: 8,
+        borderBottom: `1px solid ${dy.border}`,
         color: dy.muted,
+        overflowWrap: "anywhere",
     },
     formGrid: {
         display: "grid",
@@ -2023,17 +1640,15 @@ const s: Record<string, CSSProperties> = {
     },
     systemRows: {
         display: "grid",
-        gap: 7,
+        borderTop: `1px solid ${dy.border}`,
     },
     systemRow: {
-        minHeight: 56,
+        minHeight: 42,
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
         gap: 12,
-        padding: "10px 11px",
-        border: `1px solid ${dy.border}`,
-        borderRadius: 4,
-        background: dy.surface2,
+        padding: "5px 6px",
+        borderBottom: `1px solid ${dy.border}`,
     },
 };

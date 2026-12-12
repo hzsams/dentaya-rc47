@@ -4,18 +4,18 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import QuickLink from "@/app/ModuleQuickLink";
 import Link from "@/lib/i18n/UiLink";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import DentayaIcon, { type DentayaIconName } from "@/app/DentayaIcon";
-import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
+import DentayaIcon from "@/app/DentayaIcon";
+import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { buildOperationsAttention, buildOperationsMetrics, defaultOperationsSettings, type OperationsAttention, type OperationsCase, type OperationsOrgType, type OperationsReview, type OperationsSettings, type OperationsShipment, } from "@/lib/operations-center";
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
+import "./work-tracking.css";
 type Organization = {
     id: string;
     name: string;
@@ -238,63 +238,40 @@ export default function OperationsPage() {
         finally { capacityLock.current = false; setSavingCapacity(false); }
     }
     if (loading) return <LoadingExperience title="İş takibi"/>;
-    return (<UiNode as="main" id="main-content" className="operations-workspace" style={ui.page}>
-      <style>{responsiveCss}</style>
-
-      <UiNode as="header" style={ui.header}>
+    return (<UiNode as="main" id="main-content" className="operations-workspace">
+      <UiNode as="header" className="operations-bar">
         <UiNode as="div">
-          <UiNode as="h1" style={ui.title}>İş takibi</UiNode>
-          <UiNode as="p" style={ui.sub}><UserText>{organization?.name ?? "DentAYA"}</UserText></UiNode>
+          <UiNode as="h1" className="operations-title">İş takibi</UiNode>
+          <UiNode as="p" className="operations-organization"><UserText>{organization?.name ?? "DentAYA"}</UserText></UiNode>
         </UiNode>
-        <UiNode as="div" style={ui.actions}>
-          <UiNode as="button" type="button" style={ui.secondaryButton} onClick={() => { if (organization && (!capacityEdited.current || window.confirm(uiText(copy("Kaydedilmemiş kapasite ayarından vazgeçip güncel veriyi yüklemek istiyor musunuz?"))))) { capacityEdited.current = false; void loadData(organization, true); } }} disabled={refreshing || savingCapacity}>
-            {refreshing ? "Yenileniyor…" : "Veriyi Yenile"}
+        <UiNode as="div" className="operations-actions">
+          <UiNode as="button" type="button" className="operations-command" onClick={() => { if (organization && (!capacityEdited.current || window.confirm(uiText(copy("Kaydedilmemiş kapasite ayarından vazgeçip güncel veriyi yüklemek istiyor musunuz?"))))) { capacityEdited.current = false; void loadData(organization, true); } }} disabled={refreshing || savingCapacity}>
+            <DentayaIcon name="history" size={14}/>{refreshing ? "Yenileniyor…" : "Veriyi Yenile"}
           </UiNode>
         </UiNode>
       </UiNode>
 
-      {message ? <UiNode as="div" role="status" style={ui.notice}>{message}</UiNode> : null}
+      {message ? <UiNode as="div" role="status" className="operations-notice">{message}</UiNode> : null}
 
-      <UiNode as="section" className="operations-metrics" style={ui.metricsGrid}>
-          <Metric icon="case" label={uiText("Aktif Vaka")} value={metrics.activeCases} detail={`${metrics.urgentCases} öncelikli`}/>
-          <Metric icon="calendar" label="Termin Geçti" value={metrics.overdueCases} detail="aktif vakalar" tone={metrics.overdueCases ? "critical" : "normal"}/>
-          <Metric icon="design" label={uiText("Revizyon")} value={metrics.revisionCases} detail="CAD kuyruğu" tone={metrics.revisionCases ? "warning" : "normal"}/>
-          <Metric icon="shield" label="Onay Bekliyor" value={metrics.approvalCases} detail="karar bekleyen"/>
-          <Metric icon="lab" label="Üretim / QC" value={metrics.productionCases + metrics.qcCases} detail={`${metrics.qcCases} QC`}/>
-          <Metric icon="logistics" label="Aktif Teslimat" value={metrics.activeShipments} detail={`${metrics.lateShipments} gecikmiş`} tone={metrics.lateShipments ? "critical" : "normal"}/>
-          <Metric icon="logistics" label="Alım Bekliyor" value={metrics.pickupWaiting} detail="kurye akışı"/>
-          <Metric icon="case" label="Bugün Tamamlandı" value={metrics.deliveredToday} detail="teslim edilen vaka" tone="success"/>
+      <UiNode as="section" className="operations-metrics">
+          <Metric label={uiText("Aktif Vaka")} value={metrics.activeCases} detail={`${metrics.urgentCases} öncelikli`}/>
+          <Metric label="Termin Geçti" value={metrics.overdueCases} detail="aktif vakalar" tone={metrics.overdueCases ? "critical" : "normal"}/>
+          <Metric label={uiText("Revizyon")} value={metrics.revisionCases} detail="CAD kuyruğu" tone={metrics.revisionCases ? "warning" : "normal"}/>
+          <Metric label="Onay Bekliyor" value={metrics.approvalCases} detail="karar bekleyen"/>
+          <Metric label="Üretim / QC" value={metrics.productionCases + metrics.qcCases} detail={`${metrics.qcCases} QC`}/>
+          <Metric label="Aktif Teslimat" value={metrics.activeShipments} detail={`${metrics.lateShipments} gecikmiş`} tone={metrics.lateShipments ? "critical" : "normal"}/>
+          <Metric label="Alım Bekliyor" value={metrics.pickupWaiting} detail="kurye akışı"/>
+          <Metric label="Bugün Tamamlandı" value={metrics.deliveredToday} detail="teslim edilen vaka" tone="success"/>
       </UiNode>
 
-      {organization?.org_type === "laboratory" ? (<UiNode as="section" id="capacity" style={ui.capacityCard}>
-          <UiNode as="div" style={ui.capacityTop}>
-            <UiNode as="div">
-              <UiNode as="h2" style={ui.cardTitle}>LAB KAPASİTESİ</UiNode>
-              <UiNode as="p" style={ui.capacityLoad}>{metrics.capacityLoad}/{settings.daily_case_capacity} aktif iş yükü</UiNode>
-              <UiNode as="p" style={ui.muted}>Tasarım, onay, üretim, QC ve hazır kuyruğu kapasite hesabına dahil.</UiNode>
-            </UiNode>
-            <UiNode as="strong" style={{ ...ui.capacityPercent, color: metrics.capacityPercent >= settings.warning_load_percent ? "#f0bd6a" : dy.accent }}>
-              %{metrics.capacityPercent}
-            </UiNode>
-          </UiNode>
-          <UiNode as="div" style={ui.capacityTrack}><UiNode as="span" style={{ ...ui.capacityFill, width: `${Math.min(100, metrics.capacityPercent)}%` }}/></UiNode>
-          {canManage ? (<UiNode as="div" className="capacity-controls" style={ui.capacityControls}>
-              <UiNode as="label" style={ui.fieldLabel}>Günlük kapasite<UiNode as="input" value={capacityDraft} disabled={savingCapacity || !capacityReady} onChange={(event) => { capacityEdited.current = true; setCapacityDraft(event.target.value); }} inputMode="numeric" style={ui.input}/></UiNode>
-              <UiNode as="label" style={ui.fieldLabel}>Uyarı eşiği %<UiNode as="input" value={warningDraft} disabled={savingCapacity || !capacityReady} onChange={(event) => { capacityEdited.current = true; setWarningDraft(event.target.value); }} inputMode="numeric" style={ui.input}/></UiNode>
-              <UiNode as="button" type="button" onClick={() => void saveCapacity()} disabled={savingCapacity || !capacityReady} style={ui.smallPrimary}>
-                {savingCapacity ? uiText("Kaydediliyor…") : "Kapasiteyi Kaydet"}
-              </UiNode>
-            </UiNode>) : null}
-        </UiNode>) : null}
-
-      <UiNode as="section" style={ui.pipelinePanel}>
-        <UiNode as="div" style={ui.panelHeader}>
+      <UiNode as="section" className="operations-pipeline">
+        <UiNode as="div" className="operations-panel-head">
           <UiNode as="div">
-            <UiNode as="h2" style={ui.cardTitle}>Vaka hangi aşamada?</UiNode>
+            <UiNode as="h2" className="operations-section-title">Vaka hangi aşamada?</UiNode>
           </UiNode>
-          <Link href="/cases" style={ui.textLink}>Tüm vakaları aç →</Link>
+          <Link href="/cases" className="operations-text-link">Tüm vakaları aç →</Link>
         </UiNode>
-        <UiNode as="div" className="pipeline-grid" style={ui.pipelineGrid}>
+        <UiNode as="div" className="pipeline-grid">
           {[
             ["Yeni", metrics.newCases],
             ["Kabul", metrics.acceptedCases],
@@ -304,122 +281,80 @@ export default function OperationsPage() {
             ["QC", metrics.qcCases],
             ["Hazır", metrics.readyCases],
             ["Yolda", metrics.shippedCases],
-        ].map(([label, value]) => (<UiNode data-dy-copy-stack as="div" key={label} style={ui.pipelineStep}>
-              <UiNode as="strong" style={ui.pipelineValue}>{value}</UiNode>
-              <UiNode as="span" style={ui.pipelineLabel}>{label}</UiNode>
+        ].map(([label, value]) => (<UiNode data-dy-copy-stack as="div" key={label} className="operations-stage">
+              <UiNode as="strong" className="operations-stage-count">{value}</UiNode>
+              <UiNode as="span" className="operations-stage-label">{label}</UiNode>
             </UiNode>))}
         </UiNode>
       </UiNode>
 
-      <UiNode as="section" style={ui.attentionPanel}>
-        <UiNode as="div" style={ui.panelHeader}>
+      <UiNode as="div" className="operations-desk">
+      <UiNode as="section" className="operations-queue">
+        <UiNode as="div" className="operations-panel-head">
           <UiNode as="div">
-            <UiNode as="h2" style={ui.cardTitle}>ÖNCELİK KUYRUĞU</UiNode>
+            <UiNode as="h2" className="operations-section-title">Öncelik kuyruğu</UiNode>
           </UiNode>
-          <UiNode as="div" style={ui.filterWrap}>
-            <UiNode as="input" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Vaka / gönderi ara" placeholder="Vaka / gönderi ara" style={ui.search}/>
-            <UiNode as="div" style={ui.filters}>
-              {(["all", "critical", "case", "shipment"] as ViewFilter[]).map((item) => (<UiNode as="button" key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} style={{ ...ui.filter, ...(filter === item ? ui.filterActive : {}) }}>
+          <UiNode as="div" className="operations-filter-wrap">
+            <UiNode as="input" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Vaka / gönderi ara" placeholder="Vaka / gönderi ara" className="operations-search"/>
+            <UiNode as="div" className="operations-filters">
+              {(["all", "critical", "case", "shipment"] as ViewFilter[]).map((item) => (<UiNode as="button" key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} className="operations-filter">
                   {item === "all" ? uiText("Tümü") : item === "critical" ? "Kritik" : item === "case" ? uiText("Vaka") : "Kurye"}
                 </UiNode>))}
             </UiNode>
           </UiNode>
         </UiNode>
 
-        {filteredAttention.length ? (<UiNode as="div" className="operations-attention-list" style={ui.attentionList}>
+        {filteredAttention.length ? (<UiNode as="div" className="operations-attention-list">
             {filteredAttention.slice(0, 20).map((item) => <AttentionRow key={item.id} item={item}/>)}
-          </UiNode>) : (<UiNode as="div" style={ui.empty}>Bu filtrede bekleyen kritik iş yok.</UiNode>)}
+          </UiNode>) : (<UiNode as="div" className="operations-notice">Bu filtrede bekleyen kritik iş yok.</UiNode>)}
       </UiNode>
 
-      <UiNode as="section" className="quick-grid" style={ui.quickGrid}>
-        <QuickLink icon="case" title={uiText("Vakalar")} detail="Vaka listesi ve detay akışı" href="/cases"/>
-        {canAccessWorkspaceRoute(workspace, "/design") && <QuickLink icon="design" title="DentAYA Design" detail="CAD ve revizyon kuyruğu" href="/design"/>}
-        <QuickLink icon="logistics" title={uiText("Lojistik")} detail="Canlı kurye, rota ve teslimat" href="/logistics"/>
-        {canAccessWorkspaceRoute(workspace, "/ops-health") && <QuickLink icon="shield" title={uiText("Operasyon Sağlığı")} detail="Hata ve pilot telemetry" href="/ops-health"/>}
+      {organization?.org_type === "laboratory" ? (<UiNode as="section" id="capacity" className="operations-capacity">
+          <UiNode as="div" className="operations-capacity-top">
+            <UiNode as="div">
+              <UiNode as="h2" className="operations-section-title">Lab kapasitesi</UiNode>
+              <UiNode as="p" className="operations-capacity-load">{metrics.capacityLoad}/{settings.daily_case_capacity} aktif iş yükü</UiNode>
+            </UiNode>
+            <UiNode as="strong" className="operations-capacity-value" data-warning={metrics.capacityPercent >= settings.warning_load_percent}>
+              %{metrics.capacityPercent}
+            </UiNode>
+          </UiNode>
+          <UiNode as="progress" className="operations-capacity-meter" aria-label={uiText("Lab kapasitesi")} max={100} value={Math.min(100, metrics.capacityPercent)}/>
+          {canManage ? (<UiNode as="div" className="capacity-controls">
+              <UiNode as="label" className="operations-field">Günlük kapasite<UiNode as="input" value={capacityDraft} disabled={savingCapacity || !capacityReady} onChange={(event) => { capacityEdited.current = true; setCapacityDraft(event.target.value); }} inputMode="numeric" className="operations-input"/></UiNode>
+              <UiNode as="label" className="operations-field">Uyarı eşiği %<UiNode as="input" value={warningDraft} disabled={savingCapacity || !capacityReady} onChange={(event) => { capacityEdited.current = true; setWarningDraft(event.target.value); }} inputMode="numeric" className="operations-input"/></UiNode>
+              <UiNode as="button" type="button" onClick={() => void saveCapacity()} disabled={savingCapacity || !capacityReady} className="operations-primary">
+                {savingCapacity ? uiText("Kaydediliyor…") : "Kapasiteyi Kaydet"}
+              </UiNode>
+            </UiNode>) : null}
+        </UiNode>) : null}
+
       </UiNode>
+      {canAccessWorkspaceRoute(workspace, "/ops-health") && <UiNode as="footer" className="operations-footer">
+        <Link href="/ops-health" className="operations-command"><DentayaIcon name="shield" size={14}/>{uiText("Operasyon Sağlığı")}</Link>
+      </UiNode>}
     </UiNode>);
 }
-function Metric({ icon, label, value, detail, tone = "normal" }: {
-    icon: DentayaIconName;
+function Metric({ label, value, detail, tone = "normal" }: {
     label: string;
     value: number;
     detail: string;
     tone?: "normal" | "critical" | "warning" | "success";
 }) {
     const { t: uiText } = useTranslation();
-    const color = tone === "critical" ? "#ff8f8f" : tone === "warning" ? "#efc36e" : tone === "success" ? "#65d39a" : dy.accent;
-    return (<UiNode as="article" style={ui.metricCard}>
-      <UiNode as="div" style={{ ...ui.metricIcon, color }}><DentayaIcon name={icon} size={18}/></UiNode>
-      <UiNode as="span" style={ui.metricLabel}>{uiText(label)}</UiNode>
-      <UiNode as="strong" style={ui.metricValue}>{value}</UiNode>
-      <UiNode as="span" style={ui.metricDetail}>{detail}</UiNode>
+    return (<UiNode as="article" className="operations-metric" data-tone={tone} title={uiText(detail)}>
+      <UiNode as="span">{uiText(label)}</UiNode>
+      <UiNode as="strong">{value}</UiNode>
     </UiNode>);
 }
-function AttentionRow({ item }: {
-    item: OperationsAttention;
-}) {
-    const color = item.tone === "critical" ? "#ff8f8f" : item.tone === "warning" ? "#efc36e" : item.tone === "success" ? "#65d39a" : dy.accent;
-    return (<Link href={item.href} style={ui.attentionRow}>
-      <UiNode as="span" style={{ ...ui.signal, background: color }}/>
-      <UiNode data-dy-copy-stack as="div" style={ui.attentionCopy}>
+
+function AttentionRow({ item }: { item: OperationsAttention }) {
+    return (<Link href={item.href} className="operations-attention-row" data-tone={item.tone}>
+      <UiNode as="span" className="operations-signal" aria-hidden="true"/>
+      <UiNode as="span" className="operations-attention-copy">
         <UiNode as="strong">{item.title}</UiNode>
         <UiNode as="span">{item.detail}</UiNode>
       </UiNode>
-      <UiNode as="span" style={{ color: dy.muted }}>→</UiNode>
+      <UiNode as="span" className="operations-text-link" aria-hidden="true">→</UiNode>
     </Link>);
 }
-const responsiveCss = `
-  .operations-workspace,.operations-workspace *{box-sizing:border-box}
-  .operations-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .pipeline-grid{grid-template-columns:repeat(8,minmax(88px,1fr))}
-  .quick-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .capacity-controls{grid-template-columns:repeat(2,minmax(150px,220px)) auto}
-  @media(max-width:1100px){.pipeline-grid{grid-template-columns:repeat(4,minmax(100px,1fr))}.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(max-width:720px){.operations-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pipeline-grid{grid-template-columns:repeat(2,minmax(100px,1fr))}.quick-grid{grid-template-columns:1fr}.capacity-controls{grid-template-columns:1fr}}
-`;
-const ui: Record<string, CSSProperties> = {
-    page: { minHeight: "100%", maxWidth: 1480, margin: "0 auto", padding: "clamp(14px,2vw,24px)", background: dy.bg, color: dy.text, fontFamily: dy.fontFamily },
-    header: { display: "flex", justifyContent: "space-between", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 16 },
-    title: { margin: 0, fontSize: 26, letterSpacing: "-.025em", lineHeight: 1.25 },
-    sub: { margin: "4px 0 0", color: dy.muted, fontSize: 13, overflowWrap: "anywhere" },
-    actions: { display: "flex", gap: 8, flexWrap: "wrap" },
-    secondaryButton: { minHeight: 38, padding: "0 12px", borderRadius: 7, background: dy.surface, border: `1px solid ${dy.border}`, color: dy.text, fontWeight: 700, cursor: "pointer" },
-    notice: { marginBottom: 12, padding: "10px 12px", borderRadius: 7, border: `1px solid ${dy.border}`, background: dy.surface2, color: dy.muted },
-    cardTitle: { margin: 0, fontSize: 16, fontWeight: 750, letterSpacing: "-.01em" },
-    metricsGrid: { display: "grid", gap: 8, marginBottom: 12 },
-    metricCard: { minHeight: 100, padding: 12, borderRadius: 8, border: `1px solid ${dy.border}`, background: dy.surface, display: "grid", gridTemplateColumns: "1fr auto", alignContent: "start", alignItems: "center", gap: 4 },
-    metricIcon: { gridColumn: 2, gridRow: "1 / 3", display: "grid", placeItems: "center" },
-    metricLabel: { color: dy.muted, fontSize: 11, fontWeight: 700 },
-    metricValue: { gridColumn: 1, fontSize: 27, lineHeight: 1.1 },
-    metricDetail: { color: dy.muted, fontSize: 11 },
-    capacityCard: { marginBottom: 12, padding: 16, borderRadius: 8, border: `1px solid ${dy.border}`, background: dy.surface },
-    capacityLoad: { margin: "7px 0 0", fontWeight: 700, fontSize: 16 },
-    capacityTop: { display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" },
-    capacityPercent: { fontSize: 27 },
-    muted: { margin: "7px 0 0", color: dy.muted, lineHeight: 1.5, fontSize: 13 },
-    capacityTrack: { height: 9, marginTop: 14, background: dy.surface2, borderRadius: 999, overflow: "hidden" },
-    capacityFill: { display: "block", height: "100%", borderRadius: 999, background: dy.accent },
-    capacityControls: { marginTop: 14, display: "grid", gap: 8, alignItems: "end" },
-    fieldLabel: { display: "grid", gap: 5, color: dy.muted, fontSize: 11, fontWeight: 800 },
-    input: { minHeight: 39, width: "100%", borderRadius: 9, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, padding: "0 10px", outline: "none" },
-    smallPrimary: { minHeight: 39, border: 0, borderRadius: 9, padding: "0 13px", background: dy.accent, color: dy.accentContrast, fontWeight: 900, cursor: "pointer" },
-    pipelinePanel: { marginBottom: 12, padding: 16, borderRadius: 8, border: `1px solid ${dy.border}`, background: dy.surface },
-    panelHeader: { display: "flex", justifyContent: "space-between", gap: 14, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 14 },
-    textLink: { color: dy.accent, textDecoration: "none", fontWeight: 850, fontSize: 13 },
-    pipelineGrid: { display: "grid", gap: 8 },
-    pipelineStep: { minHeight: 65, padding: 10, borderRadius: 6, background: dy.surface2, border: `1px solid ${dy.border}`, display: "grid", alignContent: "center", textAlign: "center" },
-    pipelineValue: { fontSize: 21 },
-    pipelineLabel: { marginTop: 3, color: dy.muted, fontSize: 11, fontWeight: 800 },
-    attentionPanel: { marginBottom: 12, padding: 16, borderRadius: 8, border: `1px solid ${dy.border}`, background: dy.surface },
-    filterWrap: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" },
-    search: { minHeight: 38, minWidth: 0, width: "min(240px,100%)", borderRadius: 7, border: `1px solid ${dy.border}`, background: dy.input, color: dy.text, padding: "0 11px", outline: "none" },
-    filters: { display: "flex", gap: 5, flexWrap: "wrap" },
-    filter: { minHeight: 36, padding: "0 10px", borderRadius: 9, border: `1px solid ${dy.border}`, background: dy.surface2, color: dy.muted, cursor: "pointer", fontWeight: 800 },
-    filterActive: { color: dy.accent, borderColor: dy.accent, background: dy.accentSoft },
-    attentionList: { display: "grid", gap: 7 },
-    attentionRow: { minHeight: 54, display: "grid", gridTemplateColumns: "4px 1fr auto", gap: 10, alignItems: "center", padding: "9px 11px", borderRadius: 6, border: `1px solid ${dy.border}`, background: dy.surface2, color: dy.text, textDecoration: "none", fontSize: 13 },
-    signal: { width: 4, height: 28, borderRadius: 999 },
-    attentionCopy: { display: "grid", gap: 3, minWidth: 0, overflowWrap: "anywhere" },
-    empty: { padding: 22, textAlign: "center", color: dy.muted, borderRadius: 12, background: dy.surface2 },
-    quickGrid: { display: "grid", gap: 10 },
-};

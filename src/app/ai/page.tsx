@@ -10,9 +10,14 @@ import {Suspense} from 'react';
 import AyaChat from './AyaChat';
 
 function ModuleAwareChat() {
+    const {locale} = useTranslation();
+    const language = dentalFactLanguage(locale);
     const moduleIds = useSearchParams().getAll('module');
     const sourceModule = ayaModuleFromParam(moduleIds.length === 1 ? moduleIds[0] : null);
-    return <AyaChat key={sourceModule?.id ?? 'general'} sourceModule={sourceModule} />;
+    return <AyaChat key={sourceModule?.id ?? 'general'} sourceModule={sourceModule}
+        workspaceTool={<Link className="aya-game-command" href="/mini-game" lang={language} translateChildren={false}>{MINI_GAME_TEXT[language].hub}</Link>}/>;
 }
 
-export default function AyaPage() { const {locale}=useTranslation(),language=dentalFactLanguage(locale);return <UiNode as="main" className="aya-page"><Suspense><ModuleAwareChat /></Suspense><UiNode as="div" translateChildren={false} className="aya-mini-game-link" lang={language}><Link href="/mini-game">{MINI_GAME_TEXT[language].hub} ↗</Link></UiNode></UiNode>; }
+export default function AyaPage() {
+    return <UiNode as="main" className="aya-page aya-desktop-page"><Suspense><ModuleAwareChat /></Suspense></UiNode>;
+}

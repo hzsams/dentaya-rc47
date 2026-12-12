@@ -1,7 +1,7 @@
 "use client";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BrandLogo } from "./BrandLogo";
@@ -149,7 +149,7 @@ export default function WorkspaceChrome({ children }: {
       {!isWorkbench && <UiNode as="header" className="desktop-titlebar" translateChildren={false}>
         <UiNode as="div" className="desktop-brand-area">
           <UiNode as="button" type="button" className="workspace-mobile-search desktop-icon-button" aria-label={copy.moduleSearch} title={desktopCopy.menuHint} aria-haspopup="dialog" aria-controls="desktop-module-menu" onClick={openModuleMenu}><DentayaIcon name="search" size={17}/></UiNode>
-          <UiNode as="span" className="desktop-brand"><BrandLogo width={124} height={28} priority/></UiNode>
+          <UiNode as="span" className="desktop-brand"><BrandLogo width={108} height={23} priority/></UiNode>
         </UiNode>
         <UiNode as="div" className="workspace-title" title={workspace?.name ?? copy.localStart}>
           <UiNode as="strong">{workspace?.name ?? copy.localStart}</UiNode>
@@ -201,11 +201,15 @@ function WorkspaceRail({ items, pathname, compact }: { items: ModuleDestination[
     const { t, locale } = useTranslation();
     const path = useWorkspaceLocation(pathname);
     return <UiNode as="nav" aria-label={workspaceText(locale).navigation} className="workspace-module-links" id="workspace-module-links" translateChildren={false}>
-        {items.map(item => {
+        {items.map((item, index) => {
             const label = moduleDestinationLabel(item, locale, t);
-            return <Link key={item.href} href={item.href === '/ai' ? ayaHrefFromPathname(pathname) : item.href} aria-current={isCurrentModule(path, item.href) ? 'page' : undefined} className="workspace-module-link" title={label} aria-label={compact ? label : undefined} translateChildren={false}>
-                <DentayaIcon name={item.icon} size={17}/><UiNode as="span">{label}</UiNode>
-            </Link>;
+            const sectionStart = index > 0 && (index === 1 || item.href === '/messages' || item.href === '/settings');
+            return <Fragment key={item.href}>
+                {sectionStart && <UiNode as="hr" className="workspace-rail-separator" aria-hidden="true"/>}
+                <Link href={item.href === '/ai' ? ayaHrefFromPathname(pathname) : item.href} aria-current={isCurrentModule(path, item.href) ? 'page' : undefined} className="workspace-module-link" title={label} aria-label={compact ? label : undefined} translateChildren={false}>
+                    <DentayaIcon name={item.icon} size={16}/><UiNode as="span">{label}</UiNode>
+                </Link>
+            </Fragment>;
         })}
     </UiNode>;
 }
