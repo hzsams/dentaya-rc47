@@ -74,3 +74,15 @@ Windows kaynak paketinde `DENTAYA_GUNCELLE_DERLE.cmd` dosyasını çalıştır. 
 ## Geri dönüş
 
 Masaüstü dalını dağıtımdan önceki `5dc533b` kaynağına ya da onaylanmış önceki Windows paketine yönlendir. Windows kullanıcı verisi, model ağırlıkları ve yerel kurtarmaları taşıyan `%APPDATA%\DentAYA-Desktop` dizinini kaldırma. Üretim şeması uygulaması ayrı bir adımdır. Yeni çoklu üyelik ve gönderi olayları yazıldıktan sonra eski şemaya otomatik dönüş veri kaybı yaratabilir. Şema dönüşü ancak ilgili ortam yedeği ve veri uyumluluğu kontrol edildikten sonra değerlendirilir.
+
+## RC64 masaüstü arayüzleri
+
+Başlangıç `fa8293cacf0a4753d67c914a5d2f3b27b227ac57`, geliştirme dalı `codex/rc64-masaustu-arayuzleri`. Kullanıcı uygulamanın tamamının ekran ekran yeniden tasarlanmasını istedi. Ortak katman, Segoe UI, nötr Studio renkleri, ince pencere sınırları, kompakt navigasyon, durum şeridi ve klavye erişimini tanımlar. Her modül kendi çalışma düzenini taşır. Studio kimliği aynı ayar anahtarıyla yeni nötr renkleri alır. Diğer paletler ve kullanıcı seçimleri korunur.
+
+- Oturum açma, hesap oluşturma, şifre kurtarma, davet ve kurum seçimi bağımsız masaüstü formları. Klinik ana sayfası, randevu çizelgesi ve hasta kayıt/detay ekranı ayrı iş akışları.
+- İş Yöneticisi, laboratuvar üretim ana sayfası, vaka listesi ve vaka düzenleyicisi, laboratuvar ağı ve akademik eğitim çalışma alanı kendi kayıt ve ayrıntı düzenlerini kullanır.
+- DentAYA Logistics görev, alım, teslimat, rota, geçmiş ve atama görünümlerinde ortak yetkili veri akışını kullanır. Finans, operasyon, bildirim ve ekip ekranları kayıt tabloları ve bağlama özgü işlem alanlarıyla çalışır.
+- CAD model bölgesi bitişik görünürlük/parametre bölmeleriyle çevrelenir. Araç paleti, görünürlük, yerleştirme ve kayıt davranışları mevcut CAD işlevlerini kullanır. SCAN çene sekmeleri, dosya komutları ve canlı model önizlemesini önceliklendirir. Form Kütüphanesi seçili formun önizlemesi ile bir dosya listesi sunar. Diş Tanımı önizlemesi mevcut prototip adresinde durur.
+- AYA konuşma kaydı, düzenleyici ve isteğe bağlı bilgi bölmesiyle çalışır. Ayarlar tek seçili özellik alanına ve ayrı model, dil, ses ve logo kontrollerine sahip. Mesajlar, Forum, demo/eğitim, doğrulama, başlangıç rehberi, yükleme ve hata ekranları da yeniden düzenlendi.
+
+`node scripts/verify-rc64-desktop-surfaces.mjs` gerçek arayüzü yerel Chromium üzerinde örnek üyelik ve veri istekleriyle tarar. İsteğe bağlı `DENTAYA_SCREENSHOT_DIR` çıktıları PNG ve JSON. Fixture sunucusu `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` ve bir sentetik istemci anahtarıyla çalıştırılır. Varsayılan yerel adres `http://127.0.0.1:3078` ve `DENTAYA_DESKTOP_BASE_URL` ile değiştirilebilir. 601 ve 605 eğitim meshlerinin kaynağı ve lisansı `public/training-scans/provenance.json` içindedir. Klinik kabul, canlı hesap servisi, fiziksel Windows DPI ve gerçek AYA çıkarımı bu görsel testin kapsamı dışındadır. Windows paketleme ve çıkarılan uygulamanın açılışı ayrı CI kaydında doğrulanır. Donanımlı makinede geri dönüş için başlangıç commit'inden alınan önceki RC64 paketi ve mevcut tek CMD derleme yolu kullanılabilir.

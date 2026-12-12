@@ -1,8 +1,8 @@
 'use client';
 // RC46 browser verification fixture: only synthetic workspace metadata.
 import {useEffect,useState} from 'react';
-import AyaChat from '../ai/AyaChat';
-import CadAyaPanel from '../design/CadAyaPanel';
+import AyaChat from '@/app/ai/AyaChat';
+import CadAyaPanel from '@/app/design/CadAyaPanel';
 import {readAyaState,saveAyaOptions} from '@/lib/aya-local-state';
 import {saveAyaKnowledge} from '@/lib/aya-knowledge';
 import type {AyaCadContext} from '@/lib/aya-cad-assistance';

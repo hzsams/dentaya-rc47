@@ -4,7 +4,7 @@ import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const route=path.join(root,'src/app/rc60-aya-setup-preview'),url='http://127.0.0.1:3071/rc60-aya-setup-preview';
+const route=path.join(root,'src/app/training/rc60-aya-setup-preview'),url='http://127.0.0.1:3071/training/rc60-aya-setup-preview';
 const {chromium}=await import(process.env.DENTAYA_PLAYWRIGHT_MODULE?pathToFileURL(process.env.DENTAYA_PLAYWRIGHT_MODULE).href:'playwright');
 let server,browser,owned=false,logs='',exitCode=null;const errors=[];
 async function stopServer(){if(!server||server.exitCode!==null||server.signalCode)return;await new Promise(resolve=>{const timer=setTimeout(()=>server.kill('SIGKILL'),5000);server.once('exit',()=>{clearTimeout(timer);resolve();});server.kill('SIGTERM');});}

@@ -42,7 +42,7 @@ type CurrentOrg = {
     org_type: "clinic" | "laboratory" | "courier";
 };
 export default function LabsPage() {
-    const { t: uiText } = useTranslation();
+    const { t: uiText, intlLocale } = useTranslation();
     useDentayaThemeRuntime();
     const router = useRouter();
     const [loading, setLoading] = useState(true);

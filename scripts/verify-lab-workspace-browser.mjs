@@ -88,13 +88,31 @@ try{
  // Use the real account UI and Supabase cross-tab auth notifications. No auth callback is invoked by the fixture.
  kind='laboratory';role='owner';await page.goto(base+'/lab');await queue.locator('tbody tr').first().waitFor();await idle();
  const actor=await context.newPage();actor.setDefaultTimeout(30000);actor.on('pageerror',error=>errors.push(error.message));await actor.goto(base+'/workspace');await actor.locator('.desktop-lab-manager').waitFor();
- async function signOut(target){await target.locator('.desktop-home-account-menu > summary').click();await target.getByRole('button',{name:'Çıkış yap',exact:true}).click();await target.getByRole('button',{name:'Giriş Yap',exact:true}).waitFor();}
- async function signIn(target,email){await target.getByLabel('E-posta',{exact:true}).fill(email);await target.getByLabel('Şifre',{exact:true}).fill('synthetic-password');await target.getByRole('button',{name:'Giriş Yap',exact:true}).click();}
+ async function signedOut(target){
+  await target.waitForURL('**/login');
+  await target.getByRole('button',{name:'Giriş yap',exact:true}).waitFor();
+ }
+ async function signOut(target){
+  await target.locator('.desktop-sign-out').click();
+  await signedOut(target);
+ }
+ async function signIn(target,email){
+  await target.getByLabel('E-posta',{exact:true}).fill(email);
+  await target.getByLabel('Şifre',{exact:true}).fill('synthetic-password');
+  await target.getByLabel('Beni hatırla',{exact:true}).check();
+  await target.getByRole('button',{name:'Giriş yap',exact:true}).click();
+  await target.waitForURL('**/lab-home');
+  await target.goto(base+'/workspace');
+ }
  holdCases=true;await page.getByRole('button',{name:'Yenile',exact:true}).click();await page.waitForFunction(()=>document.querySelector('main[aria-busy]')?.getAttribute('aria-busy')==='true');const casesDeadline=Date.now()+10000;while(!heldCases.length&&Date.now()<casesDeadline)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(heldCases.length,'The queue read is held before sign-out');
- await signOut(actor);await page.waitForURL('**/workspace');await page.getByRole('button',{name:'Giriş Yap',exact:true}).waitFor();assert.equal(await page.locator('[data-lab-case],.desktop-lab-manager').count(),0,'Cross-tab sign-out immediately removes the old lab snapshot');holdCases=false;releaseHeld(heldCases);await page.waitForTimeout(200);assert.equal(await page.locator('.desktop-lab-manager').count(),0,'A late queue response cannot restore a signed-out organization');
+ await signOut(actor);await signedOut(page);assert.equal(await page.locator('[data-lab-case],.desktop-lab-manager').count(),0,'Cross-tab sign-out immediately removes the old lab snapshot');holdCases=false;releaseHeld(heldCases);await page.waitForTimeout(200);assert.equal(await page.locator('.desktop-lab-manager').count(),0,'A late queue response cannot restore a signed-out organization');
  await signIn(actor,'lab-fixture@example.invalid');await actor.locator('.desktop-lab-manager').waitFor();
  holdMemberships=true;const staleHome=await context.newPage();staleHome.setDefaultTimeout(30000);staleHome.on('pageerror',error=>errors.push(error.message));await staleHome.goto(base+'/workspace');const holdDeadline=Date.now()+10000;while(!heldMemberships.length&&Date.now()<holdDeadline)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(heldMemberships.length,'A prior user membership read is deliberately held');
- await signOut(actor);await staleHome.getByRole('button',{name:'Giriş Yap',exact:true}).waitFor();holdMemberships=false;await signIn(actor,'next-lab-fixture@example.invalid');
+ await signOut(actor);
+ await signedOut(staleHome);
+ holdMemberships=false;
+ await signIn(actor,'next-lab-fixture@example.invalid');
+ await Promise.all([page.goto(base+'/workspace'),staleHome.goto(base+'/workspace')]);
  for(const target of [actor,page,staleHome])await target.locator('.desktop-home-heading').filter({hasText:'İkinci Kullanıcı Laboratuvarı'}).waitFor();releaseHeld(heldMemberships);await page.waitForTimeout(200);
  for(const target of [actor,page,staleHome]){assert.equal(await target.getByText('Sentetik Lab Çalışma Alanı',{exact:true}).count(),0,'A delayed membership response cannot restore the previous user organization');assert.equal(await target.locator('.desktop-home-table tbody tr').count(),0,'The new user never inherits patient references');}
  assert.ok(authLogouts>=2&&authSignins>=2,'Auth regression uses actual public sign-out/sign-in requests');await staleHome.close();await actor.close();

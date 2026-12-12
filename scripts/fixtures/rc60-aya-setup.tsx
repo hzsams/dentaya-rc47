@@ -1,7 +1,7 @@
 'use client';
 // RC60 AYA setup fixture: real component, synthetic IPC status and acknowledgements.
 import {useCallback,useEffect,useState} from 'react';
-import AyaEngineSetup from '../ai/AyaEngineSetup';
+import AyaEngineSetup from '@/app/ai/AyaEngineSetup';
 import UserText from '@/lib/i18n/UserText';
 import {setLocale} from '@/lib/i18n';
 type Status=Awaited<ReturnType<NonNullable<NonNullable<Window['dentayaDesktop']>['localAyaStatus']>>>;

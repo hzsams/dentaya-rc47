@@ -4,9 +4,9 @@ import {existsSync,rmSync} from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),route=path.join(root,'src/app/rc46-preview');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),route=path.join(root,'src/app/training/rc46-preview');
 const {chromium}=await import(process.env.DENTAYA_PLAYWRIGHT_MODULE?pathToFileURL(process.env.DENTAYA_PLAYWRIGHT_MODULE).href:'playwright');
-const url='http://127.0.0.1:3056/rc46-preview';
+const url='http://127.0.0.1:3056/training/rc46-preview';
 try{const old=await fs.readFile(path.join(route,'page.tsx'),'utf8');assert.ok(old.includes('RC46 browser verification fixture'),'Refusing to overwrite a user route');}catch(error){if(error.code!=='ENOENT')throw error;}
 await fs.mkdir(route,{recursive:true});await fs.copyFile(path.join(root,'scripts/fixtures/rc46-conversation.tsx'),path.join(route,'page.tsx'));
 let server,browser,logs='',exitCode=null;

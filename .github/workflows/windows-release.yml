@@ -9,6 +9,7 @@ on:
       - 'codex/rc64-account-recovery'
       - 'codex/rc64-kurye-onarimi'
       - 'codex/rc64-cad-calismasi'
+      - 'codex/rc64-masaustu-arayuzleri'
     tags:
       - 'v1.0.0-rc.*'
   workflow_dispatch:
@@ -35,7 +36,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 45
     env:
-      DENTAYA_DESKTOP_ACCOUNT_MODE: ${{ (github.ref == 'refs/heads/codex/rc64-account-recovery' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' || github.ref == 'refs/heads/codex/rc64-cad-calismasi') && 'recovered' || inputs.connected_accounts && 'connected' || 'offline' }}
+      DENTAYA_DESKTOP_ACCOUNT_MODE: ${{ (github.ref == 'refs/heads/codex/rc64-account-recovery' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' || github.ref == 'refs/heads/codex/rc64-cad-calismasi' || github.ref == 'refs/heads/codex/rc64-masaustu-arayuzleri') && 'recovered' || inputs.connected_accounts && 'connected' || 'offline' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
@@ -125,7 +126,7 @@ jobs:
           ) | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: ${{ github.ref == 'refs/heads/codex/rc64-cad-calismasi' && 'DentAYA-RC64-CAD-Calisma-Alani' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' && 'DentAYA-RC64-Kurye-Onarimi' || github.ref == 'refs/heads/codex/rc64-account-recovery' && 'DentAYA-RC64-Hesap-Onarimi' || inputs.connected_accounts && 'verified-windows-installer-connected' || 'verified-windows-installer' }}
+          name: ${{ github.ref == 'refs/heads/codex/rc64-masaustu-arayuzleri' && 'DentAYA-RC64-Masaustu-Arayuzleri' || github.ref == 'refs/heads/codex/rc64-cad-calismasi' && 'DentAYA-RC64-CAD-Calisma-Alani' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' && 'DentAYA-RC64-Kurye-Onarimi' || github.ref == 'refs/heads/codex/rc64-account-recovery' && 'DentAYA-RC64-Hesap-Onarimi' || inputs.connected_accounts && 'verified-windows-installer-connected' || 'verified-windows-installer' }}
           overwrite: true
           path: |
             ci-artifacts/windows-release/DentAYA-Setup-*.exe
@@ -137,7 +138,7 @@ jobs:
 
   windows-native:
     name: Real native AYA (${{ matrix.model }})
-    if: ${{ !inputs.connected_accounts && github.ref != 'refs/heads/codex/rc64-account-fix' && github.ref != 'refs/heads/codex/rc64-account-recovery' && github.ref != 'refs/heads/codex/rc64-kurye-onarimi' && github.ref != 'refs/heads/codex/rc64-cad-calismasi' }}
+    if: ${{ !inputs.connected_accounts && github.ref != 'refs/heads/codex/rc64-account-fix' && github.ref != 'refs/heads/codex/rc64-account-recovery' && github.ref != 'refs/heads/codex/rc64-kurye-onarimi' && github.ref != 'refs/heads/codex/rc64-cad-calismasi' && github.ref != 'refs/heads/codex/rc64-masaustu-arayuzleri' }}
     runs-on: windows-2025
     timeout-minutes: 35
     strategy:

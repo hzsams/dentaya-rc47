@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// Run against a DentAYA server configured with the loopback fixture URL below.
+// All account, record and write requests are intercepted. The browser renders the real UI.
+const base = process.env.DENTAYA_DESKTOP_BASE_URL ?? 'http://127.0.0.1:3078';
+const backend = 'http://127.0.0.1:54321';
+const evidence = process.env.DENTAYA_SCREENSHOT_DIR;
+const playwright = await import(process.env.DENTAYA_PLAYWRIGHT_MODULE ? pathToFileURL(process.env.DENTAYA_PLAYWRIGHT_MODULE).href : 'playwright');
+const { chromium } = playwright.default ?? playwright;
+const id = number => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+const [actor, clinic, lab, academic, courier, patient, caseId, shipment, driver, thread, profile, post, scan] = Array.from({ length: 13 }, (_, index) => id(index + 1));
+const user = { id: actor, email: 'test@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+const now = new Date();
+const day = now.toISOString().slice(0, 10);
+const orgs = [
+  { id: clinic, org_type: 'clinic', name: 'Örnek Diş Kliniği', demo_mode: false, country: 'TR' },
+  { id: lab, org_type: 'laboratory', name: 'Örnek Dental Laboratuvar', demo_mode: false, country: 'TR' },
+  { id: academic, org_type: 'academic', name: 'Örnek Eğitim Birimi', demo_mode: false, country: 'TR' },
+  { id: courier, org_type: 'courier', name: 'Örnek Lojistik', demo_mode: false, country: 'TR' },
+];
+const patientRow = { id: patient, owning_org_id: clinic, external_ref: 'HT-014', first_name: 'Örnek', last_name: 'Hasta', consent_status: 'granted', demo_mode: false, created_at: user.created_at, updated_at: user.created_at };
+const caseRow = { id: caseId, case_number: 'DY-2026-021', patient_id: patient, patient_reference: 'HT-014', clinic_org_id: clinic, lab_org_id: lab, title: '46 numara zirkonya kron', case_type: 'crown', status: 'design', priority: 'high', tooth_codes: ['46'], shade: 'A2', material: 'Zirkonya', due_date: day, demo_mode: false, created_at: user.created_at, updated_at: user.created_at };
+const profileRow = { id: profile, user_id: actor, organization_id: null, kind: 'person', handle: 'test-teknisyen', display_name: 'Örnek Teknisyen', bio: 'Restorasyon tasarımı', city: 'Ankara', specialty: 'Dental CAD', website: '', avatar_path: null };
+const tables = {
+  profiles: [{ id: actor, full_name: 'Örnek Kullanıcı', email: user.email }],
+  organizations: orgs,
+  patients: [patientRow],
+  appointments: [
+    { id: id(23), patient_id: patient, organization_id: clinic, appointment_type: 'consultation', status: 'confirmed', scheduled_at: `${day}T09:30:00Z`, duration_minutes: 30, notes: 'Ölçü kontrolü' },
+    { id: id(26), patient_id: patient, organization_id: clinic, appointment_type: 'follow_up', status: 'scheduled', scheduled_at: `${day}T14:00:00Z`, duration_minutes: 45, notes: 'Kontrol randevusu' },
+  ],
+  cases: [caseRow],
+  clinic_case_finance: [{ id: id(24), case_id: caseId, patient_price: 9200, discount_amount: 500, paid_amount: 3000, currency: 'TRY', payment_status: 'partial', overhead_pct: 20, target_margin_pct: 30, updated_at: user.created_at }],
+  lab_case_quotes: [{ id: id(25), case_id: caseId, amount: 3200, currency: 'TRY', status: 'sent', basis: {}, updated_at: user.created_at }],
+  shipments: [{ id: shipment, case_id: caseId, from_org_id: clinic, to_org_id: lab, courier_org_id: courier, courier_driver_id: driver, courier_name: 'Örnek Kurye', tracking_code: 'DY-G-1342', status: 'pickup_requested', pickup_label: 'Klinik resepsiyon', dropoff_label: 'Laboratuvar kabul', pickup_address_text: 'Örnek Klinik / Ankara', dropoff_address_text: 'Örnek Laboratuvar / Ankara', created_at: user.created_at, updated_at: user.created_at }],
+  courier_drivers: [{ id: driver, organization_id: courier, user_id: actor, full_name: 'Örnek Kurye', vehicle_type: 'car', plate: '06 TEST', status: 'active' }],
+  organization_conversations: [{ id: thread, clinic_org_id: clinic, lab_org_id: lab, status: 'active', last_message_at: user.created_at, created_at: user.created_at }],
+  organization_messages: [{ id: id(30), conversation_id: thread, sender_org_id: lab, sender_user_id: actor, sender_name: 'Örnek Teknisyen', body: '46 numaranın tarama dosyası hazır.', context_case_id: caseId, demo_mode: false, created_at: user.created_at }],
+  community_profiles: [profileRow],
+  community_posts: [{ id: post, profile_id: profile, kind: 'discussion', category: 'cad', author: profileRow, likes: [{ count: 0 }], comments: [{ count: 0 }], title: 'Kuron proksimal temas kontrolü', body: 'Tarama sırasında komşu yüzeyleri ve kapanışı ayrı aşamalarda kaydettim.', status: 'published', created_at: user.created_at }],
+  scan_sessions: [{ id: scan, scan_ref: 'DY-T-2026-038', case_id: caseId, patient_id: patient, arch: 'lower', scan_type: 'full_arch', file_name: '601.stl', storage_bucket: 'public-demo', storage_path: '/training-scans/601.stl', scanner_brand: 'ProsthoObjects3D', captured_at: user.created_at, scan_origin: 'laboratory', scan_purpose: 'master_model', demo_mode: false }],
+  design_projects: [{ id: id(37), case_id: caseId, lab_org_id: lab, source_scan_id: scan, title: 'Alt çene', restoration_type: 'Kron', tooth_codes: ['46'], material: 'Zirkonya', shade: 'A2', workflow_stage: 'scan', status: 'working', settings: { render_palette: 'natural' }, margin_points: [], measurements: [], updated_at: user.created_at }],
+};
+
+const portable = new Set(['/login', '/register', '/auth', '/invite', '/workspace-entry', '/demo', '/local-aya', '/training', '/start', '/tooth-setup-preview', '/mini-game']);
+const tools = new Set(['/design', '/scan-studio']);
+const primary = new Set(['/login', '/clinic', '/lab-home', '/academic', '/appointments', '/patients', '/lab', '/logistics', '/ai', '/settings', '/design', '/scan-studio', '/messages', '/community']);
+const matrices = [
+  [null, 'owner', 'guest', ['/login', '/register', '/auth/recovery', '/invite', '/demo', '/local-aya', '/settings', '/tooth-setup-preview', '/mini-game']],
+  [clinic, 'owner', 'clinic', ['/workspace-entry?choose=1', '/clinic', '/workspace', '/patients', '/appointments', '/cases', `/cases/${caseId}`, '/scans', '/scan-studio', '/twin', '/labs', '/finance', '/operations', '/messages', '/notifications', '/community', '/community/profile/test-teknisyen', `/community/post/${post}`, '/ai', '/settings', '/team', '/ops-health', '/pilot-flow', '/pilot-check', '/release-check', '/start']],
+  [lab, 'owner', 'lab', ['/lab-home', '/lab', '/design', '/cad-library']],
+  [academic, 'owner', 'academic', ['/academic', '/training']],
+  [courier, 'courier', 'courier', ['/logistics', '/logistics?view=tasks', '/logistics?view=pickups', '/logistics?view=deliveries', '/logistics?view=map', '/logistics?view=history', '/messages', '/ai', '/settings']],
+  [courier, 'owner', 'dispatch', ['/logistics?view=dispatch', '/team', '/ops-health']],
+];
+
+async function installFixture(context, org, role) {
+  await context.route(`${backend}/**`, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const table = url.pathname.split('/').at(-1);
+    const method = request.method();
+    let rows = [];
+    if (url.pathname.includes('/auth/')) rows = { user: org ? user : null };
+    else if (table === 'memberships' && org) rows = [{ id: id(32), user_id: actor, organization_id: org, role, status: 'active' }];
+    else if (table === 'user_onboarding' && org) rows = [{ user_id: actor, organization_id: org, dismissed: true, completed: true, current_step: 1 }];
+    else if (table in tables) rows = tables[table];
+    else if (url.pathname.includes('/rpc/')) rows = null;
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'content-range', 'content-type': 'application/json' };
+    if (Array.isArray(rows)) {
+      for (const [column, filter] of url.searchParams) {
+        if (filter.startsWith('eq.')) rows = rows.filter(row => row[column] === undefined || String(row[column]) === filter.slice(3));
+        if (filter.startsWith('in.(')) rows = rows.filter(row => row[column] === undefined || filter.slice(4, -1).split(',').includes(String(row[column])));
+      }
+      headers['content-range'] = rows.length ? `0-${rows.length - 1}/${rows.length}` : '*/0';
+      if (request.headers().accept?.includes('application/vnd.pgrst.object+json')) rows = rows[0] ?? null;
+    }
+    await route.fulfill({ status: 200, headers, body: method === 'HEAD' ? '' : JSON.stringify(rows) });
+  });
+  await context.addInitScript(({ base, user, org }) => {
+    if (location.origin !== base || window.top !== window) return;
+    const exp = Math.floor(Date.now() / 1000) + 86400;
+    if (org) {
+      const jwt = btoa(JSON.stringify({ sub: user.id, exp, aud: 'authenticated', role: 'authenticated' }));
+      localStorage.setItem('sb-127-auth-token', JSON.stringify({ access_token: `eyJhbGciOiJIUzI1NiJ9.${jwt}.synthetic`, refresh_token: 'desktop-fixture', token_type: 'bearer', expires_in: 86400, expires_at: exp, user }));
+    }
+    localStorage.setItem('dentaya:locale:v1', 'tr');
+    localStorage.setItem('dentaya:experience:v1', JSON.stringify({ motion: 'off' }));
+  }, { base, user, org });
+}
+
+const results = [], pageErrors = [];
+const browser = await chromium.launch({
+  ...(process.env.DENTAYA_CHROMIUM_PATH ? { executablePath: process.env.DENTAYA_CHROMIUM_PATH } : {}),
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+const desktop = { width: 1920, height: 1080 };
+const mobile = { width: 430, height: 900 };
+const medium = { width: 2560, height: 1440 };
+const large = { width: 3840, height: 2160 };
+if (evidence) await mkdir(evidence, { recursive: true });
+
+try {
+  for (const [org, role, group, routes] of matrices) {
+    const context = await browser.newContext({ viewport: desktop, reducedMotion: 'reduce' });
+    await installFixture(context, org, role);
+    const page = await context.newPage();
+    page.on('pageerror', error => pageErrors.push({ group, url: page.url(), message: error.message }));
+    for (const route of routes) {
+      const target = new URL(route, base);
+      const pathname = target.pathname;
+      const root = '/' + pathname.split('/')[1];
+      const key = `${group}-${root.slice(1)}${route.includes('?view=') ? `-${target.searchParams.get('view')}` : pathname.slice(root.length).replaceAll('/', '-')}`;
+      try {
+        await page.setViewportSize(desktop);
+        const response = await page.goto(target.href, { timeout: 120_000, waitUntil: 'domcontentloaded' });
+        assert.ok(response?.ok(), `HTTP ${response?.status()}`);
+        const shell = page.locator('.desktop-shell');
+        if (!portable.has(root)) await shell.waitFor({ timeout: 12000 });
+        await page.locator('main h1, main .cad-main-header, main .scan-workspace, main .scan-stage-heading, main .workspace-entry-panel, main [role=status], main h2').first().waitFor({ timeout: 12000 });
+        await page.waitForFunction(() => !document.querySelector('.dy-workspace-access[aria-busy=true], [data-loading-pending=true]'), undefined, { timeout: 12000 });
+        assert.equal(new URL(page.url()).pathname, pathname, 'The expected route remains active');
+        if (!portable.has(root)) assert.equal(await page.locator('.dy-workspace-access').count(), 0, 'Expected workspace is authorized');
+        if (tools.has(root)) assert.equal(await page.locator('.desktop-titlebar').count(), 0, 'Workbench owns its window');
+        else if (!portable.has(root)) assert.equal(await page.locator('.desktop-titlebar').count(), 1, 'One shared titlebar');
+        if (root === '/scan-studio') {
+          await page.locator('[data-scan-file]').setInputFiles(path.resolve('public/training-scans/605.stl'));
+          await page.locator('[data-scan-triangles]').waitFor({ timeout: 30000 });
+          await page.locator('.scan-canvas canvas').waitFor({ timeout: 30000 });
+        }
+        if (root === '/design') {
+          await page.waitForFunction(() => {
+            const state = document.querySelector('[data-cad-render-state]')?.getAttribute('data-cad-render-state');
+            return state && JSON.parse(state).lower?.visible;
+          }, undefined, { timeout: 35000 });
+        }
+        for (const size of [desktop, ...(primary.has(root) ? [mobile, medium, large] : [])]) {
+          await page.setViewportSize(size);
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `No document overflow at ${size.width}×${size.height}`);
+          if (evidence && size !== mobile && (size !== medium || tools.has(root))) await page.screenshot({ path: path.join(evidence, `${key}-${size.width}.png`), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
+        }
+        const title = await page.locator('main h1').first().textContent({ timeout: 1500 }).catch(() => '');
+        results.push({ group, route, title: title?.trim(), pass: true });
+        console.log(`PASS ${group} ${route}`);
+      } catch (error) {
+        results.push({ group, route, pass: false, error: String(error.message).split('\n')[0] });
+        console.error(`FAIL ${group} ${route}: ${error.message}`);
+      }
+    }
+    await context.close();
+  }
+} finally {
+  await browser.close();
+  if (evidence) await writeFile(path.join(evidence, 'screen-results.json'), JSON.stringify({ results, pageErrors }, null, 2));
+}
+assert.equal(pageErrors.length, 0, JSON.stringify(pageErrors));
+assert.ok(results.every(result => result.pass), `${results.filter(result => result.pass).length}/${results.length} route checks passed`);

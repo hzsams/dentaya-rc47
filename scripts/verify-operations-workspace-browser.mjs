@@ -103,7 +103,8 @@ try {
   const queue = main.locator('.operations-attention-list');
   assert.equal(await main.locator('.operations-metrics article').count(), 8, 'All existing operational metrics remain available');
   assert.equal(await main.locator('.pipeline-grid > div').count(), 8, 'The complete case pipeline remains available');
-  assert.equal(await main.locator('.module-quick-link').count(), 4);
+  assert.equal(await main.locator('.module-quick-link').count(), 0, 'The work queue uses the shared navigation without duplicate module links');
+  assert.equal(await page.locator('.workspace-module-links a[href="/operations"][aria-current="page"]').count(), 1);
   assert.equal(await main.locator('.aya-motion, .aya-orbit, img[alt^="AYA "]').count(), 0);
   assert.equal(await main.getByText(/OPERASYON KONTROL MERKEZİ|Günün bütün akışı tek ekranda|AYA · GÜNLÜK ÖNCELİK|AYA · Yerel|OPERASYON RİSKİ/).count(), 0);
   const header = await main.locator('header').evaluate(node => ({ height: node.getBoundingClientRect().height, titleSize: parseFloat(getComputedStyle(node.querySelector('h1')).fontSize) }));

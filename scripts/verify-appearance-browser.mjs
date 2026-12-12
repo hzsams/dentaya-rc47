@@ -95,7 +95,7 @@ try {
   await palette().locator('summary').click();await palette().getByLabel('Vurgu rengi',{exact:true}).evaluate(input=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'#aa55cc');input.dispatchEvent(new Event('input',{bubbles:true}));});
   await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--dy-accent')==='#aa55cc');assert.equal(await select().inputValue(),'custom');
   await palette().getByRole('button',{name:'Tema rengine dön',exact:true}).click();await expectColors(['#101215','#1c2026','#b9c6d7']);assert.equal(await select().inputValue(),'palette:carbon');
-  await page.locator('.desktop-titlebar-actions').getByRole('button',{name:'Görünüm ve tercihler',exact:true}).click();
+  await page.keyboard.press('Control+,');
   const quickPicker=page.locator('dialog[open] .appearance-palette');
   await quickPicker.getByRole('button',{name:'Palm Dusk',exact:true}).click();await expectColors(cityPalettes[0][1]);
   await quickPicker.locator('select').selectOption('style:retro');await expectColors(['#e7dfcc','#fff5df','#8e3d25']);
@@ -104,7 +104,7 @@ try {
   const locales=['en','de','fr','es','it','pt','nl','pl','ro','ru','uk','ar','zh','ja','sv','da','el','cs','ko','bg','hr','et','fi','hu','ga','lv','lt','mt','sk','sl','no','is','sr','bs','sq','mk','az','ka','hy','he','fa','hi','bn','id','vi','tr'];
   for(const locale of locales){await page.locator('.language-select--compact select').selectOption(locale);await page.waitForFunction(locale=>document.documentElement.lang===locale,locale);assert.equal(await select().inputValue(),'style:retro');await expectColors(['#e7dfcc','#fff5df','#8e3d25']);if(locale==='en')assert.equal(await palette().getByRole('group',{name:'City palettes',exact:true}).count(),1);languages.push(locale);}
   const download=page.waitForEvent('download');await page.locator('.customize-panel:visible').getByRole('button',{name:'Ek ayarları dışa aktar',exact:true}).click();const saved=JSON.parse(await fs.readFile(await (await download).path(),'utf8'));assert.equal(saved.version,2);assert.equal(saved.customization.appearancePreset,'style:retro');assert.ok(saved.theme);
-  await page.getByRole('button',{name:'Görünümü Sıfırla',exact:true}).click();await expectColors(['#ebe9f0','#ffffff','#72568f']);
+  await page.getByRole('button',{name:'Görünümü Sıfırla',exact:true}).click();await expectColors(['#edf0f2','#ffffff','#365c78']);
   await page.locator('.customize-panel:visible input[type=file]').setInputFiles({name:'palette.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});await expectColors(['#e7dfcc','#fff5df','#8e3d25']);assert.equal(await select().inputValue(),'style:retro');
   const old={version:1,logo:saved.logo,customization:{...saved.customization,appearancePreset:null,style:'old-money',background:'#ede9de',panel:'#faf7ef',accent:'#294e3d',font:'classic'}};
   await page.locator('.customize-panel:visible input[type=file]').setInputFiles({name:'old-palette.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});await expectColors(['#ede9de','#faf7ef','#294e3d']);assert.equal(await select().inputValue(),'style:old-money');
