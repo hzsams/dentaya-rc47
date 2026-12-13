@@ -67,6 +67,12 @@ function JobRegister({ laboratoryId }: { laboratoryId: string }) {
     const lastPage = Math.max(0, Math.ceil((data?.total ?? 0) / pageSize) - 1);
 
     useEffect(() => {
+        const reload = () => setRefresh(value => value + 1);
+        window.addEventListener('focus', reload);
+        return () => window.removeEventListener('focus', reload);
+    }, []);
+
+    useEffect(() => {
         const controller = new AbortController();
         async function load() {
             try {
@@ -81,11 +87,12 @@ function JobRegister({ laboratoryId }: { laboratoryId: string }) {
                     const pattern = JSON.stringify(`%${term.replace(/[\\%_*]/g, '\\$&')}%`);
                     query = query.or(`case_number.ilike.${pattern},title.ilike.${pattern},patient_reference.ilike.${pattern}`);
                 }
-                const { data: rows, count, error } = await query
+                const { data: rows, count, error, status } = await query
                     .order('updated_at', { ascending: false }).order('id')
                     .range(page * pageSize, (page + 1) * pageSize - 1)
                     .abortSignal(controller.signal);
                 if (controller.signal.aborted) return;
+                if (page > 0 && status === 416) { setPage(0); return; }
                 if (error || count === null) throw error ?? new Error('CAD_JOB_COUNT_UNAVAILABLE');
                 const boundary = Math.max(0, Math.ceil(count / pageSize) - 1);
                 if (page > boundary) { setPage(boundary); return; }

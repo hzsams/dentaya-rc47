@@ -133,6 +133,11 @@ try {
         await center.waitFor();
         assert.equal(await page.locator('.cad-professional').count(), 0);
     }
+    const savedRow = center.getByRole('row', { name: /LAB-0137/ });
+    await savedRow.getByText('Çalışılıyor', { exact: true }).waitFor();
+    projects.get(savedCase).status = 'approved';
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await savedRow.getByText('Onaylandı', { exact: true }).waitFor();
     const clinic = await browser.newContext();
     await seed(clinic, 'clinic');
     const denied = await clinic.newPage();

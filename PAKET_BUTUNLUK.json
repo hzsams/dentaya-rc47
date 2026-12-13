@@ -221,8 +221,8 @@
     },
     {
       "path": "HANDOFF_RC64.md",
-      "size": 19647,
-      "sha256": "11c849a4e88eb3b1f72b88077e2c81a02ec424f204427d9ed603f97c1cd1d0f0"
+      "size": 19967,
+      "sha256": "2b37d998fef8285cd92e6e83e2c42d22dba897890be81790a420a4b6e6880d50"
     },
     {
       "path": "KURULUM.txt",
@@ -8426,8 +8426,8 @@
     },
     {
       "path": "scripts/verify-cad-job-center-browser.mjs",
-      "size": 10926,
-      "sha256": "bfa0365bad8bad087d36da005e955238fffccbfbf7fdadaeda75142895ed6efe"
+      "size": 11264,
+      "sha256": "f296251f9739cb321a90f934d3a90a4bb3c59a006dc2b5d133db574dae454db1"
     },
     {
       "path": "scripts/verify-cad-job-setup.ts",
@@ -9286,8 +9286,8 @@
     },
     {
       "path": "src/app/design/CadJobCenter.tsx",
-      "size": 10768,
-      "sha256": "bdc2ccc8a716b26bbe760d3c4de99707504478927d17d632749a067dde2d9777"
+      "size": 11060,
+      "sha256": "96c11deb1c4d6d7ec415b0bdac52c842625ffb29fdd5cbfa8ade5fa852bdbd63"
     },
     {
       "path": "src/app/design/CadJobSetupPanel.tsx",
