@@ -1,0 +1,97 @@
+.cad-job-center {
+    min-height: 100%;
+    color: var(--dy-text);
+    background: var(--dy-surface);
+    display: flex;
+    flex-direction: column;
+    font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+.cad-job-center-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--dy-border);
+    background: var(--dy-surface2);
+}
+.cad-job-center :is(h1,h2,h3) { margin: 0; font-weight: 650; }
+.cad-job-center h1 { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.cad-job-center button, .cad-job-center .cad-job-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+    min-height: 31px;
+    padding: 4px 9px;
+    border: 1px solid var(--dy-border);
+    border-radius: 3px;
+    background: var(--dy-surface2);
+    color: var(--dy-text);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+.cad-job-center button:not(:disabled):hover, .cad-job-open:hover { border-color: var(--dy-accent); }
+.cad-job-center button:disabled { opacity: .5; cursor: default; }
+.cad-job-register { flex: 1; display: grid; grid-template-columns: minmax(0,1fr) minmax(245px,22%); }
+.cad-job-queue { min-width: 0; }
+.cad-job-filters {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 6px 9px;
+    border-bottom: 1px solid var(--dy-border);
+}
+.cad-job-filters > div { display: flex; gap: 3px; flex-wrap: wrap; }
+.cad-job-filters button { border-color: transparent; background: transparent; }
+.cad-job-filters button[aria-pressed=true] { border-bottom-color: var(--dy-accent); background: var(--dy-accent-soft); }
+.cad-job-filters label { display: flex; align-items: center; gap: 5px; min-width: 150px; flex-basis: 230px; }
+.cad-job-filters label svg { flex: none; color: var(--dy-muted); }
+.cad-job-filters input {
+    min-width: 0;
+    width: 100%;
+    min-height: 31px;
+    padding: 3px 7px;
+    border: 1px solid var(--dy-border);
+    border-radius: 3px;
+    color: var(--dy-text);
+    background: var(--dy-input);
+    font: inherit;
+}
+.cad-job-table-scroll { overflow: auto; min-width: 0; }
+.cad-job-table { width: 100%; min-width: 490px; border-spacing: 0; text-align: start; }
+.cad-job-table :is(th,td) { padding: 6px 9px; text-align: start; }
+.cad-job-table th { background: var(--dy-surface2); font-weight: 650; }
+.cad-job-table th + th { border-inline-start: 1px solid var(--dy-border); }
+.cad-job-table tbody tr:nth-child(even) { background: var(--dy-input); }
+.cad-job-table tbody tr[data-selected=true] { background: var(--dy-accent-soft); }
+.cad-job-center .cad-job-select {
+    padding: 0;
+    min-height: 22px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--dy-accent);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.cad-job-table td > small { display: block; color: var(--dy-muted); font-size: 11px; }
+.cad-job-table-scroll > p { margin: 0; padding: 9px; color: var(--dy-muted); }
+.cad-job-pages { display: flex; gap: 8px; align-items: center; justify-content: end; padding: 8px; border-top: 1px solid var(--dy-border); }
+.cad-job-info { border-inline-start: 1px solid var(--dy-border); background: var(--dy-input); }
+.cad-job-info h2 { font-size: 13px; padding: 9px 10px; background: var(--dy-surface2); border-bottom: 1px solid var(--dy-border); }
+.cad-job-info h3 { font-size: 15px; padding: 10px 10px 3px; overflow-wrap: anywhere; }
+.cad-job-info dl { margin: 0; padding: 4px 10px; }
+.cad-job-info dl > div { display: grid; grid-template-columns: 104px minmax(0,1fr); gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--dy-border); }
+.cad-job-info dt { color: var(--dy-muted); }
+.cad-job-info dd { margin: 0; overflow-wrap: anywhere; }
+.cad-job-center .cad-job-open { margin: 10px; border-color: var(--dy-accent); background: var(--dy-accent); color: var(--dy-accent-contrast); font-weight: 650; }
+.cad-job-center .cad-job-open:hover { filter: brightness(1.1); }
+@media(max-width: 900px) {
+    .cad-job-register { grid-template-columns: minmax(0,1fr); align-content: start; }
+    .cad-job-info { border-inline-start: 0; border-top: 1px solid var(--dy-border); }
+}

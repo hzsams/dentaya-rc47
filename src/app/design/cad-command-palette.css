@@ -13,7 +13,7 @@
   border-radius: 5px;
   background: var(--cad-surface);
   color: var(--cad-ink);
-  box-shadow: 0 5px 16px #21192c28;
+  box-shadow: var(--cad-panel-shadow);
 }
 
 .cad-professional .cad-command-browser[data-docked=true] {
@@ -26,8 +26,9 @@
   align-items: center;
   flex: none;
   gap: 4px;
-  min-height: 47px;
-  padding: 4px 6px;
+  min-height: 42px;
+  padding: 4px 7px;
+  border-bottom: 1px solid var(--cad-chrome-line);
   background: var(--cad-chrome);
   color: var(--cad-on-chrome);
 }
@@ -48,7 +49,7 @@
   display: block;
   overflow: hidden;
   margin-top: 2px;
-  color: color-mix(in srgb, var(--cad-on-chrome) 80%, var(--cad-chrome));
+  color: var(--cad-chrome-muted);
   font-size: 11px;
   line-height: 1.3;
   text-overflow: ellipsis;
@@ -91,7 +92,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(84px, 36%);
   flex: none;
   gap: 6px;
-  padding: 8px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--cad-line);
   background: var(--cad-surface2);
 }

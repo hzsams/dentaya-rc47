@@ -44,6 +44,7 @@ import {encodeCadWorkspace,sameCadJson} from '@/lib/cad-project-state';
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
 import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
+import { requestedCadCase } from '../../../electron/cad-route.cjs';
 import { dy, useDentayaThemeRuntime, } from "@/app/dentaya-theme";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { DENTAYA_CAD_TOOL_MATRIX, cadInspectionCatalogCopy, type CadToolMatrixItem, } from "@/lib/dentaya-cad-tool-matrix";
@@ -396,7 +397,7 @@ export default function DesignStudioClient() {
     const [libraryTarget,setLibraryTarget]=useState<string|null>(null);
     const [exiting,setExiting]=useState(false),[exitFailure,setExitFailure]=useState(false);
     const localExitReadyRef=useRef(false);
-    const exitDestinationRef=useRef('/lab');
+    const exitDestinationRef=useRef('/design');
     const navigationExitRef=useRef<((destination:string)=>Promise<boolean>)|null>(null);
     const saveDialogRef=useRef<HTMLDialogElement>(null);
     useEffect(()=>{const dialog=saveDialogRef.current;if(!dialog)return;if(exiting||exitFailure||submitting||contextLoading){if(!dialog.open)dialog.showModal();}else if(dialog.open)dialog.close();},[exiting,exitFailure,submitting,contextLoading]);
@@ -635,11 +636,10 @@ export default function DesignStudioClient() {
                 const next=rows.map(row=>{const previous=existing.get(row.id);return previous&&sameCadJson(previous,row)?previous:row;});
                 return next.length===current.length&&next.every((row,index)=>row===current[index])?current:next;
             });
-            const requested = searchParams.get("case") ?? "";
-            const nextId = rows.some((item) => item.id === requested)
-                ? requested
-                : rows[0]?.id ?? "";
-            setSelectedCaseId(nextId);
+            const requested = requestedCadCase(searchParams);
+            const activeCase = rows.find(item => item.id === requested);
+            setSelectedCaseId(activeCase?.id ?? "");
+            setBlocked(activeCase ? "" : "Bu vaka bulunamadı.");
             setLoading(false);
         }
         void initialize();
@@ -656,6 +656,9 @@ export default function DesignStudioClient() {
         };
         setContextLoading(true);
         setStatus(`${activeCase.case_number} yükleniyor…`);
+        const projectColumns = "id,case_id,lab_org_id,source_scan_id,title,restoration_type,tooth_codes,material,shade,workflow_stage,status,settings,margin_points,measurements,updated_at";
+        const findProject = () => supabase.from("design_projects").select(projectColumns)
+            .eq("case_id", activeCase.id).eq("lab_org_id", activeOrg.id).maybeSingle();
         const [scanResult, attachmentResult, projectResult] = await Promise.all([
             supabase
                 .from("scan_sessions")
@@ -668,12 +671,7 @@ export default function DesignStudioClient() {
                 .select("id,file_name,storage_bucket,storage_path,category,created_at")
                 .eq("case_id", activeCase.id)
                 .order("created_at", { ascending: false }),
-            supabase
-                .from("design_projects")
-                .select("id,case_id,lab_org_id,source_scan_id,title,restoration_type,tooth_codes,material,shade,workflow_stage,status,settings,margin_points,measurements,updated_at")
-                .eq("case_id", activeCase.id)
-                .eq("lab_org_id", activeOrg.id)
-                .maybeSingle(),
+            findProject(),
         ]);
         if(sequence!==contextSequence.current.value)return;
         const contextError = scanResult.error ?? attachmentResult.error ?? projectResult.error;
@@ -693,7 +691,7 @@ export default function DesignStudioClient() {
                 scanRows.find((scan) => scan.case_id === activeCase.id && scan.storage_path) ??
                 scanRows.find((scan) => scan.storage_path) ??
                 null;
-            const { data: created, error: createError } = await supabase
+            const result = await supabase
                 .from("design_projects")
                 .insert({
                 case_id: activeCase.id,
@@ -715,8 +713,10 @@ export default function DesignStudioClient() {
                 created_by: activeUser.id,
                 updated_by: activeUser.id,
             })
-                .select("id,case_id,lab_org_id,source_scan_id,title,restoration_type,tooth_codes,material,shade,workflow_stage,status,settings,margin_points,measurements,updated_at")
+                .select(projectColumns)
                 .single();
+            if(sequence!==contextSequence.current.value)return;
+            const { data: created, error: createError } = result.error?.code === '23505' ? await findProject() : result;
             if(sequence!==contextSequence.current.value)return;
             if (createError || !created) {
                 fail(createError,"CAD projesi açılamadı.");
@@ -1151,7 +1151,7 @@ export default function DesignStudioClient() {
             router.replace(`${pathname==='/cad'?'/cad':'/design'}?case=${nextId}`);
         }finally{caseSwitchLock.current=false;setExiting(false);}
     }
-    async function saveAndExit(destination='/lab'){
+    async function saveAndExit(destination='/design'){
         if(recoveryKey&&!recoveryLookupReady){setStatus('DentAYA CAD hazırlanıyor…');return false;}
         if(recoveryDecisionPending){setStatus('Kurtarma kaydı bulundu');document.querySelector<HTMLElement>('.cad-recovery-notice button')?.focus();return false;}
         if(exiting||submitting||contextLoading)return false;exitDestinationRef.current=destination;localExitReadyRef.current=false;if(!project){router.push(destination);return true;}setExiting(true);setExitFailure(false);
@@ -1169,8 +1169,6 @@ export default function DesignStudioClient() {
             const destination=new URL(anchor.href,window.location.href);
             if(destination.origin!==window.location.origin)return;
             if(destination.pathname===window.location.pathname&&destination.search===window.location.search)return;
-            // The active Design tab keeps its open case instead of reopening the base route.
-            if(['/design','/cad'].includes(destination.pathname)&&!destination.search){event.preventDefault();return;}
             event.preventDefault();event.stopPropagation();
             anchor.closest('dialog')?.close();
             void navigationExitRef.current?.(destination.pathname+destination.search+destination.hash);
@@ -1817,7 +1815,7 @@ export default function DesignStudioClient() {
         <UiNode as="section" style={ui.blockCard}>
           <UiNode as="h1" style={ui.blockTitle}>DentAYA CAD</UiNode>
           <UiNode as="p" style={ui.muted}>{blocked}</UiNode>
-          <Link href={org?.org_type === "clinic" ? "/clinic" : "/"} style={ui.primaryLink}>
+          <Link href={org?.org_type === "clinic" ? "/clinic" : "/design"} style={ui.primaryLink}>
             Çalışma alanına dön
           </Link>
         </UiNode>
@@ -1829,7 +1827,7 @@ export default function DesignStudioClient() {
       <CadJobSetupPanel open={setupOpen} caseNumber={selectedCase?.case_number} caseTitle={selectedCase?.title} setup={jobSetup} onChange={changeJobSetup} onClose={() => setSetupOpen(false)} onConfirm={confirmJobSetup} onOpenLibrary={setLibraryTarget} libraryNames={Object.fromEntries(Object.values(settings.cad_library_assets??{}).map(f=>[f.id,f.name]))}/>
       <CadLibraryDialog open={libraryTarget!==null} onClose={()=>setLibraryTarget(null)} ownerId={user?.id??''} anatomyCode={jobSetup.units.find(u=>u.id===libraryTarget)?.anatomy_code} projectForms={Object.values(settings.cad_library_assets??{})} onSelect={libraryTarget?selectLibraryForm:undefined}/>
       <UiNode as="header" className="cad-session-strip">
-        <UiNode as="div" className="cad-document-brand"><BrandLogo width={94} height={21} priority/><UiNode as="strong">CAD</UiNode></UiNode>
+        <UiNode as="div" className="cad-document-brand"><BrandLogo width={94} height={21} surface="dark" priority/><UiNode as="strong">CAD</UiNode></UiNode>
         <UiNode as="select" aria-label="Çalışma vakası" className="cad-case-select" value={selectedCaseId} disabled={saving||exiting||submitting||contextLoading} onChange={event=>void switchCase(event.target.value)}>{cases.map(item => <UiNode as="option" key={item.id} value={item.id}><UserText>{item.case_number} · {item.title}</UserText></UiNode>)}</UiNode>
         <UiNode as="button" type="button" className="cad-button" aria-label="İş tanımı" title="İş tanımı" onClick={() => setSetupOpen(true)} data-required={!jobSetup.complete}><CadIcon name="design" size={16}/><UiNode as="span">İş tanımı</UiNode></UiNode>
         {workspaceMode === 'expert' && <UiNode as="div" className="cad-document-task" aria-current="step"><CadIcon name={activeStepId} size={15}/><UiNode as="span">{activeTaskLabel}</UiNode></UiNode>}
@@ -1853,7 +1851,7 @@ export default function DesignStudioClient() {
             <LanguageSelect compact/>
           </UiNode>
         </UiNode>
-        <UiNode as="button" type="button" className="cad-button" aria-label="Kaydet ve çık" title="Kaydet ve çık" disabled={saving||exiting||!cadReady} onClick={()=>void saveAndExit()}><CadIcon name="export" size={18}/><UiNode as="span">Kaydet ve çık</UiNode></UiNode>
+        <UiNode as="button" type="button" className="cad-button" aria-label="Kaydet ve çık" title="Kaydet ve çık" disabled={saving||exiting||submitting||contextLoading||!project||(Boolean(activeSource)&&!cadReady)} onClick={()=>void saveAndExit()}><CadIcon name="export" size={18}/><UiNode as="span">Kaydet ve çık</UiNode></UiNode>
         <UiNode as="button" type="button" className="cad-button" aria-label="Form kütüphanesi" title="Form kütüphanesi" onClick={()=>setLibraryTarget('')}><CadIcon name="file" size={18}/><UiNode as="span">Form kütüphanesi</UiNode></UiNode>
         <UiNode as="button" type="button" className="cad-button cad-aya-toggle" aria-label="AYA" title="AYA" aria-pressed={ayaOpen} onClick={()=>setAyaOpen(v=>!v)}><CadIcon name="help" size={18}/><UiNode as="span">AYA</UiNode></UiNode>
         {workspaceMode==='expert'&&<UiNode as="button" type="button" className="cad-button cad-inspection-command" data-cad-command="inspection" aria-label={inspectionCopy.title} aria-pressed={inspectionOpen} disabled={!cadReady} onClick={()=>setInspectionOpen(value=>!value)}><CadIcon name="flashlight" size={26}/><UiNode as="span" translateChildren={false}>{inspectionCopy.launcher}</UiNode></UiNode>}

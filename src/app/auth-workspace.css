@@ -161,3 +161,84 @@
 .auth-window > .auth-workspace-footer button { min-height: 27px; padding: 3px 8px; }
 .auth-window :is(.auth-submit, .auth-neutral):disabled { opacity: .55; cursor: default; }
 .auth-window .auth-dialog-body p.auth-feedback { margin-top: 8px; color: var(--auth-ink); }
+
+.dentaya-auth--login {
+  background:
+    radial-gradient(ellipse at 44% 31%, var(--auth-surface), transparent 64%),
+    linear-gradient(145deg, var(--auth-bg), color-mix(in srgb, var(--auth-bg), var(--auth-accent) 11%));
+}
+
+.dentaya-auth--login .auth-surface {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  width: min(100%, 824px);
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 20px 56px var(--dy-shadow, #23303d14), 0 2px 5px #17283214;
+}
+
+.auth-login-brand {
+  position: relative;
+  isolation: isolate;
+  grid-row: 1 / span 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 24px;
+  background: linear-gradient(153deg, color-mix(in srgb, #314953, var(--auth-accent) 24%), #14232b 78%);
+}
+
+.auth-login-brand::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: -40%;
+  inset-block-end: -40%;
+  width: 117%;
+  aspect-ratio: 1;
+  border: 1px solid #d6e8ec35;
+  border-radius: 50%;
+  box-shadow: 0 0 0 24px #d6e8ec0b, 0 0 0 48px #d6e8ec09, 0 0 0 72px #d6e8ec06;
+}
+
+.auth-login-brand .brand-lockup img { height: auto; }
+
+.dentaya-auth--login .auth-window-header {
+  justify-content: flex-end;
+  min-height: 49px;
+  padding-inline: clamp(20px, 4vw, 36px);
+  background: var(--auth-surface);
+}
+
+.dentaya-auth--login .auth-window-footer {
+  min-height: 35px;
+  padding-inline: clamp(20px, 4vw, 36px);
+  background: var(--auth-surface);
+}
+
+.dentaya-auth--login .auth-dialog-body { padding: 26px clamp(20px, 4vw, 36px) 23px; }
+.dentaya-auth--login .auth-dialog-body h1 { font-size: calc(26px * var(--auth-font-scale)); margin-block-end: 20px; }
+.dentaya-auth--login .auth-surface fieldset { gap: 13px; }
+.dentaya-auth--login .auth-field { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.dentaya-auth--login .auth-field input { min-height: 39px; padding-inline-start: 10px; border-radius: 4px; }
+.dentaya-auth--login .auth-password input { padding-inline-end: 42px; }
+.dentaya-auth--login .auth-password:dir(rtl) input { padding-inline: 42px 10px; }
+.dentaya-auth--login .auth-password button { width: 34px; }
+.dentaya-auth--login .auth-options { padding-inline-start: 0; }
+.dentaya-auth--login .auth-submit {
+  justify-self: stretch;
+  min-height: 39px;
+  border-radius: 4px;
+  color: var(--dy-accent-contrast, #fff);
+  background: var(--auth-accent);
+}
+.dentaya-auth--login .auth-submit:hover:not(:disabled) { filter: brightness(1.07); }
+.dentaya-auth--login .auth-alternates { margin-top: 17px; padding-top: 13px; }
+
+@media (max-width: 650px) {
+  .dentaya-auth--login .auth-surface { grid-template-columns: minmax(0, 1fr); width: min(100%, 470px); }
+  .auth-login-brand { grid-row: auto; padding: 18px 22px; }
+  .auth-login-brand::before { width: 74%; inset-block-end: -155%; inset-inline-end: -26%; }
+  .auth-login-brand .brand-lockup img { max-width: min(100%, 180px); max-height: 38px; }
+  .dentaya-auth--login .auth-dialog-body { padding-block: 19px; }
+}

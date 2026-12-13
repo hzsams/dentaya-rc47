@@ -8,6 +8,7 @@ const { createDesktopServer } = require("./desktop-server.cjs");
 const { readDesktopAccountConnection } = require("./account-connection.cjs");
 const { createAccountTransport } = require("./account-transport.cjs");
 const { createWindowLayouts } = require('./window-layout.cjs');
+const { isCadDesignUrl } = require('./cad-route.cjs');
 const { canAccessWorkspaceRoute, canProposeWorkspaceAction, routeRoot } = require('./workspace-policy.cjs');
 const { createWorkspaceAuthority } = require('./workspace-authority.cjs');
 const { AYA_MODULE_ACTION_IDS } = require('./aya/module-actions.cjs');
@@ -34,14 +35,15 @@ let desktopServer = null;
 let desktopServerLog = null;
 let hubReady = false;
 let lastHubUrl = `${BASE_URL}/workspace-entry`;
-let restoringHub = false;
+let hubNavigationRevision = 0;
+let handleBoundCadRoute = null;
 const layouts = createWindowLayouts({directory:desktopUserData,screen});
 const workspaceMinimum = {width:1024,height:680};
 const cadMinimum = {width:1050,height:680};
 const loginRoutes = new Set(['/login','/register','/auth','/workspace-entry','/invite']);
-const loginDimensions = {width:550,height:650};
-function compactWindowSize(display) {
-  return {width:Math.min(loginDimensions.width,display?.workArea.width ?? loginDimensions.width),height:Math.min(loginDimensions.height,display?.workArea.height ?? loginDimensions.height)};
+function compactWindowSize(display, route) {
+  const dimensions = route === '/login' ? {width:866,height:660} : {width:550,height:650};
+  return {width:Math.min(dimensions.width,display?.workArea.width ?? dimensions.width),height:Math.min(dimensions.height,display?.workArea.height ?? dimensions.height)};
 }
 let desktopLocale = 'tr', desktopEntries = new Map(), languageActivation = 0;
 const normalizeUi = source => source.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
@@ -83,16 +85,6 @@ function openSafeExternal(url) {
       void shell.openExternal(target.toString());
     }
   } catch {}
-}
-
-function isCadUrl(url) {
-  try {
-    const p = new URL(url, BASE_URL).pathname;
-    return p === "/cad" || p.startsWith("/cad/") ||
-           p === "/design" || p.startsWith("/design/");
-  } catch {
-    return false;
-  }
 }
 
 function browserPreferences() {
@@ -202,24 +194,29 @@ SERVER EXIT code=${code} signal=${signal}
   }
 }
 
-async function openCad(url, source) {
+async function openCad(url, source, stillRequested = () => true) {
   const target = normalizeUrl(url);
-  if (!source || source.isDestroyed() || !isSameOrigin(target) || !isCadUrl(target)) return false;
+  if (!source || source.isDestroyed() || !isSameOrigin(target) || !isCadDesignUrl(target)) return false;
+  const sourceUrl = source.getURL();
+  const sourceWindow = BrowserWindow.fromWebContents(source);
+  if (!sourceWindow || ![mainWindow, cadWindow].includes(sourceWindow) || !isSameOrigin(sourceUrl)) return false;
   const scope = await workspaceAuthority.verify(source.id);
-  if (source.isDestroyed() || !canAccessWorkspaceRoute(scope, '/design')) return false;
+  if (source.isDestroyed() || source.getURL() !== sourceUrl || !stillRequested() || !canAccessWorkspaceRoute(scope, '/design')) return false;
   if (workspaceAuthority.isWindowScoped(source.id)) {
     if (source.getURL() !== target) void source.loadURL(target).catch(() => {});
-    return false;
+    return 'current-window';
   }
 
   if (cadWindow && !cadWindow.isDestroyed()) {
-    if (cadWindow.webContents.getURL() !== target) cadWindow.loadURL(target);
+    // Electron's normal navigation honors the live CAD document's beforeunload guard.
+    if (cadWindow.webContents.getURL() !== target) void cadWindow.loadURL(target).catch(() => {});
+    if (!cadWindow.isFullScreen()) cadWindow.setFullScreen(true);
     focusWindow(cadWindow);
-    return true;
+    return 'dedicated-window';
   }
 
   const placement = layouts.get('cad',{width:1720,height:1000},cadMinimum);
-  cadWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     icon: path.join(__dirname, "dentaya.ico"),
     ...placement.bounds,
     minWidth: cadMinimum.width,
@@ -228,21 +225,21 @@ async function openCad(url, source) {
     title: "DentAYA CAD",
     backgroundColor: "#080b0f",
     autoHideMenuBar: true,
+    fullscreen: true,
     webPreferences: browserPreferences(),
   });
+  cadWindow = win;
 
-  syncWindowLogo(cadWindow);
-  cadWindow.loadURL(target);
-
-  cadWindow.once("ready-to-show", () => {
-    if (!cadWindow || cadWindow.isDestroyed()) return;
-    if (placement.maximized) cadWindow.maximize();
-    focusWindow(cadWindow);
+  syncWindowLogo(win);
+  win.once("ready-to-show", () => {
+    if (win.isDestroyed() || cadWindow !== win) return;
+    if (!win.isFullScreen()) win.setFullScreen(true);
+    focusWindow(win);
   });
 
-  cadWindow.webContents.setWindowOpenHandler(({ url: nextUrl }) => {
-    if (isCadUrl(nextUrl)) {
-      void openCad(nextUrl, cadWindow?.webContents);
+  win.webContents.setWindowOpenHandler(({ url: nextUrl }) => {
+    if (isSameOrigin(nextUrl) && isCadDesignUrl(nextUrl)) {
+      void openCad(nextUrl, win.webContents);
       return { action: "deny" };
     }
 
@@ -255,43 +252,52 @@ async function openCad(url, source) {
     return { action: "deny" };
   });
 
-  cadWindow.webContents.on("will-navigate", (event, nextUrl) => {
-    if (isSameOrigin(nextUrl) && isCadUrl(nextUrl)) return;
-
+  win.webContents.on("will-navigate", (event, nextUrl) => {
+    if (isSameOrigin(nextUrl)) return;
     event.preventDefault();
-
-    if (isSameOrigin(nextUrl)) openHub(nextUrl);
-    else openSafeExternal(nextUrl);
+    openSafeExternal(nextUrl);
   });
 
-  cadWindow.on("close", () => layouts.remember('cad',cadWindow));
-  cadWindow.on("closed", () => {
-    cadWindow = null;
+  function returnFromCad(nextUrl) {
+    if (win.isDestroyed() || cadWindow !== win || !isSameOrigin(nextUrl) || isCadDesignUrl(nextUrl)) return;
+    // Only a committed renderer navigation can transfer the CAD window back to the hub.
+    openHub(nextUrl);
+    win.close();
+  }
+  win.webContents.on("did-navigate", (_event, nextUrl) => returnFromCad(nextUrl));
+  win.webContents.on("did-navigate-in-page", (_event, nextUrl, isMainFrame) => {
+    if (isMainFrame) returnFromCad(nextUrl);
   });
-  return true;
+
+  win.on("close", () => layouts.remember('cad',win));
+  win.on("closed", () => {
+    if (cadWindow === win) cadWindow = null;
+    focusWindow(mainWindow);
+  });
+  void win.loadURL(target).catch(error => {
+    if (error.code !== 'ERR_ABORTED' && !win.isDestroyed()) win.close();
+  });
+  return 'dedicated-window';
 }
 
-async function handleHubNavigation(url, source) {
+async function handleHubNavigation(url, source, onCurrentWindow) {
   const target = normalizeUrl(url);
   if (!isSameOrigin(target)) return;
-  if (!isCadUrl(target)) {
+  const revision = ++hubNavigationRevision;
+  if (!isCadDesignUrl(target)) {
     lastHubUrl = target;
     return;
   }
-  if (restoringHub || workspaceAuthority.isWindowScoped(source.id)) return;
-  restoringHub = true;
-  try {
-    if (await openCad(target, source) && !source.isDestroyed() && source.getURL() === target) {
-      await source.loadURL(lastHubUrl).catch(() => {});
-    }
-  } finally {
-    restoringHub = false;
-  }
+  const stillRequested = () => revision === hubNavigationRevision && !source.isDestroyed() && source.getURL() === target;
+  const disposition = await openCad(target, source, stillRequested);
+  if (!stillRequested()) return;
+  if (disposition === 'current-window') onCurrentWindow();
+  if (disposition === 'dedicated-window') await source.loadURL(lastHubUrl).catch(() => {});
 }
 
 function openHub(url = `${BASE_URL}/workspace-entry`) {
   const target = normalizeUrl(url);
-  if (!isSameOrigin(target)) return;
+  if (!isSameOrigin(target) || isCadDesignUrl(target)) return;
   lastHubUrl = target;
   if (!mainWindow || mainWindow.isDestroyed()) {
     createHub(target);
@@ -304,9 +310,12 @@ function openHub(url = `${BASE_URL}/workspace-entry`) {
 }
 
 function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
+  const target = normalizeUrl(initialUrl);
+  const initialRoute = routeRoot(new URL(target).pathname);
+  let compactRoute = loginRoutes.has(initialRoute) ? initialRoute : '/workspace-entry';
   mainWindow = new BrowserWindow({
     icon: path.join(__dirname, "dentaya.ico"),
-    ...compactWindowSize(screen?.getPrimaryDisplay()),
+    ...compactWindowSize(screen?.getPrimaryDisplay(), compactRoute),
     minWidth: 420,
     minHeight: 500,
     show: false,
@@ -317,29 +326,40 @@ function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
   });
 
   syncApplicationMenu();
-  lastHubUrl = normalizeUrl(initialUrl);
+  lastHubUrl = target;
 
   syncWindowLogo(mainWindow);
-  mainWindow.loadURL(lastHubUrl);
-
   mainWindow.once("ready-to-show", () => {
     focusWindow(mainWindow);
   });
 
   const win = mainWindow;
   const source = win.webContents;
-  let compact = true;
+  let fullscreenBeforeCad = null;
+  function enterCad() {
+    if (win.isDestroyed() || fullscreenBeforeCad !== null) return;
+    fullscreenBeforeCad = win.isFullScreen();
+    if (!fullscreenBeforeCad) win.setFullScreen(true);
+  }
+  function leaveCad() {
+    if (fullscreenBeforeCad === null) return;
+    const previous = fullscreenBeforeCad;
+    fullscreenBeforeCad = null;
+    if (win.isFullScreen() !== previous) win.setFullScreen(previous);
+  }
   function updateWindowMode(url) {
     if (win.isDestroyed() || !isSameOrigin(url)) return;
-    const inLogin = loginRoutes.has(routeRoot(new URL(url).pathname));
-    if (inLogin === compact) return;
-    compact = inLogin;
-    if (compact) {
-      layouts.remember('workspace',win);
+    const route = routeRoot(new URL(url).pathname);
+    const nextCompactRoute = loginRoutes.has(route) ? route : '';
+    if (nextCompactRoute === compactRoute) return;
+    const wasCompact = Boolean(compactRoute);
+    compactRoute = nextCompactRoute;
+    if (compactRoute) {
+      if (!wasCompact) layouts.remember('workspace',win);
       if (win.isFullScreen()) win.setFullScreen(false);
       if (win.isMaximized()) win.unmaximize();
       win.setMinimumSize(420,500);
-      const {width,height} = compactWindowSize(screen.getDisplayMatching(win.getBounds()));
+      const {width,height} = compactWindowSize(screen.getDisplayMatching(win.getBounds()), compactRoute);
       win.setSize(width,height);
       win.center();
     } else {
@@ -350,7 +370,7 @@ function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
     }
   }
   source.setWindowOpenHandler(({ url: nextUrl }) => {
-    if (isCadUrl(nextUrl)) {
+    if (isSameOrigin(nextUrl) && isCadDesignUrl(nextUrl)) {
       void openCad(nextUrl, source);
       return { action: "deny" };
     }
@@ -371,20 +391,28 @@ function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
     }
   });
 
-  source.on("did-navigate-in-page", (_event, nextUrl, isMainFrame) => {
-    if (isMainFrame) { updateWindowMode(nextUrl); void handleHubNavigation(nextUrl, source); }
-  });
-
-  source.on("did-navigate", (_event, nextUrl) => {
+  function onNavigation(nextUrl) {
+    if (!isSameOrigin(nextUrl)) return;
+    if (!isCadDesignUrl(nextUrl)) leaveCad();
     updateWindowMode(nextUrl);
-    void handleHubNavigation(nextUrl, source);
+    void handleHubNavigation(nextUrl, source, enterCad);
+  }
+  handleBoundCadRoute = contents => {
+    // A refreshed document can restore its session after the first navigation event.
+    if (contents === source && !source.isDestroyed() && isCadDesignUrl(source.getURL())) onNavigation(source.getURL());
+  };
+  source.on("did-navigate-in-page", (_event, nextUrl, isMainFrame) => {
+    if (isMainFrame) onNavigation(nextUrl);
   });
+  source.on("did-navigate", (_event, nextUrl) => onNavigation(nextUrl));
 
-  win.on("close", () => { if (!compact) layouts.remember('workspace',win); });
+  win.on("close", () => { if (!compactRoute) layouts.remember('workspace',win); });
   mainWindow.on("closed", () => {
     mainWindow = null;
+    handleBoundCadRoute = null;
     if (cadWindow && !cadWindow.isDestroyed()) cadWindow.close();
   });
+  void win.loadURL(lastHubUrl).catch(() => {});
 }
 
 function stopServer() {
@@ -459,10 +487,13 @@ const workspaceAuthority = createWorkspaceAuthority({
   localAya.cancel(owner);
  },
 });
-ipcMain.handle('dentaya:workspace-bind', (event, input) => trustedAyaSender(event) &&
- (input === null || !['/login','/register','/auth','/demo','/local-aya'].includes(routeRoot(new URL(event.senderFrame.url).pathname)))
- ? workspaceAuthority.bind(event.sender.id, input)
- : {ok:false});
+ipcMain.handle('dentaya:workspace-bind', async (event, input) => {
+ if (!trustedAyaSender(event) ||
+  (input !== null && ['/login','/register','/auth','/demo','/local-aya'].includes(routeRoot(new URL(event.senderFrame.url).pathname)))) return {ok:false};
+ const result = await workspaceAuthority.bind(event.sender.id, input);
+ if (input && result.ok && !event.sender.isDestroyed() && trustedAyaSender(event)) handleBoundCadRoute?.(event.sender);
+ return result;
+});
 
 for(const [channel,method] of [['status','status'],['guide','guide'],['chat','chat'],['cancel','cancel'],['download','startDownload'],['cancel-download','cancelDownload']]){
  ipcMain.handle('dentaya:aya-local-'+channel,async(event,input)=>{
@@ -482,7 +513,7 @@ for(const [channel,method] of [['status','status'],['guide','guide'],['chat','ch
     const wantsTools = Boolean(input?.cadContext || input?.moduleId || input?.allowModuleActions);
     const authority = wantsTools ? await workspaceAuthority.verify(sender.id,
      canReadSummary ? {start:today.toISOString(),end:tomorrow.toISOString()} : undefined) : null;
-    if (input?.cadContext && (!canAccessWorkspaceRoute(authority, '/design') || !isCadUrl(event.senderFrame?.url))) {
+    if (input?.cadContext && (!canAccessWorkspaceRoute(authority, '/design') || !isCadDesignUrl(event.senderFrame?.url))) {
      return {ok:false,error:'WORKSPACE_ACCESS_DENIED'};
     }
     const allowedModuleActions = AYA_MODULE_ACTION_IDS.filter(action => canProposeWorkspaceAction(authority, action));

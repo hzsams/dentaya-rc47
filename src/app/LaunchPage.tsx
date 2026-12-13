@@ -130,10 +130,14 @@ export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
   }
 
   const canRecover = action !== 'recovery' || recovery === 'ready';
-  return <UiNode as="main" translateChildren={false} className="dentaya-auth" data-auth-mode={action} data-account-connection={supabaseConfiguration.status} translate="no">
+  const loginWindow = mode === 'login';
+  return <UiNode as="main" translateChildren={false} className={loginWindow ? 'dentaya-auth dentaya-auth--login' : 'dentaya-auth'} data-auth-mode={action} data-account-connection={supabaseConfiguration.status} translate="no">
     <UiNode as="section" translateChildren={false} className="auth-surface" aria-labelledby={titleId}>
+      {loginWindow && <UiNode as="div" translateChildren={false} className="auth-login-brand">
+        <BrandLogo width={226} height={50} surface="dark" priority/>
+      </UiNode>}
       <UiNode as="header" translateChildren={false} className="auth-window-header">
-        <BrandLogo width={118} height={25} priority/>
+        {!loginWindow && <BrandLogo width={118} height={25} priority/>}
         <LanguageSelect/>
       </UiNode>
       <UiNode as="div" translateChildren={false} className="auth-dialog-body">

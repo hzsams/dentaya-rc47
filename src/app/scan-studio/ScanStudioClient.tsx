@@ -538,8 +538,13 @@ export default function ScanStudioClient() {
                 {stages.map(stage => <UiNode as="button" className="scan-stage" type="button" key={stage.id}
                     data-scan-stage={stage.id} aria-current={arch === stage.id ? "step" : undefined}
                     disabled={saving} onClick={() => selectArch(stage.id)}>
-                    <CadIcon name={stage.icon} size={16}/><UiNode as="span">{stage.label}</UiNode>
-                    {savedStages[stage.id] ? <CadIcon name="check" size={13}/> : drafts[stage.id] && <UiNode as="i" className="scan-stage-mark" aria-hidden="true"/>}
+                    <UiNode as="span" className="scan-stage-symbol" aria-hidden="true">
+                        <CadIcon name={stage.icon} size={19}/>
+                        {savedStages[stage.id]
+                            ? <UiNode as="span" className="scan-stage-mark scan-stage-mark--saved"><CadIcon name="check" size={11}/></UiNode>
+                            : drafts[stage.id] && <UiNode as="span" className="scan-stage-mark"/>}
+                    </UiNode>
+                    <UiNode as="span">{stage.label}</UiNode>
                 </UiNode>)}
             </UiNode>
             <UiNode as="nav" className="scan-header-links" aria-label={copy.navigation}>
@@ -575,24 +580,25 @@ export default function ScanStudioClient() {
 
             <UiNode as="section" className="scan-workspace-viewer" aria-label={copy.preview}
                 data-scan-arch={arch} data-scan-triangles={stats?.triangleCount}>
-                <UiNode as="div" className="scan-view-caption">
-                    <UiNode as="strong">{archLabels[arch]}</UiNode>
-                    {file && <UiNode as="span"><UserText>{file.name}</UserText></UiNode>}
-                    {stats && <UiNode as="div" className="scan-camera" aria-label={uiText("Model görünümü")}>
-                        <UiNode as="button" className="scan-icon-button" type="button" onClick={() => setFrame(value => value + 1)}
-                            aria-label={copy.fit} title={copy.fit}><CadIcon name="fit" size={17}/></UiNode>
-                        <UiNode as="button" className="scan-icon-button" type="button" onClick={() => setWireframe(value => !value)}
-                            aria-pressed={wireframe} aria-label={uiText("Tel kafes")} title={uiText("Tel kafes")}><CadIcon name="wireframe" size={17}/></UiNode>
-                    </UiNode>}
-                </UiNode>
                 <UiNode as="div" className="scan-viewport">
+                    <UiNode as="div" className="scan-view-caption">
+                        <UiNode as="strong">{archLabels[arch]}</UiNode>
+                        {file && <UiNode as="span"><UserText>{file.name}</UserText></UiNode>}
+                    </UiNode>
                     {file ? <LocalScanPreview file={file} onStats={handleStats} frame={frame} wireframe={wireframe}/> :
                         <UiNode as="div" className="scan-empty">
-                        <UiNode as="strong">{savedStages[arch] ? copy.saved : copy.empty}</UiNode>
-                        <UiNode as="span">{copy.fileSpec}</UiNode>
+                            <CadIcon name="scan" size={30}/>
+                            <UiNode as="strong">{savedStages[arch] ? copy.saved : copy.empty}</UiNode>
+                            <UiNode as="span">{copy.fileSpec}</UiNode>
                         </UiNode>}
                     {file && !stats && !draft?.error && <UiNode as="p" className="scan-view-status" role="status">{copy.parsing}</UiNode>}
                     {draft?.error && <UiNode as="p" className="scan-view-status" role="alert">{draft.error}</UiNode>}
+                    {stats && <UiNode as="div" className="scan-camera" role="group" aria-label={uiText("Model görünümü")}>
+                        <UiNode as="button" className="scan-icon-button" type="button" onClick={() => setFrame(value => value + 1)}
+                            aria-label={copy.fit} title={copy.fit}><CadIcon name="fit" size={19}/></UiNode>
+                        <UiNode as="button" className="scan-icon-button" type="button" onClick={() => setWireframe(value => !value)}
+                            aria-pressed={wireframe} aria-label={uiText("Tel kafes")} title={uiText("Tel kafes")}><CadIcon name="wireframe" size={19}/></UiNode>
+                    </UiNode>}
                 </UiNode>
             </UiNode>
         </UiNode>

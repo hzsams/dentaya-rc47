@@ -18,6 +18,7 @@ import { ayaHrefFromPathname } from '@/lib/aya-module-navigation';
 import { isCurrentModule, moduleDestinationLabel, moduleDestinations, workspaceModuleTree, type ModuleDestination, type ModuleNode } from '@/lib/module-navigation';
 import { workspaceText } from '@/lib/i18n/workspace-rc64';
 import { isStandaloneWorkspacePage, useWorkspaceSession } from './WorkspaceSession';
+import { requestedCadCase } from '../../electron/cad-route.cjs';
 import './desktop-shell.css';
 type Preferences = {
     compact: boolean;
@@ -43,8 +44,9 @@ export default function WorkspaceChrome({ children }: {
     const desktopCopy = desktopShellText(locale);
     const copy = workspaceText(locale);
     const pathname = usePathname();
+    const searchParams = useSearchParams();
     const { workspace, workspaces, userId, signOut } = useWorkspaceSession();
-    const isCad = pathname === '/design' || pathname === '/cad';
+    const isCad = (pathname === '/design' || pathname === '/cad') && requestedCadCase(searchParams) !== null;
     const isScan = pathname === '/scan-studio';
     const isWorkbench = isCad || isScan;
     const isWorkspace = pathname === '/workspace', isAya = pathname === '/ai';
