@@ -206,12 +206,24 @@ try {
   await triangles(12);
   assert.ok(await save.isEnabled(), 'Returning to an upper draft retains its own explicit unit approval');
   await fs.mkdir(output, { recursive: true });
-  // A bundled, attributed research scan makes the visual evidence reflect actual dental geometry.
-  await fileInput.setInputFiles(path.join(root, 'public', 'training-scans', '605.stl'));
+  // Use a scan with crowns and scan bodies for the layout captures.
+  const previewDirectory = path.join(root, 'public', 'training-scans');
+  const previewFile = '608.stl';
+  const provenance = JSON.parse(await fs.readFile(path.join(previewDirectory, 'provenance.json'), 'utf8'));
+  await fileInput.setInputFiles(path.join(previewDirectory, previewFile));
   await page.waitForFunction(() => Number(document.querySelector('.scan-workspace-viewer')?.dataset.scanTriangles) > 10000);
   assert.ok(await save.isDisabled(), 'Replacing a draft requires consent for the new file');
+  // Orbit the imported scan to make the visible dental surfaces easier to inspect.
+  const archBounds = await canvas.boundingBox();
+  assert.ok(archBounds, 'The research scan has a viewport');
+  const archX = archBounds.x + archBounds.width / 2;
+  const archY = archBounds.y + archBounds.height / 2;
+  await page.mouse.move(archX, archY);
+  await page.mouse.down();
+  await page.mouse.move(archX - archBounds.height * .36, archY - archBounds.height * .14, { steps: 12 });
+  await page.mouse.up();
   const layout = [];
-  for (const [width, height] of [[1366, 768], [1600, 900], [1920, 1080], [3840, 2160]]) {
+  for (const [width, height] of [[1366, 768], [1600, 900], [1920, 1080], [2560, 1440], [3840, 2160]]) {
     layout.push(await inspectLayout(page, width, height));
     await page.screenshot({ path: path.join(output, `scan-studio-${width}x${height}.png`), animations: 'disabled', timeout: 35000 });
   }
@@ -254,7 +266,14 @@ try {
   assert.equal(scan.payload.scanner_model, null);
   assert.equal(scan.payload.capture_method, 'import');
   assert.deepEqual(errors, []);
-  const report = { pass: true, layout, realMeshPreview: true, distinctDrafts: true, unitGate: true, invalidFileRejected: true, explicitSingleSave: true, metadataOnlyWhenEntered: true, backend: 'intercepted synthetic Supabase fixture' };
+  const report = {
+    pass: true, layout, realMeshPreview: true, distinctDrafts: true, unitGate: true, invalidFileRejected: true,
+    explicitSingleSave: true, metadataOnlyWhenEntered: true, backend: 'intercepted synthetic Supabase fixture',
+    previewScan: {
+      file: previewFile, title: provenance.title, creator: provenance.creator,
+      source: provenance.source, license: provenance.license, licenseUrl: provenance.license_url,
+    },
+  };
   await fs.writeFile(path.join(output, 'scan-studio-browser-report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {

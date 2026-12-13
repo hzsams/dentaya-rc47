@@ -149,7 +149,7 @@ try {
 
  await page.goto(url);await ready();
  if(nativeAya)return await verifyPlacedCrownWithAya({page,save,readSavedWorkspace:()=>decodeCadWorkspace(savedProject.settings.cad_workspace),writes,errors,aya:nativeAya,evidence});
- const openCaseUrl=page.url();await navigateModule('/design');assert.equal(page.url(),openCaseUrl,'The active Design module preserves its open case');
+ const openCaseUrl=page.url();await navigateModule('/design');await page.waitForURL('**/design');await page.locator('.cad-job-center').waitFor();await page.goto(openCaseUrl);await ready();
  // Both docks share the left column, leaving one continuous canvas beside them.
  const inspectorPanel=page.locator('.cad-floating-panel');
  assert.equal(await inspectorPanel.getAttribute('data-docked'),'true');
@@ -410,7 +410,7 @@ try {
  await settleAutosave();let release;holdWrite=new Promise(resolve=>{release=resolve;});
  await page.locator('.cad-main-header').getByRole('button',{name:'Kaydet ve çık',exact:true}).click();
  const modal=page.locator('.cad-save-dialog[open]');await modal.waitFor();assert.ok(page.url().includes('/design'));assert.equal(await page.evaluate(()=>document.querySelector('.cad-save-dialog')?.matches(':modal')),true);
- release();holdWrite=null;await page.waitForURL('**/lab');
+ release();holdWrite=null;await page.waitForURL('**/design');
  console.log('PASS: save-and-exit waits for committed save, with background editing blocked.');
  await page.goto(url);await ready();
  await menu.locator('summary').click();await page.getByRole('button',{name:'Uzman',exact:true}).click();await page.getByRole('tab',{name:'Serbest',exact:true}).click();
@@ -430,7 +430,7 @@ try {
  await page.locator('.cad-main-header').getByRole('button',{name:'Kaydet ve çık',exact:true}).click();await modal.waitFor();await modal.getByRole('button',{name:'Yerel kaydet ve çık',exact:true}).waitFor();assert.ok(page.url().includes('/design'));
  const readDrafts=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('dentaya-cad-recovery',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('drafts','readonly'),q=tx.objectStore('drafts').getAll();q.onsuccess=()=>{resolve(q.result);db.close();};q.onerror=()=>reject(q.error);};}));
  const beforeExit=await readDrafts();assert.equal(beforeExit.length,1);const offlineMesh=unitMesh(beforeExit[0].workspace.designSnapshot);assert.notDeepEqual(offlineMesh,edited);
- await modal.getByRole('button',{name:'Yerel kaydet ve çık',exact:true}).click();await page.waitForURL('**/lab');assert.equal((await readDrafts())[0].retained,true);
+ await modal.getByRole('button',{name:'Yerel kaydet ve çık',exact:true}).click();await page.waitForURL('**/design');assert.equal((await readDrafts())[0].retained,true);
  await page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('dentaya-cad-recovery',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('drafts','readwrite'),store=tx.objectStore('drafts'),q=store.getAll();q.onsuccess=()=>{for(const draft of q.result)store.put({...draft,savedAt:Date.now()-8*86400000});};tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>reject(tx.error);};r.onerror=()=>reject(r.error);}));
  await page.evaluate(()=>sessionStorage.setItem('rc51:hold-recovery','yes'));
  await page.goto(url);await ready();

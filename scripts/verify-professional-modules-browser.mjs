@@ -332,7 +332,7 @@ try {
     home.setDefaultTimeout(30000);
     await installBackend(home, organization);
     await home.goto(base + route);
-    const screen = home.locator('.workspace-home-rc64');
+    const screen = home.locator(route === '/lab-home' ? '.lab-production' : '.workspace-home-rc64');
     await screen.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
     await screen.getByText(sample, { exact: true }).waitFor();
     assert.equal(await screen.locator('table').count(), 2);

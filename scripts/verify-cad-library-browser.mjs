@@ -159,7 +159,7 @@ try {
  let release;holdWrite=new Promise(resolve=>{release=resolve;});
  await page.locator('.cad-main-header').getByRole('button',{name:'Kaydet ve çık',exact:true}).click();
  const modal=page.locator('.cad-save-dialog[open]');await modal.waitFor();assert.ok(page.url().includes('/design'));assert.equal(await page.evaluate(()=>document.querySelector('.cad-save-dialog')?.matches(':modal')),true);
- release();holdWrite=null;await page.waitForURL('**/lab').catch(async error=>{console.error('SAVE_EXIT_DIAGNOSTIC',JSON.stringify({url:page.url(),status:await page.locator('.cad-status-bar').textContent(),modal:await modal.textContent(),writes:writes.length,lastVersion:savedProject.updated_at,errors}));throw error;});
+ release();holdWrite=null;await page.waitForURL('**/design').catch(async error=>{console.error('SAVE_EXIT_DIAGNOSTIC',JSON.stringify({url:page.url(),status:await page.locator('.cad-status-bar').textContent(),modal:await modal.textContent(),writes:writes.length,lastVersion:savedProject.updated_at,errors}));throw error;});
  console.log('PASS: save-and-exit waits for committed save, with background editing blocked.');
  await page.goto(url);await ready();
  await menu.locator('summary').click();await page.getByRole('button',{name:'Uzman',exact:true}).click();await page.getByRole('tab',{name:'Serbest',exact:true}).click();
@@ -167,7 +167,7 @@ try {
  await page.locator('.cad-main-header').getByRole('button',{name:'Kaydet ve çık',exact:true}).click();await modal.waitFor();await modal.getByRole('button',{name:'Yerel kaydet ve çık',exact:true}).waitFor();assert.ok(page.url().includes('/design'));
  const readDrafts=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('dentaya-cad-recovery',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('drafts','readonly'),q=tx.objectStore('drafts').getAll();q.onsuccess=()=>{resolve(q.result);db.close();};q.onerror=()=>reject(q.error);};}));
  const beforeExit=await readDrafts();assert.equal(beforeExit.length,1);const offlineMesh=unitMesh(beforeExit[0].workspace.designSnapshot);assert.notDeepEqual(offlineMesh,edited);
- await modal.getByRole('button',{name:'Yerel kaydet ve çık',exact:true}).click();await page.waitForURL('**/lab');assert.equal((await readDrafts())[0].retained,true);
+ await modal.getByRole('button',{name:'Yerel kaydet ve çık',exact:true}).click();await page.waitForURL('**/design');assert.equal((await readDrafts())[0].retained,true);
  await page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('dentaya-cad-recovery',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('drafts','readwrite'),store=tx.objectStore('drafts'),q=store.getAll();q.onsuccess=()=>{for(const draft of q.result)store.put({...draft,savedAt:Date.now()-8*86400000});};tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>reject(tx.error);};r.onerror=()=>reject(r.error);}));
  await page.goto(url);await ready();assert.equal((await readDrafts()).length,1,'An intentional local checkpoint survives expiry pruning');await page.getByRole('button',{name:'Geri yükle',exact:true}).click();failWrites=false;snapshot=await save();assert.deepEqual(unitMesh(snapshot),offlineMesh);
  console.log('PASS: a failed remote save stays in CAD; explicit local exit and recovery retain all geometry.');

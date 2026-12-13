@@ -52,7 +52,7 @@ const primary = new Set(['/login', '/clinic', '/lab-home', '/academic', '/appoin
 const matrices = [
   [null, 'owner', 'guest', ['/login', '/register', '/auth/recovery', '/invite', '/demo', '/local-aya', '/settings', '/tooth-setup-preview', '/mini-game']],
   [clinic, 'owner', 'clinic', ['/workspace-entry?choose=1', '/clinic', '/workspace', '/patients', '/appointments', '/cases', `/cases/${caseId}`, '/scans', '/scan-studio', '/twin', '/labs', '/finance', '/operations', '/messages', '/notifications', '/community', '/community/profile/test-teknisyen', `/community/post/${post}`, '/ai', '/settings', '/team', '/ops-health', '/pilot-flow', '/pilot-check', '/release-check', '/start']],
-  [lab, 'owner', 'lab', ['/lab-home', '/lab', '/design', '/cad-library']],
+  [lab, 'owner', 'lab', ['/lab-home', '/lab', '/design', `/design?case=${caseId}`, '/cad-library']],
   [academic, 'owner', 'academic', ['/academic', '/training']],
   [courier, 'courier', 'courier', ['/logistics', '/logistics?view=tasks', '/logistics?view=pickups', '/logistics?view=deliveries', '/logistics?view=map', '/logistics?view=history', '/messages', '/ai', '/settings']],
   [courier, 'owner', 'dispatch', ['/logistics?view=dispatch', '/team', '/ops-health']],
@@ -114,7 +114,8 @@ try {
       const target = new URL(route, base);
       const pathname = target.pathname;
       const root = '/' + pathname.split('/')[1];
-      const key = `${group}-${root.slice(1)}${route.includes('?view=') ? `-${target.searchParams.get('view')}` : pathname.slice(root.length).replaceAll('/', '-')}`;
+      const isDesign = root === '/design' && target.searchParams.has('case');
+      const key = `${group}-${root === '/design' && !isDesign ? 'cad-job-center' : root.slice(1)}${route.includes('?view=') ? `-${target.searchParams.get('view')}` : pathname.slice(root.length).replaceAll('/', '-')}`;
       try {
         await page.setViewportSize(desktop);
         const response = await page.goto(target.href, { timeout: 120_000, waitUntil: 'domcontentloaded' });
@@ -125,7 +126,7 @@ try {
         await page.waitForFunction(() => !document.querySelector('.dy-workspace-access[aria-busy=true], [data-loading-pending=true]'), undefined, { timeout: 12000 });
         assert.equal(new URL(page.url()).pathname, pathname, 'The expected route remains active');
         if (!portable.has(root)) assert.equal(await page.locator('.dy-workspace-access').count(), 0, 'Expected workspace is authorized');
-        if (tools.has(root)) assert.equal(await page.locator('.desktop-titlebar').count(), 0, 'Workbench owns its window');
+        if (root === '/scan-studio' || isDesign) assert.equal(await page.locator('.desktop-titlebar').count(), 0, 'Workbench owns its window');
         else if (!portable.has(root)) assert.equal(await page.locator('.desktop-titlebar').count(), 1, 'One shared titlebar');
         if (root === '/scan-studio') {
           await page.locator('[data-scan-file]').setInputFiles(path.resolve('public/training-scans/608.stl'));
@@ -140,7 +141,7 @@ try {
           await page.mouse.move(x + frame.height * .21, y + frame.height * .4, { steps: 15 });
           await page.mouse.up();
         }
-        if (root === '/design') {
+        if (isDesign) {
           await page.waitForFunction(() => {
             const state = document.querySelector('[data-cad-render-state]')?.getAttribute('data-cad-render-state');
             return state && JSON.parse(state).lower?.visible;
@@ -152,7 +153,7 @@ try {
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `No document overflow at ${size.width}×${size.height}`);
           if (evidence && size !== mobile && (size !== medium || tools.has(root))) await page.screenshot({ path: path.join(evidence, `${key}-${size.width}.png`), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
         }
-        if (root === '/design') {
+        if (isDesign) {
           await page.setViewportSize(desktop);
           await page.getByRole('button', { name: 'İş tanımı', exact: true }).click();
           const setup = page.getByRole('dialog', { name: 'CAD iş tanımı' });

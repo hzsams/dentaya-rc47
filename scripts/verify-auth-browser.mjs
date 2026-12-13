@@ -198,7 +198,18 @@ try {
   await auth.getByRole('heading', { name: /^sign in$/i }).waitFor();
   await auth.locator('.language-select select').selectOption('tr');
   await auth.getByRole('heading', { name: 'Giriş yap', exact: true }).waitFor();
-  if (evidence) await page.screenshot({path:path.join(evidence,'DentAYA-RC64-Giris.png')});
+  await auth.locator('.auth-login-brand img').evaluate(image => image.decode());
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 534, height: 611 }, { width: 360, height: 640 }]) {
+    await page.setViewportSize(viewport);
+    const login = await auth.locator('.auth-surface').boundingBox();
+    const submit = await auth.getByRole('button', { name: 'Giriş yap', exact: true }).boundingBox();
+    assert.ok(login && login.x >= 0 && login.x + login.width <= viewport.width && login.y >= 0 && login.y + login.height <= viewport.height,
+      `Login frame must fit ${viewport.width} × ${viewport.height}`);
+    assert.ok(submit && submit.y + submit.height <= viewport.height, 'Sign-in button must fit without scrolling');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Login must not scroll horizontally');
+    if (evidence && viewport.width === 1920) await page.screenshot({ path: path.join(evidence, 'DentAYA-RC64-Giris.png') });
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
   const passwordInput = auth.getByLabel('Şifre', { exact: true });
   assert.equal(await passwordInput.getAttribute('type'), 'password');
   await auth.getByRole('button', { name: 'Şifreyi göster', exact: true }).click();
@@ -296,7 +307,7 @@ try {
   setLaboratoryRole('viewer');
   await accountPage.goto(`${base}/start`);
   await accountPage.getByRole('heading', { name: 'Akademik başlangıç yolu' }).waitFor();
-  assert.equal(await accountPage.locator('.guide-grid a[href="/training"]').count(), 1);
+  assert.equal(await accountPage.locator('main a[href="/training"]').count(), 1);
   assert.equal(await accountPage.locator('main a[href="/cases"], main a[href="/scan-studio"], main a[href="/pilot-check"]').count(), 0);
   await accountPage.goto(`${base}/workspace-entry?choose=1`);
   await accountPage.getByRole('button', { name: /Fixture Laboratuvarı/ }).click();
@@ -308,7 +319,7 @@ try {
     setLaboratoryRole(role);
     await accountPage.goto(`${base}/cases`);
     await accountPage.locator('.cases-header h1').waitFor();
-    assert.equal(await accountPage.locator('.cases-header a[href="/design"]').count(), expected);
+    assert.equal(await accountPage.locator('#workspace-module-links a[href="/design"]').count(), expected);
     await accountPage.goto(`${base}/cases/${caseId}?tab=cad`);
     await accountPage.getByText('CAD & klinik onayı', { exact: true }).waitFor();
     const designLink = `main a[href="/design?case=${caseId}"]`;
