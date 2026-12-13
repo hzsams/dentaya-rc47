@@ -8526,8 +8526,8 @@
     },
     {
       "path": "scripts/verify-desktop-language.cjs",
-      "size": 15315,
-      "sha256": "095bc09d7bd441c9d96ca3e8e98ae7fc6884f95d436f7ea2f58a97f394f17bdf"
+      "size": 15412,
+      "sha256": "c92c215e559c5089918cab9b04c540aaff764d09098527c14090000e854caa50"
     },
     {
       "path": "scripts/verify-desktop-server.cjs",

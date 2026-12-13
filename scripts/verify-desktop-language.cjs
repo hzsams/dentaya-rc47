@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const filename=path.resolve(__dirname,'../electron/main.cjs'),realRequire=createRequire(filename),temporary=fs.mkdtempSync(path.join(os.tmpdir(),'dentaya-language-ipc-'));
 const handlers=new Map(),windows=[],cancelled=[],starts=[],gets=[];
 const workArea={x:0,y:0,width:1920,height:1080};
-let menu,busy=false,getHook,chatCalls=0,focused,authorityHook;
+let menu,busy=false,getHook,chatCalls=0,focusedId,authorityHook;
 class Window extends EventEmitter{
  constructor(options={}){
   super();
@@ -39,7 +39,7 @@ class Window extends EventEmitter{
  maximize(){this.maximized=true;}
  unmaximize(){this.maximized=false;}
  show(){}
- focus(){focused=this;}
+ focus(){focusedId=this.webContents.id;}
  restore(){}
  setIcon(){}
  setMinimumSize(){}
@@ -57,7 +57,7 @@ class Window extends EventEmitter{
  }
  static fromWebContents(contents){return windows.find(win=>win.webContents===contents);}
  static getAllWindows(){return windows.filter(win=>!win.destroyed);}
- static getFocusedWindow(){return focused??windows[0];}
+ static getFocusedWindow(){return windows.find(win=>win.webContents.id===focusedId)??windows[0];}
 }
 const switchReads=[];
 const app=new EventEmitter();Object.assign(app,{isPackaged:false,commandLine:{appendSwitch(){},getSwitchValue(name){switchReads.push(name);return '';}},getPath:()=>temporary,setPath:(_key,value)=>{app.getPath=()=>value;},requestSingleInstanceLock:()=>true,whenReady:()=>Promise.resolve(),quit(){},relaunch(){}});
@@ -124,7 +124,7 @@ async function verifyCadWindow(owned) {
  assert.equal(cad.isFullScreen(),true);
  assert.equal(cad.webContents.getURL(),aliasUrl);
  assert.equal(owned.webContents.getURL(),hubUrl,'Dedicated design leaves the job center intact');
- assert.equal(focused,cad);
+ assert.equal(Window.getFocusedWindow(),cad);
 
  cad.blockClose=true;
  const otherCase=hubUrl+'?case=edfc0000-0000-4000-8000-000000000004';
@@ -144,7 +144,7 @@ async function verifyCadWindow(owned) {
  const old=cancelled.length;
  cad.navigate(hubUrl,true);
  assert.equal(cad.isDestroyed(),true,'A committed top-level CAD exit closes the dedicated window');
- assert.equal(focused,owned);
+ assert.equal(Window.getFocusedWindow(),owned);
  assert.equal(owned.isFullScreen(),false);
  assert.equal(owned.webContents.getURL(),hubUrl);
  assert.ok(cancelled.slice(old).every(owner=>owner===cad.webContents.id));
