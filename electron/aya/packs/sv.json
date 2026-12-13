@@ -1,6 +1,6 @@
 {
   "locale": "sv",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(Vägt till val)",
     "(örneklem)": "(för ett exempel )",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "Demobetyg",
     "Hizmetler": "Tjänster",
     "Sırala": "Sortera efter",
-    "Teslimat bölgeleri": "Leveransområden"
+    "Teslimat bölgeleri": "Leveransområden",
+    "CAD İş Merkezi": "CAD-arbetscenter",
+    "CAD işi ara": "Sök efter CAD-arbeten",
+    "Yeni tasarım": "Ny design",
+    "Kayıtlı tasarımlar": "Sparade designer",
+    "Tasarıma başla": "Starta design"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

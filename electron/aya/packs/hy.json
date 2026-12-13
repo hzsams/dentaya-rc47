@@ -1,6 +1,6 @@
 {
   "locale": "hy",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(պատահական)",
     "(örneklem)": "(նմուշ)",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "Ցուցադրական գնահատական",
     "Hizmetler": "Ծառայություններ",
     "Sırala": "Դասավորել ըստ",
-    "Teslimat bölgeleri": "Առաքման գոտիներ"
+    "Teslimat bölgeleri": "Առաքման գոտիներ",
+    "CAD İş Merkezi": "CAD աշխատանքների կենտրոն",
+    "CAD işi ara": "Որոնել CAD աշխատանքներ",
+    "Yeni tasarım": "Նոր նախագծում",
+    "Kayıtlı tasarımlar": "Պահված նախագծեր",
+    "Tasarıma başla": "Սկսել նախագծումը"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

@@ -1,6 +1,6 @@
 {
   "locale": "hi",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(वैकल्पिक)",
     "(örneklem)": "(नमूना)",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "डेमो रेटिंग",
     "Hizmetler": "सेवाएँ",
     "Sırala": "इसके अनुसार क्रमबद्ध करें",
-    "Teslimat bölgeleri": "वितरण क्षेत्र"
+    "Teslimat bölgeleri": "वितरण क्षेत्र",
+    "CAD İş Merkezi": "CAD कार्य केंद्र",
+    "CAD işi ara": "CAD कार्य खोजें",
+    "Yeni tasarım": "नया डिज़ाइन",
+    "Kayıtlı tasarımlar": "सहेजे गए डिज़ाइन",
+    "Tasarıma başla": "डिज़ाइन शुरू करें"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

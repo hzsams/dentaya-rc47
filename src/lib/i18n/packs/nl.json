@@ -1,6 +1,6 @@
 {
   "locale": "nl",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(Optieel voor een",
     "(örneklem)": "(de voorbeeld van",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "Demobeoordeling",
     "Hizmetler": "Diensten",
     "Sırala": "Sorteren op",
-    "Teslimat bölgeleri": "Leveringsgebieden"
+    "Teslimat bölgeleri": "Leveringsgebieden",
+    "CAD İş Merkezi": "CAD-werkcentrum",
+    "CAD işi ara": "CAD-opdrachten zoeken",
+    "Yeni tasarım": "Nieuw ontwerp",
+    "Kayıtlı tasarımlar": "Opgeslagen ontwerpen",
+    "Tasarıma başla": "Ontwerp starten"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

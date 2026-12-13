@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "pl",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4873,7 +4873,12 @@
     "Demo puanı": "Ocena demonstracyjna",
     "Hizmetler": "Usługi",
     "Sırala": "Sortuj według",
-    "Teslimat bölgeleri": "Obszary dostaw"
+    "Teslimat bölgeleri": "Obszary dostaw",
+    "CAD İş Merkezi": "Centrum prac CAD",
+    "CAD işi ara": "Szukaj prac CAD",
+    "Yeni tasarım": "Nowy projekt",
+    "Kayıtlı tasarımlar": "Zapisane projekty",
+    "Tasarıma başla": "Rozpocznij projektowanie"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

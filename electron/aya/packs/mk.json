@@ -1,6 +1,6 @@
 {
   "locale": "mk",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(опционо)",
     "(örneklem)": "(пример)",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "Пробна оцена",
     "Hizmetler": "Услуги",
     "Sırala": "Подреди според",
-    "Teslimat bölgeleri": "Области за испорака"
+    "Teslimat bölgeleri": "Области за испорака",
+    "CAD İş Merkezi": "Центар за CAD задачи",
+    "CAD işi ara": "Пребарај CAD задачи",
+    "Yeni tasarım": "Нов дизајн",
+    "Kayıtlı tasarımlar": "Зачувани дизајни",
+    "Tasarıma başla": "Започни со дизајнирање"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

@@ -1,6 +1,6 @@
 {
   "locale": "bn",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(ঐচ্ছিক)",
     "(örneklem)": "(নমুনা)",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "ডেমো রেটিং",
     "Hizmetler": "পরিষেবা",
     "Sırala": "সাজানোর মানদণ্ড",
-    "Teslimat bölgeleri": "বিতরণ এলাকা"
+    "Teslimat bölgeleri": "বিতরণ এলাকা",
+    "CAD İş Merkezi": "CAD কাজের কেন্দ্র",
+    "CAD işi ara": "CAD কাজ খুঁজুন",
+    "Yeni tasarım": "নতুন ডিজাইন",
+    "Kayıtlı tasarımlar": "সংরক্ষিত ডিজাইন",
+    "Tasarıma başla": "ডিজাইন শুরু করুন"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

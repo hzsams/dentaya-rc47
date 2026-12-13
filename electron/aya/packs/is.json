@@ -1,6 +1,6 @@
 {
   "locale": "is",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(valfrjálst)",
     "(örneklem)": "(dæmi)",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "Prufueinkunn",
     "Hizmetler": "Þjónusta",
     "Sırala": "Raða eftir",
-    "Teslimat bölgeleri": "Afhendingarsvæði"
+    "Teslimat bölgeleri": "Afhendingarsvæði",
+    "CAD İş Merkezi": "CAD-verkamiðstöð",
+    "CAD işi ara": "Leita að CAD-verki",
+    "Yeni tasarım": "Ný hönnun",
+    "Kayıtlı tasarımlar": "Vistaðar hannanir",
+    "Tasarıma başla": "Hefja hönnun"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

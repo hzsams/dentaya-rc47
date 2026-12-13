@@ -1,6 +1,6 @@
 {
   "locale": "sq",
-  "hash": "14f757bfe20ba3a84f918e507e855949051c90e4c25ec86bb9e2c65b6b96c678",
+  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
   "entries": {
     "(isteğe bağlı)": "(opsionale)",
     "(örneklem)": "(shembull)",
@@ -4870,7 +4870,12 @@
     "Demo puanı": "Vlerësim demonstrues",
     "Hizmetler": "Shërbimet",
     "Sırala": "Rendit sipas",
-    "Teslimat bölgeleri": "Zonat e dorëzimit"
+    "Teslimat bölgeleri": "Zonat e dorëzimit",
+    "CAD İş Merkezi": "Qendra e punëve CAD",
+    "CAD işi ara": "Kërko punë CAD",
+    "Yeni tasarım": "Dizajn i ri",
+    "Kayıtlı tasarımlar": "Dizajnet e ruajtura",
+    "Tasarıma başla": "Fillo dizajnin"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",
