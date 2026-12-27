@@ -8,12 +8,13 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {readDesktopAccountConnection} from '../electron/account-connection.cjs';
 
-const version = '1.0.0-rc.64';
+
 const publishable = 'sb_publishable_fixture_public_key';
 const jwt = role => `e30.${Buffer.from(JSON.stringify({role})).toString('base64url')}.signature`;
 
-function writeBuild(root, label, {date, url = 'https://stage.example.com', key = publishable, kind = 'PUBLISHABLE', complete = true, invalidReceipt = false}) {
-  const build = path.join(root, 'DentAYA', 'Builds', `rc64-${label}`);
+function writeBuild(root, label, {date, url = 'https://stage.example.com', key = publishable, kind = 'PUBLISHABLE', complete = true, invalidReceipt = false, release = 65, receiptRelease = release}) {
+  const version = `1.0.0-rc.${receiptRelease}`;
+  const build = path.join(root, 'DentAYA', 'Builds', `rc${release}-${label}`);
   const dist = path.join(build, 'dist-desktop');
   const env = `NEXT_PUBLIC_SUPABASE_URL="${url}"\r\nNEXT_PUBLIC_SUPABASE_${kind}_KEY=${key}\r\nSUPABASE_SERVICE_ROLE_KEY=${jwt('service_role')}\r\nGOOGLE_MAPS_ROUTES_KEY=server-only-fixture\r\n`;
   mkdirSync(dist, {recursive:true});
@@ -32,7 +33,7 @@ test('recovers only the public pair from the newest valid completed Windows buil
   t.after(() => rmSync(directory,{recursive:true,force:true}));
   assert.equal(readDesktopAccountConnection({localAppData:directory}), null);
   writeBuild(directory,'first',{date:1});
-  const expected = writeBuild(directory,'legacy',{date:2,url:'http://127.0.0.1:54321',key:jwt('anon'),kind:'ANON'});
+  const expected = writeBuild(directory,'legacy',{date:2,release:64,url:'http://127.0.0.1:54321',key:jwt('anon'),kind:'ANON'});
   writeBuild(directory,'last-incomplete',{date:3,complete:false});
   writeBuild(directory,'last-invalid-receipt',{date:4,invalidReceipt:true});
   writeBuild(directory,'unsafe-key',{date:5,key:jwt('service_role'),kind:'ANON'});
@@ -41,6 +42,8 @@ test('recovers only the public pair from the newest valid completed Windows buil
   assert.deepEqual(readDesktopAccountConnection({localAppData:directory}), {
     url:'http://127.0.0.1:54321',key:jwt('anon'),kind:'anon',
   });
+  writeBuild(directory,'wrong-receipt',{date:10,release:65,receiptRelease:64});
+  writeBuild(directory,'unsupported',{date:11,release:66});
   assert.equal(readFileSync(path.join(expected.build,'.env.local'),'utf8'), expected.env);
   writeBuild(directory,'newest-valid',{date:8,url:'https://new.example.com/'});
   assert.deepEqual(readDesktopAccountConnection({localAppData:directory}), {

@@ -56,7 +56,7 @@ function Find-CompletedBuildConfig {
     $directory = Join-Path $env:LOCALAPPDATA 'DentAYA\Builds'
     if (-not (Test-Path -LiteralPath $directory -PathType Container)) { return }
     $receipts = @(
-        Get-ChildItem -LiteralPath $directory -Directory -Filter 'rc64-*' | ForEach-Object {
+        Get-ChildItem -LiteralPath $directory -Directory -Filter 'rc6?-*' | Where-Object { $_.Name -match '^rc6[45]-' } | ForEach-Object {
             $receipt = Join-Path $_.FullName 'dist-desktop\latest-build.json'
             if (Test-Path -LiteralPath $receipt -PathType Leaf) { Get-Item -LiteralPath $receipt }
         }

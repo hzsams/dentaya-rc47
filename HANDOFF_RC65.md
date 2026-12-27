@@ -1,0 +1,48 @@
+# DentAYA 1.0.0-rc.65 geliştirme devri
+
+## Kaynak ve durum
+
+- Masaüstü deposu [hzsams/dentaya-rc47](https://github.com/hzsams/dentaya-rc47/tree/codex/rc65-masaustu-cad), dal `codex/rc65-masaustu-cad`. Başlangıç noktası `codex/rc64-cad-is-merkezi` dalındaki `4519eea682cdaacf66ae632e66ea039ccede5585`. RC64 dalı ve internet sitesi korunuyor.
+- Önceki devir kayıtları ve `HANDOFF_RC64.md` incelendi. `DentAYA_RC65_Master_Prompt_v2.md` erişilebilen dosyalarda bulunamadı. Çalışma, kullanıcının mesajındaki kapsam ve mevcut proje kurallarıyla yürütüldü. Eksik belgenin kabul maddeleri açık kalıyor.
+- Geliştirme adayıdır. Üretim veritabanına değişiklik uygulanmadı. Gerçek kurum hesabı, hasta verisi, cihaz erişimi veya üretim yetkisi kullanılmadı. Canlı klinik doğrulama yapılmadı.
+
+## CAD ve yüzey bütünlüğü
+
+CAD İş Merkezi, kurum kapsamında vaka aramayı, teslim tarihi ve durum filtrelerini, ok tuşlarıyla seçimi ve açık bir komutla yeni proje başlatmayı destekler. Ctrl+F aramaya, F8 model odaklı görünüme geçer. Altı kamera yönü için doğrudan komutlar vardır. Tasarım ve SCAN kendi başlıklarını kullanır. Kaydet ve çık başarısız olursa çalışma korunur ve yeniden deneme sunulur. Bozuk bir kaydın üstüne boş bir proje yazılmamalıdır. Form düzenlemesi, geri alma, yerel kurtarma ve dışa aktarma sınırları korunur.
+
+- `src/lib/cad-scan-surface.ts` büyük STL verisinde aynı koordinattaki köşeleri indeksler. Yakın ancak farklı noktaları birleştirmez. Mevcut PLY indeksleri, renk ve UV ayrımları korunur. Çizim, kesit ve en yakın yüzey araması bütün üçgenleri kullanır. İndeksli yüzey ve BVH aynı konum ve üçgen dizilerini paylaşır.
+- `npm run verify:cad-dense` beş gerçek STL dosyasını ayrı süreçlerde okur. Her üçgen köşesini kaynakla karşılaştırır, BVH yapraklarında her yüzün tek kez bulunduğunu sınar, yüz merkezlerini ve düzlem kesitlerini kontrol eder. 608 için üç yükleme ve temizleme turu vardır. [Ham Linux ölçümleri](verification/RC65/cad-dense-linux.json) Node.js sürecini ölçer. Bunlardan ekran kartı belleği veya Windows performansı çıkarılamaz.
+
+| Tarama | Kaynak ve BVH yüzleri | Tekil köşeler | Kesit parçaları |
+| --- | ---: | ---: | ---: |
+| 601 | 695.206 | 347.577 | 690 |
+| 602 | 669.912 | 334.938 | 704 |
+| 605 | 351.517 | 175.657 | 640 |
+| 606 | 499.284 | 249.566 | 701 |
+| 608 | 905.782 | 452.833 | 1.043 |
+
+608 için konum, normal ve indeks toplamı 21.737.376 bayt. Üç tur sonunda kalan ArrayBuffer miktarı her seferinde 4.352.039 bayt, süreç tepe RSS değeri 412.416 KiB oldu. İlk RC65 tarayıcı testinde WebGL üçgen çağrısı ve analiz yüz sayısı 905.782 olarak ölçüldü. İş Merkezi testinde kayıt hatası, tekrar deneme, klavye, F8 ve kurum engeli sınandı.
+
+Anatomik başlangıç formlarında tüberkül, sırt, omuz ve kesici kenarlar diş grubuna göre düzenlendi. Önceden işlenmiş geometri otomatik olarak yeniden üretilmez. `npm run verify:cad-restoration` 72 ağı, 144 varyantı, 16 ayna çiftini ve 36 yerleştirmeyi sınadı. İç uyum, gerçek kapanış, hasta güvenliği ve imalat onayı bu geometri testlerinin kapsamı dışındadır. Diş Tanımı yalnız `/tooth-setup-preview` adresinde ayrı prototiptir. Onay alınmadan iş akışına bağlanmamalıdır.
+
+## Çalışma alanları
+
+- Klinik gün seçimi randevu takvimine aktarılır. Hasta arama, tarama filtresi, sıralama, kayıt pencerelerinde odak ve tekrar deneme, vaka yetkisi ve seçilen vakaya bağlı finans düzenlendi. Ayrı para birimleri karıştırılmaz.
+- Laboratuvarda kabul, tasarım, üretim ve sevk listeleri ile CAD geçişleri ayrıldı. Akademik alanda FDI ve STL filtresi, klavye ve gerçek dosya önizleme var. SCAN, karşılaştırma ve eğitim görünümlerinde hareket yokken sürekli çizim azaltıldı. Önizleme yönü yalnız kamerayı etkiler.
+- Lojistikte klavye seçimi ve teslim kanıtının yinelenmesini engelleyen kontroller var. Rol kontrolleri SQL kurallarına göre istemciye yansıtıldı. Veritabanı yetki denetimleri yürürlüktedir.
+- Tarayıcıdaki sentetik hesap testinde kayıt, oturum açma, şifre yenileme, pencereye özel ve kalıcı oturum, davet, kurum geçişi ve yanıt vermeyen kimlik hizmeti sırasında kurye çıkışı sınandı. Üretim kimlik hizmetinin erişilebilirliği ayrıca doğrulanmalıdır.
+
+## AYA Intelligence
+
+Yerel çıkarım, ayrı bellek görevi, açık kullanıcı talebi ve tıklama gerektiren modül önerileri korunur. Kısmi işlem etiketleri gösterilmez. Klinik kayıt ve CAD değişikliği kendiliğinden yapılmaz. Bellek yaması sadece önceki çalışma belleği ve son kullanıcı iletisiyle değerlendirilir. Deneme modelinin ağırlıkları uygulamaya eklenmedi. Model indirilemezse veya çalışmazsa uygulama hatayı göstermelidir.
+
+Gerçek GGUF ve llama.cpp ile yapılan ara koşularda küçük model bazen kimlik ve serbest anlatımda, 4B deneme modeli ise bellek çıkarımında hata verdi. Yerel çıkarımın çalışması anlamsal kabul için yeterli değildir. `scripts/verify-aya-native.cjs` sonuçları ve `semanticReview.signals` birlikte incelenmelidir.
+
+## Derleme, kanıt ve geri dönüş
+
+1. Kaynak arşivini yeni klasöre çıkarın. Bütünlük denetimi için `node scripts/verify-source-integrity.mjs`, kaynak için `npm run verify` kullanın. CMD dosyasının satır sonları korunmalıdır.
+2. Windows üzerinde Node.js 22.12+ ve npm 11+ gerekir. Tek giriş `DENTAYA_GUNCELLE_DERLE.cmd`. Dosyaları yeni bir yerel derleme klasörüne alır. Kurum bağlantısı için çalışma kopyasındaki geçerli `.env.local` dosyası veya dosya seçimi kullanılır. Anahtarları paylaşmayın. Kurulumu açmadan önce mevcut çalışmayı kaydedip uygulamayı kapatın.
+3. GitHub Actions dal çıktısı `DentAYA-RC65-Windows-x64`, kurucu `DentAYA-Setup-1.0.0-rc.65.exe`. Kurum anahtarı pakete gömülmez. Geçerli RC64/RC65 tamamlanmış yerel derleme kaydı varsa bağlantı oradan yüklenebilir. İlk kurulumda bağlantı ayarı olmayan bir bilgisayarda hesap hizmeti yapılandırılmalıdır.
+4. Windows onayı için aynı Git commit kimliğini belirten `windows-build-receipt.json`, `desktop-smoke-report.json`, `windows-install-smoke.json` ve `SHA256SUMS.txt` dosyalarını denetleyin. Başarılı bir dal derlemesi tek başına imza veya üretim onayı sağlamaz.
+5. [RC64 görüntüleri](verification/RC65/before) ve [RC65 görüntüleri](verification/RC65/after) eşleşen örneklerdir. Kurum ve kişi adları sentetiktir. STL verisi [ProsthoObjects3D, Tehran University of Medical Sciences](https://doi.org/10.5281/zenodo.18488594), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kaynak STL dosyaları değiştirilmemiştir. Görseller farklı kamera ve ışık ayarlarıyla alınmıştır. Anatomi karşılaştırmasında sabit kamera ve ışık kullanılır.
+6. Geri dönüş için önce açık projeleri kaydedin, yerel kurtarma kopyaları ile kullanıcı verisini yedekleyin. RC64 kurucusunu ve önceki tamamlanmış derleme klasörünü saklayın. Uygulama verilerini, kullanıcı profilini veya veritabanını silmeyin. RC65 ile işlenen bir tasarımın RC64 içinde açılabilirliğini önce kopyası üzerinde denetleyin.

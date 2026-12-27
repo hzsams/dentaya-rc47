@@ -19,7 +19,7 @@ export const desktopCourierFixture = Object.freeze({
   organizationId: courierOrganization.id,
   userId: courierUser.id,
   driverId: courierDriver.id,
-  tracking: 'DYA-RC64-WIN-001',
+  tracking: 'DYA-RC65-WIN-001',
 });
 
 async function readPayload(request) {
@@ -33,7 +33,7 @@ async function readPayload(request) {
 
 export async function prepareRecoveredAccountFixture(localAppData) {
   const key = 'sb_publishable_desktop-smoke-fixture-rc64';
-  const version = '1.0.0-rc.64';
+  const version = '1.0.0-rc.65';
   const desktopOrigin = 'http://127.0.0.1:3210';
   const redirect = `${desktopOrigin}/workspace-entry`;
   const calls = {requests: 0, browserPreflights: 0, validRequests: 0};
@@ -152,7 +152,7 @@ export async function prepareRecoveredAccountFixture(localAppData) {
     server.closeAllConnections();
   });
   try {
-    const build = path.join(localAppData, 'DentAYA', 'Builds', 'rc64-account-smoke');
+    const build = path.join(localAppData, 'DentAYA', 'Builds', 'rc65-account-smoke');
     const dist = path.join(build, 'dist-desktop');
     const output = path.join(dist, 'fixture-release');
     const installer = path.join(output, `DentAYA-Setup-${version}.exe`);

@@ -1,0 +1,158 @@
+{
+  "platform": "Linux x64",
+  "node": "24.22.3",
+  "tests": "npm run verify:cad-dense",
+  "source": "public/training-scans/provenance.json",
+  "samples": [
+    [
+      {
+        "id": "601",
+        "count": 695206,
+        "vertices": 347577,
+        "bvhTriangles": 695206,
+        "bvhNodes": 82697,
+        "sectionSegments": 690,
+        "preview": [
+          0.298142396999972,
+          -0.3770624432646704,
+          0.8768894029410941
+        ],
+        "bufferBytes": 16684320,
+        "rssBytes": 175779840,
+        "arrayBufferBytes": 24512373,
+        "peakRssKiB": 221068,
+        "milliseconds": 2162,
+        "retainedArrayBufferBytes": 4352039,
+        "retainedHeapBytes": 11151056
+      }
+    ],
+    [
+      {
+        "id": "602",
+        "count": 669912,
+        "vertices": 334938,
+        "bvhTriangles": 669912,
+        "bvhNodes": 80469,
+        "sectionSegments": 704,
+        "preview": [
+          0.298142396999972,
+          -0.3770624432646704,
+          0.8768894029410941
+        ],
+        "bufferBytes": 16077456,
+        "rssBytes": 162422784,
+        "arrayBufferBytes": 23779039,
+        "peakRssKiB": 211624,
+        "milliseconds": 2182,
+        "retainedArrayBufferBytes": 4352039,
+        "retainedHeapBytes": 11168224
+      }
+    ],
+    [
+      {
+        "id": "605",
+        "count": 351517,
+        "vertices": 175657,
+        "bvhTriangles": 351517,
+        "bvhNodes": 42585,
+        "sectionSegments": 640,
+        "preview": [
+          0.298142396999972,
+          -0.3770624432646704,
+          -0.8768894029410941
+        ],
+        "bufferBytes": 8433972,
+        "rssBytes": 139812864,
+        "arrayBufferBytes": 14543580,
+        "peakRssKiB": 169672,
+        "milliseconds": 1509,
+        "retainedArrayBufferBytes": 4352039,
+        "retainedHeapBytes": 11127608
+      }
+    ],
+    [
+      {
+        "id": "606",
+        "count": 499284,
+        "vertices": 249566,
+        "bvhTriangles": 499284,
+        "bvhNodes": 59545,
+        "sectionSegments": 701,
+        "preview": [
+          0.298142396999972,
+          -0.3770624432646704,
+          0.8768894029410941
+        ],
+        "bufferBytes": 11980992,
+        "rssBytes": 153792512,
+        "arrayBufferBytes": 18829435,
+        "peakRssKiB": 194352,
+        "milliseconds": 1658,
+        "retainedArrayBufferBytes": 4352039,
+        "retainedHeapBytes": 11196600
+      }
+    ],
+    [
+      {
+        "id": "608",
+        "count": 905782,
+        "vertices": 452833,
+        "bvhTriangles": 905782,
+        "bvhNodes": 109179,
+        "sectionSegments": 1043,
+        "preview": [
+          0.298142396999972,
+          -0.3770624432646704,
+          -0.8768894029410941
+        ],
+        "bufferBytes": 21737376,
+        "rssBytes": 209698816,
+        "arrayBufferBytes": 30618309,
+        "peakRssKiB": 204784,
+        "milliseconds": 2802,
+        "retainedArrayBufferBytes": 4352039,
+        "retainedHeapBytes": 11373144
+      },
+      {
+        "id": "608",
+        "count": 905782,
+        "vertices": 452833,
+        "bvhTriangles": 905782,
+        "bvhNodes": 109179,
+        "sectionSegments": 1043,
+        "preview": [
+          0.298142396999972,
+          -0.3770624432646704,
+          -0.8768894029410941
+        ],
+        "bufferBytes": 21737376,
+        "rssBytes": 410378240,
+        "arrayBufferBytes": 140218031,
+        "peakRssKiB": 400760,
+        "milliseconds": 2731,
+        "retainedArrayBufferBytes": 4352039,
+        "retainedHeapBytes": 11358008
+      },
+      {
+        "id": "608",
+        "count": 905782,
+        "vertices": 452833,
+        "bvhTriangles": 905782,
+        "bvhNodes": 109179,
+        "sectionSegments": 1043,
+        "preview": [
+          0.298142396999972,
+          -0.3770624432646704,
+          -0.8768894029410941
+        ],
+        "bufferBytes": 21737376,
+        "rssBytes": 422313984,
+        "arrayBufferBytes": 140218031,
+        "peakRssKiB": 412416,
+        "milliseconds": 2003,
+        "retainedArrayBufferBytes": 4352039,
+        "retainedHeapBytes": 10788880
+      }
+    ]
+  ]
+}

@@ -11,6 +11,7 @@ on:
       - 'codex/rc64-cad-calismasi'
       - 'codex/rc64-masaustu-arayuzleri'
       - 'codex/rc64-cad-is-merkezi'
+      - 'codex/rc65-masaustu-cad'
     tags:
       - 'v1.0.0-rc.*'
   workflow_dispatch:
@@ -37,7 +38,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 45
     env:
-      DENTAYA_DESKTOP_ACCOUNT_MODE: ${{ (github.ref == 'refs/heads/codex/rc64-account-recovery' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' || github.ref == 'refs/heads/codex/rc64-cad-calismasi' || github.ref == 'refs/heads/codex/rc64-masaustu-arayuzleri' || github.ref == 'refs/heads/codex/rc64-cad-is-merkezi') && 'recovered' || inputs.connected_accounts && 'connected' || 'offline' }}
+      DENTAYA_DESKTOP_ACCOUNT_MODE: ${{ (github.ref == 'refs/heads/codex/rc64-account-recovery' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' || github.ref == 'refs/heads/codex/rc64-cad-calismasi' || github.ref == 'refs/heads/codex/rc64-masaustu-arayuzleri' || github.ref == 'refs/heads/codex/rc64-cad-is-merkezi' || github.ref == 'refs/heads/codex/rc65-masaustu-cad') && 'recovered' || inputs.connected_accounts && 'connected' || 'offline' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
@@ -112,6 +113,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/verify-windows-ci-source.mjs --commit $env:GITHUB_SHA --ref $env:GITHUB_REF
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install, run and uninstall on a disposable Windows runner
+        if: github.ref == 'refs/heads/codex/rc65-masaustu-cad'
+        env:
+          DENTAYA_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: node scripts/verify-windows-install.mjs
       - name: Summarize exact-source Windows verification
         shell: pwsh
         run: |
@@ -127,13 +133,14 @@ jobs:
           ) | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          name: ${{ github.ref == 'refs/heads/codex/rc64-cad-is-merkezi' && 'DentAYA-RC64-CAD-Is-Merkezi' || github.ref == 'refs/heads/codex/rc64-masaustu-arayuzleri' && 'DentAYA-RC64-Masaustu-Arayuzleri' || github.ref == 'refs/heads/codex/rc64-cad-calismasi' && 'DentAYA-RC64-CAD-Calisma-Alani' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' && 'DentAYA-RC64-Kurye-Onarimi' || github.ref == 'refs/heads/codex/rc64-account-recovery' && 'DentAYA-RC64-Hesap-Onarimi' || inputs.connected_accounts && 'verified-windows-installer-connected' || 'verified-windows-installer' }}
+          name: ${{ github.ref == 'refs/heads/codex/rc65-masaustu-cad' && 'DentAYA-RC65-Windows-x64' || github.ref == 'refs/heads/codex/rc64-cad-is-merkezi' && 'DentAYA-RC64-CAD-Is-Merkezi' || github.ref == 'refs/heads/codex/rc64-masaustu-arayuzleri' && 'DentAYA-RC64-Masaustu-Arayuzleri' || github.ref == 'refs/heads/codex/rc64-cad-calismasi' && 'DentAYA-RC64-CAD-Calisma-Alani' || github.ref == 'refs/heads/codex/rc64-kurye-onarimi' && 'DentAYA-RC64-Kurye-Onarimi' || github.ref == 'refs/heads/codex/rc64-account-recovery' && 'DentAYA-RC64-Hesap-Onarimi' || inputs.connected_accounts && 'verified-windows-installer-connected' || 'verified-windows-installer' }}
           overwrite: true
           path: |
             ci-artifacts/windows-release/DentAYA-Setup-*.exe
             ci-artifacts/windows-release/SHA256SUMS.txt
             ci-artifacts/windows-release/windows-build-receipt.json
             ci-artifacts/windows-release/desktop-smoke-report.json
+            ci-artifacts/windows-release/windows-install-smoke.json
           if-no-files-found: error
           retention-days: 14
 
@@ -145,7 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON((github.ref == 'refs/heads/codex/rc64-phase1' || github.ref == 'refs/heads/codex/rc62-guncel-kaynak') && '["baseline","candidate"]' || '["baseline"]') }}
+        model: ${{ fromJSON((github.ref == 'refs/heads/codex/rc65-masaustu-cad' || github.ref == 'refs/heads/codex/rc64-phase1' || github.ref == 'refs/heads/codex/rc62-guncel-kaynak') && '["baseline","candidate"]' || '["baseline"]') }}
     env:
       AYA_NATIVE_PROFILE: ${{ matrix.model }}
     steps:

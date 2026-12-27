@@ -5,8 +5,7 @@ const path = require('node:path');
 const {parseEnv} = require('node:util');
 const {normalizeDesktopAccountConnection} = require('./account-public-config.cjs');
 
-const version = '1.0.0-rc.64';
-const installerName = `DentAYA-Setup-${version}.exe`;
+const supportedBuilds = new Map([['rc64', '1.0.0-rc.64'], ['rc65', '1.0.0-rc.65']]);
 const maxConfigBytes = 128 * 1024;
 
 function isWithin(parent, candidate) {
@@ -20,7 +19,8 @@ function readSmallFile(file) {
     return {contents: fs.readFileSync(file, 'utf8'), modified: stat.mtimeMs};
 }
 
-function readCompletion(build) {
+function readCompletion(build, version) {
+    const installerName = `DentAYA-Setup-${version}.exe`;
     const dist = path.join(build, 'dist-desktop');
     if (!fs.lstatSync(dist).isDirectory()) return null;
     const receipt = readSmallFile(path.join(dist, 'latest-build.json'));
@@ -57,9 +57,10 @@ function readDesktopAccountConnection({localAppData = process.env.LOCALAPPDATA} 
     }
     const recent = [];
     for (const entry of entries) {
-        if (!entry.isDirectory() || !entry.name.startsWith('rc64-')) continue;
+        const version = supportedBuilds.get(entry.name.slice(0, entry.name.indexOf('-')));
+        if (!entry.isDirectory() || !version || !entry.name.includes('-')) continue;
         try {
-            const completed = readCompletion(path.join(buildsPath, entry.name));
+            const completed = readCompletion(path.join(buildsPath, entry.name), version);
             if (completed) recent.push(completed);
         } catch { /* Ignore incomplete and unreadable builds. */ }
     }
