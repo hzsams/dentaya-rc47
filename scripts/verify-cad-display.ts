@@ -25,6 +25,10 @@ const [ambient,key,rim,fill]=scene.children as [THREE.HemisphereLight,THREE.Dire
 assert.equal(applyLighting('technical','natural',rotation),'technical');
 assert.deepEqual([ambient.intensity,key.intensity,rim.intensity,fill.intensity],[1.8,2.7,1.1,.75]);
 const technicalKey=key.position.clone();
+const technicalFill=fill.position.clone(), underside=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
+applyLighting('technical','natural',underside);
+assert.ok(fill.position.distanceTo(technicalFill.applyQuaternion(underside))<1e-6,'The shaded view lights the underside without moving geometry');
+assert.ok(key.position.equals(technicalKey));
 assert.equal(applyLighting('natural','natural',rotation),'studio');
 assert.ok(ambient.intensity<key.intensity,'A directional key preserves shape cues over the fill');
 const studioKey=key.position.clone();
@@ -35,5 +39,6 @@ for (const view of ['section','thickness','contact','undercut','wireframe']) {
  assert.equal(applyLighting('natural',view,rotation),'technical');
  assert.deepEqual(key.position.toArray(), technicalKey.toArray());
  assert.equal(key.color.getHex(),0xffffff);
+ assert.deepEqual(fill.position.toArray(),[0,-5,3], "Inspection lighting must be independent of the previous view");
 }
 console.log('PASS: per-layer visibility, opacity bounds/depth, geometry unchanged, shared jaw coordinates, context click threshold and inspection lighting.');

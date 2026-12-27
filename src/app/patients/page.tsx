@@ -115,7 +115,7 @@ export default function PatientsPage() {
     const caseSubmitLock = useRef(false);
     const caseRequestId = useRef<RequestIdentity | null>(null);
     const activeScope = useRef("");
-    const patientLoadVersion = useRef(0);
+    const patientLoadVersion = useRef<symbol | null>(null);
     const patientDirty = showCreate && JSON.stringify(form) !== JSON.stringify(EMPTY_PATIENT);
     const [caseInitial, setCaseInitial] = useState<CaseForm>(EMPTY_CASE);
     const caseDirty = Boolean(casePatient) && JSON.stringify(caseForm) !== JSON.stringify(caseInitial);
@@ -176,8 +176,12 @@ export default function PatientsPage() {
             setLoading(false);
         }
         void init();
-        return () => { active = false; activeScope.current = ""; patientLoadVersion.current++; if (channel)
-            void supabase.removeChannel(channel); };
+        return () => {
+            active = false;
+            activeScope.current = "";
+            patientLoadVersion.current = null;
+            if (channel) void supabase.removeChannel(channel);
+        };
     }, [router]);
     useEffect(() => {
         function recover() {
@@ -190,7 +194,8 @@ export default function PatientsPage() {
         return () => window.removeEventListener("dentaya-network-restored", recover);
     }, [org, canEdit]);
     async function loadPatients(org: Organization) {
-        const version = ++patientLoadVersion.current;
+        const version = Symbol();
+        patientLoadVersion.current = version;
         const current = () => activeScope.current === org.id && version === patientLoadVersion.current;
         const { data, error } = await supabase.from("patients")
             .select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at")

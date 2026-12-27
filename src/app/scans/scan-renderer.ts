@@ -5,6 +5,7 @@ import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js
 export function mountScanRenderer(container: HTMLElement, renderer: THREE.WebGLRenderer,
     controls: OrbitControls, scene: THREE.Scene, camera: THREE.PerspectiveCamera, refreshTheme: () => void) {
     let pending = 0, disposed = false;
+    Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%" });
     function request() {
         if (!disposed && !pending && !document.hidden) pending = requestAnimationFrame(draw);
     }
@@ -13,6 +14,8 @@ export function mountScanRenderer(container: HTMLElement, renderer: THREE.WebGLR
         if (disposed || document.hidden) return;
         controls.update();
         renderer.render(scene, camera);
+        const triangles = String(renderer.info.render.triangles);
+        if (renderer.domElement.dataset.renderedFaces !== triangles) renderer.domElement.dataset.renderedFaces = triangles;
         if (controls.autoRotate) request();
     }
     function visibility() {

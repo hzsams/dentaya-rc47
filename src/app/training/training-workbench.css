@@ -84,7 +84,7 @@
 .training-workbench .training-view-tools label { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; font-size: 12px; }
 .training-workbench .training-view-tools input { max-width: 92px; width: 100%; padding: 0; accent-color: var(--dy-accent); }
 .training-workbench .training-canvas {
-    height: clamp(300px, calc(100dvh - 330px), 980px);
+    height: max(300px, calc(100dvh - 260px));
     background: #262a2d;
     overflow: hidden;
 }

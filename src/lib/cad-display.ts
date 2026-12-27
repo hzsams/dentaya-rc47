@@ -40,7 +40,6 @@ export function createCadLighting(scene: THREE.Scene) {
    if (!studio) {
     key.position.set(4, 7, 5);
     rim.position.set(-6, 2, -4);
-    fill.position.set(0, -5, 3);
    }
   }
   if (studio) {
@@ -49,6 +48,12 @@ export function createCadLighting(scene: THREE.Scene) {
    key.position.set(-5, 6, 5).applyQuaternion(cameraRotation);
    rim.position.set(5, 1, -4).applyQuaternion(cameraRotation);
    fill.position.set(1, -3, 4).applyQuaternion(cameraRotation);
+  }
+  if (!studio) {
+   // The key and rim stay fixed for repeatable inspection. In the neutral
+   // shaded view, fill the side facing the user even for inverted arches.
+   fill.position.set(0, -5, 3);
+   if (view === 'natural') fill.position.set(1, -2, 5).applyQuaternion(cameraRotation);
   }
   return studio ? 'studio' : 'technical';
  };

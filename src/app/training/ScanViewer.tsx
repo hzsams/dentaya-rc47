@@ -4,6 +4,8 @@ import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { mountScanRenderer } from "@/app/scans/scan-renderer";
+import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 export default function ScanViewer({ path, arch = 'upper' }: {
@@ -17,6 +19,7 @@ export default function ScanViewer({ path, arch = 'upper' }: {
     } | null>(null);
     const host = useRef<HTMLDivElement>(null), controls = useRef<{
         mesh: THREE.Mesh;
+        request: () => void;
         fit: () => void;
         opposite: () => void;
     } | null>(null);
@@ -37,7 +40,8 @@ export default function ScanViewer({ path, arch = 'upper' }: {
             setMessage('WebGL kullanılamıyor');
             return;
         }
-        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
         host.current.appendChild(renderer.domElement);
         const orbit = new OrbitControls(camera, renderer.domElement);
         orbit.enableDamping = true;
@@ -45,20 +49,10 @@ export default function ScanViewer({ path, arch = 'upper' }: {
         scene.add(ambient);
         const light = new THREE.DirectionalLight(0xffffff, 3);
         light.position.set(30, -40, 90);
-        scene.add(light);
+        camera.add(light);
+        scene.add(camera);
         let mesh: THREE.Mesh | null = null;
-        const resize = () => {
-            if (!host.current)
-                return;
-            const { width, height } = host.current.getBoundingClientRect();
-            renderer.setSize(width, height);
-            camera.aspect = width / Math.max(height, 1);
-            camera.updateProjectionMatrix();
-        };
-        const observer = new ResizeObserver(resize);
-        observer.observe(host.current);
-        resize();
-        renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera); });
+        const frame = mountScanRenderer(host.current, renderer, orbit, scene, camera, () => {});
         setStats(null);
         setMessage('Gerçek STL taraması yükleniyor…');
         setWire(false);
@@ -72,24 +66,33 @@ export default function ScanViewer({ path, arch = 'upper' }: {
                 if (!alive)
                     return;
                 const geometry = new STLLoader().parse(buffer);
-                const pos = geometry.getAttribute('position');
-                if (!pos || pos.count < 3)
-                    throw Error('Geçerli üçgen bulunamadı.');
-                for (let i = 0; i < pos.array.length; i++)
-                    if (!Number.isFinite(pos.array[i])) {
-                        geometry.dispose();
-                        throw Error('Modelde geçersiz koordinat var.');
-                    }
+                const triangles = prepareScanSurface(geometry);
                 geometry.computeBoundingBox();
                 const box = geometry.boundingBox!, center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
                 geometry.translate(-center.x, -center.y, -center.z);
-                geometry.computeVertexNormals();
+                const preview = scanPreviewDirection(geometry) ?? new THREE.Vector3(0, .85, arch === "lower" ? 1.05 : -1.05).normalize();
                 mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xd8dfdd, roughness: .67, metalness: .03, side: THREE.DoubleSide }));
                 scene.add(mesh);
-                const fit = () => { const r = Math.max(size.length(), 1); camera.position.set(0, r * .85, arch === 'lower' ? r * 1.05 : -r * 1.05); camera.near = r / 1000; camera.far = r * 20; camera.updateProjectionMatrix(); orbit.target.set(0, 0, 0); orbit.update(); };
-                controls.current = { mesh, fit, opposite: () => { camera.position.negate(); orbit.update(); } };
+                const fit = () => {
+                    const r = Math.max(size.length() / 2, 1);
+                    const halfFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect));
+                    camera.position.copy(preview).multiplyScalar(1.02 * r / Math.sin(halfFov));
+                    camera.near = r / 1000;
+                    camera.far = Math.max(r * 20, camera.position.length() + 2 * r);
+                    camera.updateProjectionMatrix();
+                    orbit.target.set(0, 0, 0);
+                    orbit.update();
+                    frame.request();
+                };
+                controls.current = {
+                    mesh, fit, request: frame.request,
+                    opposite: () => {
+                        camera.position.sub(orbit.target).negate().add(orbit.target);
+                        orbit.update();
+                    }
+                };
                 fit();
-                setStats({ triangles: pos.count / 3, dimensions: [size.x, size.y, size.z] });
+                setStats({ triangles, dimensions: [size.x, size.y, size.z] });
                 setMessage("");
             }
             catch (e) {
@@ -101,8 +104,7 @@ export default function ScanViewer({ path, arch = 'upper' }: {
             alive = false;
             abort.abort();
             controls.current = null;
-            observer.disconnect();
-            renderer.setAnimationLoop(null);
+            frame.dispose();
             orbit.dispose();
             if (mesh) {
                 mesh.geometry.dispose();
@@ -122,6 +124,7 @@ export default function ScanViewer({ path, arch = 'upper' }: {
             mat.depthWrite = opacity === 100;
             mat.needsUpdate = true;
             m.visible = opacity > 0;
+            controls.current?.request();
         }
     }, [wire, opacity]);
     return <UiNode as="section" className="training-viewer">

@@ -267,6 +267,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [workspacePreferences]);
     function applyWorkspaceDisplay() {
+        redrawRef.current = true;
         const p = workspacePreferencesRef.current;
         if (gridRef.current)
             gridRef.current.visible = p.grid;
@@ -1495,7 +1496,6 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         let frame = 0;
         let animating = false;
         let previousLighting = '';
-        let lastDraw = -Infinity;
         const invalidate = () => { redrawRef.current = true; };
         const events = ['pointermove','pointerdown','pointerup','pointerleave','pointercancel','wheel'] as const;
         for (const name of events) renderer.domElement.addEventListener(name, invalidate, true);
@@ -1520,15 +1520,14 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             }
             else
                 controls.update();
-            // OrbitControls invalidates while damping. A low-rate refresh also
-            // picks up imperative scene mutations made outside input handlers.
-            const now = performance.now();
-            if (!redrawRef.current && !motion && now - lastDraw < 1000) {
+            // Resting scans have no time-dependent content. In particular, a
+            // software renderer may need more than a second for a 4K frame.
+            // Redrawing on a timer can keep a heavy scene permanently busy.
+            if (!redrawRef.current && !motion) {
                 frame = requestAnimationFrame(animate);
                 return;
             }
             redrawRef.current = false;
-            lastDraw = now;
             const lighting = updateLighting(settingsRef.current.render_palette, viewModeRef.current, camera.quaternion);
             if (lighting !== previousLighting) {
                 previousLighting = lighting;
@@ -2134,6 +2133,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         emitHistoryState();
     }
     function syncVisualSettings() {
+        redrawRef.current = true;
         const sourceMesh = sourceMeshRef.current;
         const designMesh = designMeshRef.current;
         const shellMesh = shellMeshRef.current;
@@ -2169,6 +2169,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         applyViewMode();
     }
     function applyViewMode() {
+        redrawRef.current = true;
         const designMesh = shellMeshRef.current ?? designMeshRef.current;
         const sourceMesh = sourceMeshRef.current;
         if (!designMesh)
@@ -2351,6 +2352,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         applyViewMode();
     }
     function drawMargin(points: CadPoint[]) {
+        redrawRef.current = true;
         const group = markerGroupRef.current;
         if (!group)
             return;
@@ -2378,6 +2380,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         }
     }
     function drawMeasurements(values: CadMeasurement[]) {
+        redrawRef.current = true;
         const group = measureGroupRef.current;
         if (!group)
             return;
@@ -2389,6 +2392,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         }
     }
     function drawConnectors(connectors: CadConnector[]) {
+        redrawRef.current = true;
         const group = connectorGroupRef.current;
         if (!group)
             return;
@@ -2429,6 +2433,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         playExperienceCue('view');
     }
     function moveCamera(position: THREE.Vector3, target: THREE.Vector3, animated: boolean) {
+        redrawRef.current = true;
         const camera = cameraRef.current, controls = controlsRef.current;
         if (!camera || !controls)
             return;
