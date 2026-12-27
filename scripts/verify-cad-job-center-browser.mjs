@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const base = process.env.DENTAYA_DESKTOP_BASE_URL ?? 'http://127.0.0.1:3078';
+const dense = process.env.DENTAYA_SMALL_SCAN !== '1';
+const scanFile = dense ? '608.stl' : 'DentAYA_DemoScan_New.stl';
+const scanPath = (dense ? '/training-scans/' : '/demo-scans/') + scanFile;
+const faceCount = dense ? (await readFile(path.resolve('public' + scanPath))).readUInt32LE(80) : null;
 const evidence = process.env.DENTAYA_SCREENSHOT_DIR;
 const runtime = process.env.DENTAYA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(runtime ? pathToFileURL(runtime).href : 'playwright');
@@ -28,6 +32,17 @@ async function seed(context, type) {
     const organization = type === 'laboratory' ? { id: labId, name: 'Örnek Dental Laboratuvar', org_type: type } : { id: clinicId, name: 'Örnek Klinik', org_type: type };
     await context.addInitScript(({ base, user }) => {
         if (location.origin !== base) return;
+        // Record actual GPU draw calls, independently of the application's
+        // triangle counters. A renderer that silently skips faces must fail.
+        const prototype = window.WebGL2RenderingContext.prototype;
+        window.__scanDraws = new Set();
+        for (const method of ['drawElements','drawArrays']) {
+            const draw = prototype[method];
+            prototype[method] = function(...args) {
+                if (args[0] === this.TRIANGLES) window.__scanDraws.add(args[method==='drawElements'?1:2]);
+                return draw.apply(this, args);
+            };
+        }
         const exp = Math.floor(Date.now() / 1000) + 7200;
         const token = btoa(JSON.stringify({ sub: user.id, exp, aud: 'authenticated' }));
         localStorage.setItem('sb-127-auth-token', JSON.stringify({ user, access_token: `eyJhbGciOiJIUzI1NiJ9.${token}.fixture`, refresh_token: 'fixture', expires_at: exp, token_type: 'bearer' }));
@@ -44,7 +59,7 @@ async function seed(context, type) {
         else if (table === 'organizations') data = [organization];
         else if (table === 'profiles') data = [{ id: userId, full_name: 'Örnek Teknisyen' }];
         else if (table === 'cases') {
-            readScopes.push({ organization: url.searchParams.get('lab_org_id'), projects: url.searchParams.get('projects.lab_org_id') });
+            readScopes.push({ organization: url.searchParams.get('lab_org_id'), projects: url.searchParams.get('projects.lab_org_id'), due: url.searchParams.get('due_date'), order: url.searchParams.get('order') });
             data = records.map(record => ({ ...record, projects: projects.get(record.id) ?? null }));
             if (url.searchParams.get('projects') === 'is.null') data = data.filter(record => !record.projects);
             if (url.searchParams.get('projects') === 'not.is.null') data = data.filter(record => record.projects);
@@ -62,7 +77,7 @@ async function seed(context, type) {
                 else if (current) { Object.assign(current, request.postDataJSON(), { updated_at: new Date().toISOString() }); data = [current]; }
             } else data = [...projects.values()].filter(project => !url.searchParams.has('case_id') || `eq.${project.case_id}` === url.searchParams.get('case_id'));
         } else if (table === 'scan_sessions' && url.searchParams.get('or')?.includes(savedCase)) {
-            data = [{ id: scanId, scan_ref: 'LAB-SCAN-05', case_id: savedCase, patient_id: patientId, arch: 'lower', file_name: 'DentAYA_DemoScan_New.stl', storage_bucket: 'public-demo', storage_path: '/demo-scans/DentAYA_DemoScan_New.stl', scan_origin: 'laboratory', scan_purpose: 'master_model', captured_at: timestamp }];
+            data = [{ id: scanId, scan_ref: 'LAB-SCAN-05', case_id: savedCase, patient_id: patientId, arch: 'lower', file_name: scanFile, storage_bucket: 'public-demo', storage_path: scanPath, scan_origin: 'laboratory', scan_purpose: 'master_model', captured_at: timestamp }];
         }
         if (Array.isArray(data)) {
             headers['content-range'] = data.length ? `0-${data.length - 1}/${data.length}` : '*/0';
@@ -74,7 +89,7 @@ async function seed(context, type) {
 
 async function screenshot(page, name) {
     if (!evidence) return;
-    await page.screenshot({ path: path.join(evidence, name + '.png'), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
+    await page.screenshot({ timeout:120000, path: path.join(evidence, name + '.png'), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
 }
 
 if (evidence) await mkdir(evidence, { recursive: true });
@@ -93,9 +108,27 @@ try {
     assert.equal(await page.locator('.desktop-titlebar').count(), 1);
     assert.equal(await page.locator('.cad-professional').count(), 0);
     assert.equal(writes.length, 0, 'Opening CAD lists work without creating a project');
-    await center.getByRole('button', { name: 'LAB-0137', exact: true }).click();
+    await page.keyboard.press('Control+f');
+    assert.equal(await center.getByRole('searchbox').evaluate(el=>document.activeElement===el), true);
+    const first = center.getByRole('button',{name:'LAB-0141',exact:true});
+    await first.focus();
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await center.getByRole('button',{name:'LAB-0137',exact:true}).getAttribute('aria-pressed'),'true');
+    await page.keyboard.press('Home');
+    assert.equal(await first.getAttribute('aria-pressed'),'true');
+    await center.getByText('36 anatomik kron',{exact:true}).first().click();
     assert.equal(await center.getByRole('link', { name: 'Tasarımı aç' }).getAttribute('href'), '/design?case=' + savedCase);
     await screenshot(page, 'DentAYA-CAD-Is-Merkezi-1920');
+    const overdue = center.getByRole('button',{ name:'Geciken',exact:true });
+    const overdueLoad = page.waitForRequest(req=>new URL(req.url()).searchParams.get('due_date')?.startsWith('lt.'));
+    await overdue.click();
+    await overdueLoad;
+    assert.equal(await overdue.getAttribute('aria-pressed'),'true');
+    await overdue.click();
+    const sortLoad = page.waitForRequest(req=>new URL(req.url()).searchParams.get('order')?.startsWith('due_date.asc'));
+    await center.getByRole('button',{name:'Termin'}).click();
+    await sortLoad;
+    assert.ok(readScopes.some(entry=>entry.due && entry.due.startsWith('lt.')));
     await center.getByRole('button', { name: 'Yeni tasarım', exact: true }).click();
     await center.getByRole('button', { name: 'LAB-0141', exact: true }).waitFor();
     assert.equal(await center.getByRole('button', { name: 'LAB-0137', exact: true }).count(), 0);
@@ -121,9 +154,33 @@ try {
     await center.getByRole('link', { name: 'Tasarımı aç' }).click();
     await page.waitForFunction(() => document.querySelector('[data-cad-render-state]')?.getAttribute('data-cad-render-state') &&
         JSON.parse(document.querySelector('[data-cad-render-state]').getAttribute('data-cad-render-state')).lower?.visible, undefined, { timeout: 60000 });
-    await screenshot(page, 'DentAYA-CAD-Tasarim-1920');
-    await page.setViewportSize({ width: 3840, height: 2160 });
-    await screenshot(page, 'DentAYA-CAD-Tasarim-3840');
+    const workbench = page.locator('.cad-professional');
+    const status = page.locator('[data-source-faces]');
+    await status.waitFor({state:'attached',timeout:75000});
+    if (dense) {
+        for (const key of ['source','render','analysis']) {
+            assert.equal(Number(await status.getAttribute('data-'+key+'-faces')),faceCount);
+        }
+        await page.waitForFunction(count=>window.__scanDraws.has(count*3),faceCount,{timeout:75000});
+    }
+    const cameraButtons = page.locator('.cad-camera-direct button');
+    assert.equal(await cameraButtons.count(),6);
+    for (const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]) {
+        await page.setViewportSize({width,height});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        const area = await page.locator('[data-cad-render-state] canvas').first().boundingBox();
+        assert.ok(area && area.width>width*.55 && area.height>height*.55);
+        assert.ok(await workbench.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await screenshot(page, 'DentAYA-CAD-'+(dense?'608':'Tasarim')+'-'+width);
+    }
+    await page.keyboard.press('F8');
+    await page.waitForSelector('main[data-focus-view="true"]');
+    assert.equal(await page.locator('.cad-object-panel').count(),0);
+    await screenshot(page,'DentAYA-CAD-Odak-3840');
+    await page.keyboard.press('F8');
+    await page.waitForSelector('main[data-focus-view="false"]');
+    await page.setViewportSize({width:1920,height:1080});
+    if (dense) console.log('PASS: each surface path and WebGL TRIANGLES draw contain '+faceCount+' faces.');
     assert.ok(readScopes.filter(scope => scope.projects).every(scope => scope.organization === `eq.${labId}` && scope.projects === `eq.${labId}`));
     await page.goto(base + '/design?case=' + badCase);
     await page.getByText('Bu vaka bulunamadı.', { exact: true }).waitFor();
@@ -145,7 +202,7 @@ try {
     await denied.locator('.dy-workspace-access [role=alert]').waitFor();
     assert.equal(await denied.locator('.cad-professional').count(), 0);
     assert.deepEqual(pageErrors, []);
-    console.log('PASS: scoped case register, saved/new modes, explicit project creation, missed-save guard, return to work list, loaded WebGL model at 1080p/4K, invalid case and clinic access. Backend intercepted.');
+    console.log('PASS: scoped case register, saved/new modes, explicit project creation, missed-save guard, return to work list, loaded WebGL model at 1080p/1440p/4K, F8, sort/filter and keyboard selection, invalid case and clinic access. Backend intercepted.');
 } finally {
     await browser.close();
 }

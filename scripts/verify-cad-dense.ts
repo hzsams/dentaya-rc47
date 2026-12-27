@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
-import { prepareScanSurface } from "@/lib/cad-scan-surface";
+import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { buildScanSpatialIndex } from "@/lib/cad-spatial-engine";
 import { nearestPointOnCadMesh } from "@/lib/cad-mesh-bvh";
 import { cadSectionContours } from "@/lib/cad-section-engine";
@@ -30,6 +30,8 @@ function exercise(id: string) {
     }
   }
   geometry.computeBoundingBox();
+  const preview = scanPreviewDirection(geometry);
+  assert.ok(preview && preview.z * (["605", "608"].includes(id) ? -1 : 1) > .8, "Frame the relief, not the base: " + id);
   const center = geometry.boundingBox!.getCenter(new THREE.Vector3());
   geometry.translate(-center.x, -center.y, -center.z);
   const { bvh, meshRecord } = buildScanSpatialIndex(geometry);
@@ -61,7 +63,7 @@ function exercise(id: string) {
   assert.ok(bufferBytes < count * 3 * 3 * 4 * 2, 'Indexed mesh smaller than raw STL position + normal buffers');
   const result = {
     id, count, vertices: positions.count, bvhTriangles: bvh.triangleOrder.length, bvhNodes: bvh.nodes.length,
-    sectionSegments:section.segmentCount, bufferBytes, rssBytes:process.memoryUsage().rss,
+    sectionSegments:section.segmentCount, preview: preview.toArray(), bufferBytes, rssBytes:process.memoryUsage().rss,
     arrayBufferBytes: process.memoryUsage().arrayBuffers, peakRssKiB:process.resourceUsage().maxRSS,
     milliseconds: Math.round(performance.now() - started),
   };

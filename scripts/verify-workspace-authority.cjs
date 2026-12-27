@@ -2,12 +2,31 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {createWorkspaceAuthority} = require('../electron/workspace-authority.cjs');
-const {canAccessWorkspaceRoute, canProposeWorkspaceAction} = require('../electron/workspace-policy.cjs');
+const {canAccessWorkspaceRoute, canManageClinicRecords, canSaveWorkspaceScan, canProposeWorkspaceAction} = require('../electron/workspace-policy.cjs');
 
 const clinic = 'abcd0000-0000-4000-8000-000000000001';
 const laboratory = 'abcd0000-0000-4000-8000-000000000002';
 const userId = 'abcd0000-0000-4000-8000-000000000010';
 const accessToken = 'synthetic_test_credential';
+
+test('clinical writes, schedule access and scan recording follow the active institution and role', () => {
+    for (const type of ['clinic', 'laboratory', 'academic', 'courier']) {
+        for (const role of ['owner', 'admin', 'dentist', 'assistant', 'viewer', 'technician', 'courier', 'student', '', null]) {
+            const workspace = {type, role};
+            const clinical = type === 'clinic' && ['owner', 'admin', 'dentist', 'assistant'].includes(role);
+            const laboratory = type === 'laboratory' && ['owner', 'admin', 'technician'].includes(role);
+            assert.equal(canManageClinicRecords(workspace), clinical);
+            assert.equal(canSaveWorkspaceScan(workspace), clinical || laboratory);
+            assert.equal(canAccessWorkspaceRoute(workspace, '/appointments?day=2026-12-27'), clinical);
+            assert.equal(canProposeWorkspaceAction(workspace, 'appointments'), clinical);
+            assert.equal(canProposeWorkspaceAction(workspace, 'new-appointment-draft'), clinical);
+        }
+    }
+    assert.equal(canManageClinicRecords(null), false);
+    assert.equal(canSaveWorkspaceScan(null), false);
+    assert.equal(canAccessWorkspaceRoute({type:'clinic', role:'viewer'}, '/patients'), true);
+    assert.equal(canAccessWorkspaceRoute({type:'laboratory', role:'viewer'}, '/scan-studio'), true);
+});
 
 test('workspace policy denies CAD through route aliases and AYA for clinic and courier', () => {
     for (const type of ['clinic','courier','academic']) {

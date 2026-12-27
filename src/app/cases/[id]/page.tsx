@@ -1,4 +1,5 @@
 "use client";
+import { formatCaseAmount as money } from "@/lib/case-finance";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import {caseEventMessage} from '@/lib/system-messages';
 import UiMessage from "@/lib/i18n/UiMessage";
@@ -783,7 +784,7 @@ export default function CaseCommandCenterPage() {
         <UiNode as="section" className="case-workspace-document">
           {activeTab === "overview" && (
             <OverviewTab caseRow={caseRow} scans={scans} messages={messages} latestReview={latestReview}
-              shipment={latestShipment} isClinic={isClinic} patientNet={patientNet} labQuote={labQuote}/>
+              shipment={latestShipment} isClinic={isClinic} patientNet={patientNet} patientCurrency={clinicFinance?.currency} labQuote={labQuote}/>
           )}
 
         {activeTab ===
@@ -796,7 +797,7 @@ export default function CaseCommandCenterPage() {
             "cad" && (<CadTab caseId={caseId} designProject={designProject} reviews={reviews} latestReview={latestReview} attachments={attachments} canReview={canReview} canDesign={canDesign} revisionNote={revisionNote} setRevisionNote={setRevisionNote} busy={busy} onApprove={() => void reviewDesign("approved")} onRevision={() => void reviewDesign("revision_requested")} onOpenAttachment={openAttachment}/>)}
 
         {activeTab ===
-            "finance" && (<FinanceTab isClinic={isClinic} labQuote={labQuote} clinicFinance={clinicFinance}/>)}
+            "finance" && (<FinanceTab caseId={caseRow.id} isClinic={isClinic} labQuote={labQuote} clinicFinance={clinicFinance}/>)}
 
         {activeTab ===
             "delivery" && (<DeliveryTab caseRow={caseRow} clinicName={clinicName} labName={labName} shipments={shipments} courierOrganizations={courierOrganizations} selectedCourierOrganizationId={selectedCourierOrganizationId} setSelectedCourierOrganizationId={setSelectedCourierOrganizationId} busy={busy} onCreateShipment={() => void createShipment()} onAssignCourier={(shipmentId) => void assignCourierToShipment(shipmentId)}/>)}
@@ -923,7 +924,7 @@ function PrimaryAction({ caseRow, isClinic, isLab, canReview, canLabOperate, lat
     }
     return null;
 }
-function OverviewTab({ caseRow, scans, messages, latestReview, shipment, isClinic, patientNet, labQuote }: {
+function OverviewTab({ caseRow, scans, messages, latestReview, shipment, isClinic, patientNet, patientCurrency, labQuote }: {
     caseRow: CaseRow;
     scans: ScanRow[];
     messages: MessageRow[];
@@ -931,6 +932,7 @@ function OverviewTab({ caseRow, scans, messages, latestReview, shipment, isClini
     shipment: ShipmentRow | null;
     isClinic: boolean;
     patientNet: number | null;
+    patientCurrency?: string;
     labQuote: LabQuote | null;
 }) {
     const { intlLocale, t: uiText } = useTranslation();
@@ -953,8 +955,8 @@ function OverviewTab({ caseRow, scans, messages, latestReview, shipment, isClini
                 <CaseProperty label="CAD & Onay" value={latestReview ?
                     `v${latestReview.version_number} · ${reviewStatusLabel(latestReview.status)}`
                     : uiText("Onaya gönderilmiş tasarım yok")}/>
-                {isClinic && <CaseProperty label="Hasta Fiyatı" value={patientNet == null ? "—" : money(patientNet, intlLocale())}/>}
-                <CaseProperty label="Lab Fiyatı" value={labQuote ? money(labQuote.amount, intlLocale()) : uiText("Fiyat oluşturulmadı")}/>
+                {isClinic && <CaseProperty label="Hasta Fiyatı" value={patientNet == null ? "—" : money(patientNet, intlLocale(), patientCurrency)}/>}
+                <CaseProperty label="Lab Fiyatı" value={labQuote ? money(labQuote.amount, intlLocale(), labQuote.currency) : uiText("Fiyat oluşturulmadı")}/>
                 <CaseProperty label="Kurye" value={shipment ?
                     <><UiNode as="span">{shipmentStatusLabel(shipment.status)}</UiNode>{" · "}<UserText>{shipment.tracking_code || "—"}</UserText></>
                     : uiText("Gönderi oluşturulmadı")}/>
@@ -1219,7 +1221,8 @@ function CadTab({ caseId, designProject, reviews, latestReview, attachments, can
         </>)}
     </UiNode>);
 }
-function FinanceTab({ isClinic, labQuote, clinicFinance, }: {
+function FinanceTab({ caseId, isClinic, labQuote, clinicFinance, }: {
+    caseId: string;
     isClinic: boolean;
     labQuote: LabQuote | null;
     clinicFinance: ClinicFinance | null;
@@ -1237,26 +1240,26 @@ function FinanceTab({ isClinic, labQuote, clinicFinance, }: {
             ? "Hastaya verilen fiyat ve laboratuvar maliyeti ayrı tutulur."
             : "Bu ekranda yalnızca laboratuvarın kliniğe verdiği fiyat gösterilir."}/>
 
-        <Link href="/finance" style={ui.primaryLink}>
+        <Link href={`/finance?case=${encodeURIComponent(caseId)}`} style={ui.primaryLink}>
           Fiyatlandırmayı Aç
         </Link>
       </UiNode>
 
       {isClinic ? (<UiNode as="div" className="case-two" style={ui.two}>
           <FinanceCard label="Lab maliyeti" value={labQuote
-                ? money(labQuote.amount, intlLocale())
+                ? money(labQuote.amount, intlLocale(), labQuote.currency)
                 : "—"} detail={labQuote
                 ? quoteStatusLabel(labQuote.status)
                 : "Laboratuvar fiyatı bekleniyor"}/>
 
           <FinanceCard label="Hastaya net fiyat" value={patientNet !==
                 null
-                ? money(patientNet, intlLocale())
+                ? money(patientNet, intlLocale(), clinicFinance?.currency)
                 : "—"} detail={clinicFinance
-                ? `Tahsil edilen ${money(clinicFinance.paid_amount, intlLocale())}`
+                ? `Tahsil edilen ${money(clinicFinance.paid_amount, intlLocale(), clinicFinance.currency)}`
                 : "Klinik fiyatı girilmedi"}/>
         </UiNode>) : (<FinanceCard label="Kliniğe verilen fiyat" value={labQuote
-                ? money(labQuote.amount, intlLocale())
+                ? money(labQuote.amount, intlLocale(), labQuote.currency)
                 : "—"} detail={labQuote
                 ? quoteStatusLabel(labQuote.status)
                 : "Teklif oluşturulmadı"}/>)}
@@ -1662,13 +1665,6 @@ function eventTitle(item: EventRow) {
         message: "Mesaj",
     } as Record<string, string>)[item.event_type] ??
         "Vaka Güncellendi";
-}
-function money(value: number, localeTag: string = "tr-TR") {
-    return new Intl.NumberFormat(localeTag, {
-        style: "currency",
-        currency: "TRY",
-        maximumFractionDigits: 0,
-    }).format(value);
 }
 function formatDateTime(value: string, localeTag: string = "tr-TR") {
     return new Intl.DateTimeFormat(localeTag, {

@@ -4,7 +4,7 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, } from "react";
+import { useEffect, useMemo, useRef, useState, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -72,8 +72,6 @@ function OrganizationMessages() {
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
     const router = useRouter();
     const historyRef = useRef<HTMLDivElement | null>(null);
-    const pageRef = useRef<HTMLElement | null>(null);
-    const shellRef = useRef<HTMLElement | null>(null);
     const sendLock = useRef(false);
     const messageRequestIds = useRef<Record<string, RequestIdentity>>({});
     const messageLoadSequence = useRef(0);
@@ -229,31 +227,6 @@ function OrganizationMessages() {
         const history = historyRef.current;
         if (history) history.scrollTo({ top: history.scrollHeight, behavior: "auto" });
     }, [newestMessageId]);
-    useLayoutEffect(() => {
-        const page = pageRef.current, shell = shellRef.current;
-        if (!page || !shell) return;
-        const content = shell.closest<HTMLElement>(".module-content");
-        let frame = 0;
-        const fit = () => {
-            if (window.matchMedia("(max-width: 900px)").matches) { shell.style.removeProperty("--message-shell-height"); return; }
-            // Account for the actual module header, page heading, notices and
-            // chrome density. Parent scrolling must not increase the budget.
-            const logicalTop = shell.getBoundingClientRect().top + (content?.scrollTop ?? 0) + window.scrollY;
-            const viewportBottom = Math.min(window.innerHeight, content?.getBoundingClientRect().bottom ?? window.innerHeight);
-            const height = `${Math.max(0, Math.floor(viewportBottom - logicalTop - 72))}px`;
-            if (shell.style.getPropertyValue("--message-shell-height") !== height) shell.style.setProperty("--message-shell-height", height);
-        };
-        const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
-        const observer = new ResizeObserver(schedule);
-        observer.observe(page);
-        const header = page.querySelector("header");
-        if (header) observer.observe(header);
-        const moduleHeader = content?.parentElement?.querySelector<HTMLElement>(".module-header");
-        if (moduleHeader) observer.observe(moduleHeader);
-        window.addEventListener("resize", schedule);
-        fit();
-        return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("resize", schedule); };
-    }, [loading]);
     async function loadMessages(id: string, older = false) {
         const sequence = ++messageLoadSequence.current;
         setThreadLoading(true);
@@ -366,7 +339,7 @@ function OrganizationMessages() {
     const unreadCount = conversations.filter(unread).length;
     if (loading) return <LoadingExperience title="Mesajlar yükleniyor…"/>;
     const canCompose = selected?.status === "active";
-    return <UiNode as="main" ref={pageRef} className="messages-page">
+    return <UiNode as="main" className="messages-page">
         <ConnectionStatus />
         <UiNode as="header" className="message-page-header">
             <UiNode as="h1">{uiText("Mesajlar")}</UiNode>
@@ -376,7 +349,7 @@ function OrganizationMessages() {
             </UiNode>
         </UiNode>
         {notice && <UiNode as="p" className="message-notice" role="alert">{notice}</UiNode>}
-        <UiNode as="section" ref={shellRef} className="message-shell">
+        <UiNode as="section" className="message-shell">
             <UiNode as="aside" className="thread-list" aria-label="Sohbetler">
                 <UiNode as="div" className="message-list-tools">
                     <UiNode as="label" htmlFor="dentaya-message-search">Kurum ara…</UiNode>

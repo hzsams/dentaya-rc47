@@ -1,6 +1,6 @@
 /* DentAYA Desktop Design System. Window frame, navigation and utility dialogs. */
 .desktop-shell {
-  --desktop-chrome-height: calc(36px + var(--desktop-notice-height, 0px));
+  --desktop-chrome-height: calc(68px + var(--desktop-notice-height, 0px));
   --studio-shell: var(--dy-bg);
   --studio-panel: var(--dy-surface);
   --studio-panel-strong: var(--dy-surface2);
@@ -19,15 +19,15 @@
   --desktop-bg: var(--studio-shell);
   --desktop-panel: var(--studio-panel);
   --desktop-line: var(--studio-border);
-  display: grid; grid-template-rows: 36px minmax(0, 1fr) 23px;
+  display: grid; grid-template-rows: 42px minmax(0, 1fr) 26px;
   height: calc(100dvh - var(--desktop-notice-height, 0px)); min-height: 420px;
   overflow: hidden; color: var(--studio-text); background: var(--studio-shell);
-  font: 13px/1.45 "Segoe UI", Arial, sans-serif;
+  font: calc(13px * var(--dy-font-scale,1) * var(--dy-custom-text-scale,1))/1.45 "Segoe UI", Arial, sans-serif;
 }
 .desktop-shell *, .desktop-shell *::before, .desktop-shell *::after { box-sizing: border-box; }
 .desktop-titlebar {
   display: flex; align-items: center; min-width: 0; gap: 10px; padding: 0 9px;
-  color: var(--studio-on-chrome); background: var(--studio-chrome);
+  color: var(--studio-on-chrome); background: var(--studio-panel);
   border-bottom: 1px solid var(--studio-border); z-index: 45;
 }
 .desktop-brand-area { display: flex; flex: 0 0 auto; gap: 6px; align-items: center; min-width: 0; }
@@ -47,7 +47,7 @@
 .workspace-title > :is(strong,span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-title > strong { font-size: 13px; font-weight: 600; }
 .workspace-title > span { font-size: 12px; color: var(--studio-muted); }
-.desktop-shell .desktop-workspace.module-workspace { display: grid; grid-template-columns: 194px minmax(0, 1fr); height: 100%; min-height: 0; min-width: 0; margin: 0; overflow: hidden; }
+.desktop-shell .desktop-workspace.module-workspace { display: grid; grid-template-columns: clamp(202px, 11.2vw, 242px) minmax(0, 1fr); height: 100%; min-height: 0; min-width: 0; margin: 0; overflow: hidden; }
 .desktop-shell .desktop-workspace.module-workspace--collapsed { grid-template-columns: 45px minmax(0, 1fr); }
 .desktop-shell .desktop-workspace.module-workspace--wide { grid-template-columns: minmax(0, 1fr); }
 .desktop-shell .desktop-module-navigation { position: static; width: auto; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 0; overflow: hidden; padding: 0; border: 0; border-inline-end: 1px solid var(--studio-border); color: var(--studio-text); background: var(--dy-surface2); }
@@ -57,7 +57,7 @@
 .workspace-navigation-controls button:hover { border-color: var(--studio-border); background: var(--studio-panel); color: var(--studio-text); }
 .workspace-navigation-controls button:active { box-shadow: inset 0 1px 2px var(--dy-shadow, #0002); }
 .desktop-module-navigation .workspace-module-links { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 5px 0; min-height: 0; overflow: auto; scrollbar-width: thin; }
-.desktop-module-navigation a.workspace-module-link { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 31px; padding: 4px 11px; border: 1px solid transparent; border-radius: 0; color: var(--studio-text); text-decoration: none; font: inherit; font-size: 12px; }
+.desktop-module-navigation a.workspace-module-link { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 33px; padding: 5px 12px; border: 1px solid transparent; border-radius: 0; color: var(--studio-text); text-decoration: none; font: inherit; font-size: 12px; }
 .workspace-module-link svg { flex: none; }
 .workspace-rail-separator { margin: 6px 9px; border: 0; border-top: 1px solid var(--studio-border); }
 .workspace-module-link span { min-width: 0; overflow-wrap: anywhere; }
@@ -69,6 +69,34 @@
 .module-workspace--collapsed :is(.workspace-navigation-controls,.workspace-module-link) span { display: none; }
 .desktop-shell .desktop-document { height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .desktop-shell .module-content.desktop-content { height: 100%; min-height: 0; min-width: 0; padding: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--studio-border) transparent; }
+.desktop-shell .workspace-navigation-controls {
+  padding: 6px 7px;
+  gap: 5px;
+  background: color-mix(in srgb, var(--studio-panel) 45%, var(--studio-panel-strong));
+}
+.desktop-shell .workspace-navigation-controls button:first-child {
+  background: var(--studio-inset);
+  border-color: var(--studio-border);
+  min-height: 30px;
+}
+.workspace-navigation-controls kbd {
+  margin-inline-start: auto; padding-inline: 3px;
+  color: var(--studio-muted); font: 11px/1.45 "Segoe UI", sans-serif; white-space: nowrap;
+}
+.module-workspace--collapsed .workspace-navigation-controls kbd { display: none; }
+.desktop-module-navigation .workspace-module-link:not([aria-current]) svg { color: var(--studio-muted); }
+.desktop-module-navigation .workspace-module-link[aria-current] svg { color: var(--studio-accent); }
+.desktop-shell .desktop-module-navigation a.workspace-module-link[aria-current] {
+  padding-inline-start: 10px;
+  box-shadow: inset 0 1px color-mix(in srgb, var(--studio-accent) 13%, transparent), inset 0 -1px color-mix(in srgb, var(--studio-accent) 13%, transparent);
+}
+.desktop-statusbar .desktop-network-status { padding-inline-start: 14px; border-inline-start: 1px solid var(--studio-border); }
+.desktop-titlebar .desktop-sign-out { border-inline-start-color: var(--studio-border); }
+.desktop-content :where(table) { font-variant-numeric: tabular-nums; }
+.desktop-content :where(tbody tr:focus-within) { outline: 1px solid var(--studio-accent); outline-offset: -1px; }
+@media(min-width: 2200px) {
+  .desktop-shell .desktop-module-navigation a.workspace-module-link { min-height: 38px; }
+}
 /* Workbenches fill the available document. Normal pages own their density and layout. */
 .desktop-shell .desktop-content > :is(main.desktop-workspace-home,main.cad-professional,main.scan-studio) {
   margin: 0; padding: 0; max-width: none;
@@ -78,7 +106,7 @@
 .desktop-content :is(button,input,select,textarea,a):focus-visible, .desktop-titlebar :is(button,a):focus-visible {
   outline: 2px solid var(--studio-accent); outline-offset: 2px;
 }
-.desktop-statusbar { display: flex; align-items: center; gap: 18px; height: 23px; min-width: 0; padding: 0 10px; border-top: 1px solid var(--studio-border); color: var(--studio-muted); background: var(--studio-panel); font-size: 11px; white-space: nowrap; }
+.desktop-statusbar { display: flex; align-items: center; gap: 18px; height: 26px; min-width: 0; padding: 0 10px; border-top: 1px solid var(--studio-border); color: var(--studio-muted); background: var(--studio-panel); font-size: 11px; white-space: nowrap; }
 .desktop-status-module { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .desktop-network-status { display: flex; align-items: center; gap: 6px; }
 .desktop-network-status i { width: 6px; height: 6px; background: #cf9755; border-radius: 50%; }
@@ -86,7 +114,7 @@
 .desktop-statusbar code { margin-inline-start: auto; font: inherit; font-size: 10px; }
 .desktop-module-menu { width: min(460px,calc(100vw - 24px)); max-height: calc(100dvh - 40px); padding: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--dy-border); border-radius: 3px; color: var(--dy-text); background: var(--dy-surface); box-shadow: 0 9px 28px #17212b38; }
 .desktop-module-menu::backdrop { background: #17212b47; }
-.desktop-module-menu>header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; color: var(--studio-on-chrome); background: var(--studio-chrome); border-bottom: 1px solid var(--studio-border); font-size: 13px; }
+.desktop-module-menu>header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; color: var(--studio-on-chrome); background: var(--studio-panel); border-bottom: 1px solid var(--studio-border); font-size: 13px; }
 .desktop-module-menu>header button { color: inherit; border: 0; border-radius: 4px; padding: 4px 8px; background: var(--studio-panel); }
 .desktop-module-menu>div { padding: 10px; }
 .desktop-module-menu .module-search { display: grid; gap: 6px; margin: 0 0 12px; font-size: 12px; }

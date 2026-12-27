@@ -66,3 +66,20 @@
   .lab-production-floor { grid-template-columns:minmax(0,1fr) }
   .lab-production-floor section + section { border-inline-start:0; border-top:1px solid var(--dy-border) }
 }
+.lab-production-header .lab-production-button:not(:first-of-type) { margin-inline-start: 0; }
+.lab-production-header button.lab-production-button { cursor: pointer; font: inherit; }
+.lab-queue-size { margin-inline-start: auto; font-variant-numeric: tabular-nums; color: var(--dy-muted); }
+.lab-production-floor :is(td, th) { font-variant-numeric: tabular-nums; }
+.lab-production-floor td:last-child { white-space: nowrap; }
+@media (min-width: 1570px) {
+  .lab-production-floor { grid-template-columns: minmax(0,1.12fr) repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 960px) and (max-width: 1569px) {
+  .lab-production-floor { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: auto 1fr; }
+  .lab-production-floor section:first-child { grid-row: span 2; }
+  .lab-production-floor section:last-child { border-top: 1px solid var(--dy-border); }
+}
+@media (max-width:959px) {
+  .lab-production-floor { grid-template-columns:minmax(0,1fr); }
+  .lab-production-floor section + section { border-inline-start:0; border-top:1px solid var(--dy-border); }
+}

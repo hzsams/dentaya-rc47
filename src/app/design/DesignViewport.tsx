@@ -24,7 +24,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { devError } from "@/lib/dev-log";
 import { supabase } from "@/lib/supabase";
 import { dy } from "@/app/dentaya-theme";
-import { prepareScanSurface } from "@/lib/cad-scan-surface";
+import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { nearestPointOnCadMesh } from "@/lib/cad-mesh-bvh";
 import { buildScanSpatialIndex, projectPointToSpatialSurface, type CadSpatialIndex, } from "@/lib/cad-spatial-engine";
 import { marginQualityReport, offsetMarginAlongSurfaceNormals, projectMarginToSurface, smoothProjectedMargin, } from "@/lib/cad-margin-engine";
@@ -353,6 +353,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     const brushCursorRef = useRef<THREE.Group | null>(null);
     const mirrorBrushCursorRef = useRef<THREE.Group | null>(null);
     const radiusRef = useRef(10);
+    const scanViewRef = useRef<THREE.Vector3 | null>(null);
     const undoRef = useRef<CadGeometryHistoryEntry[]>([]);
     const redoRef = useRef<CadGeometryHistoryEntry[]>([]);
     const lastHistoryActionRef = useRef<string | null>(null);
@@ -1820,6 +1821,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 throw new Error("Tarama modeli boş veya kullanılabilir ölçekte değil.");
             }
             radiusRef.current = radius;
+            scanViewRef.current = scanPreviewDirection(geometry);
             const index = buildScanSpatialIndex(geometry, Math.max(radius * 0.035, 0.3));
             sourceKernelIndexRef.current = index;
             const kernelTriangles = index.bvh.triangleOrder.length;
@@ -2456,7 +2458,10 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 bounds.expandByObject(mesh);
         const center = bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
         const radius = Math.max(bounds.isEmpty() ? radiusRef.current : bounds.getSize(new THREE.Vector3()).length() / 2, 4);
-        const destination = new THREE.Vector3(center.x + radius * 1.9, center.y + radius * 1.45, center.z + radius * 2.15);
+        const preview = !anchorRef.current.placed && sourceMeshRef.current?.visible ? scanViewRef.current : null;
+        const destination = preview
+            ? center.clone().addScaledVector(preview, radius * 3.2)
+            : new THREE.Vector3(center.x + radius * 1.9, center.y + radius * 1.45, center.z + radius * 2.15);
         camera.near = Math.max(radius / 150, 0.01);
         camera.far = Math.max(radius * 100, 1000);
         camera.updateProjectionMatrix();

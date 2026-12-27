@@ -1,4 +1,8 @@
 "use client";
+import { useRecordDialog } from "@/lib/use-record-dialog";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { canManageClinicRecords } from "../../../electron/workspace-policy.cjs";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
@@ -19,6 +23,7 @@ import { requestIdentity, type RequestIdentity } from "@/lib/workflow-safety";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import "./patients.css";
 type Organization = {
+    role: string;
     id: string;
     name: string;
     org_type: "clinic" | "laboratory" | "courier";
@@ -81,16 +86,21 @@ const EMPTY_CASE: CaseForm = {
     dueDate: "", priority: "normal", clinicalNotes: "",
 };
 export default function PatientsPage() {
-    const { t: uiText, intlLocale } = useTranslation();
+    const { t: uiText, intlLocale, locale } = useTranslation();
     useDentayaThemeRuntime();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState<User | null>(null);
     const [org, setOrg] = useState<Organization | null>(null);
+    const { workspace } = useWorkspaceSession();
+    const canEdit = Boolean(org && workspace?.id === org.id && canManageClinicRecords(workspace)
+        && canManageClinicRecords({type: org.org_type, role: org.role}));
     const [patients, setPatients] = useState<Patient[]>([]);
     const [labs, setLabs] = useState<Lab[]>([]);
     const [scans, setScans] = useState<ScanMeta[]>([]);
     const [search, setSearch] = useState("");
+    const [scanOnly, setScanOnly] = useState(false);
+    const [nameSort, setNameSort] = useState<"ascending" | "descending" | "none">("none");
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [notice, setNotice] = useState("");
     const [showCreate, setShowCreate] = useState(false);
@@ -104,11 +114,30 @@ export default function PatientsPage() {
     const patientRequestId = useRef<RequestIdentity | null>(null);
     const caseSubmitLock = useRef(false);
     const caseRequestId = useRef<RequestIdentity | null>(null);
+    const activeScope = useRef("");
+    const patientLoadVersion = useRef(0);
+    const patientDirty = showCreate && JSON.stringify(form) !== JSON.stringify(EMPTY_PATIENT);
+    const [caseInitial, setCaseInitial] = useState<CaseForm>(EMPTY_CASE);
+    const caseDirty = Boolean(casePatient) && JSON.stringify(caseForm) !== JSON.stringify(caseInitial);
+    useUnsavedChanges(patientDirty || caseDirty || savingCase || savingPatient, locale);
+    function closePatient() {
+        if (patientSubmitLock.current) return;
+        setNotice("");
+        setShowCreate(false);
+    }
+    function closeCase() {
+        if (caseSubmitLock.current || (caseDirty && !window.confirm(workflowText(locale, "Kaydedilmemiş değişiklikler var. Bu ekrandan ayrılmak istiyor musunuz?")))) return;
+        setNotice("");
+        setCasePatient(null);
+    }
+    const patientDialog = useRecordDialog(showCreate && canEdit, savingPatient, closePatient);
+    const caseDialog = useRecordDialog(Boolean(casePatient) && canEdit, savingCase, closeCase);
     useEffect(() => {
         let active = true;
         let channel: RealtimeChannel | null = null;
         async function init() {
             const { data: auth } = await supabase.auth.getSession();
+            if (!active) return;
             const currentUser = auth.session?.user;
             if (!currentUser) {
                 router.replace("/workspace");
@@ -116,6 +145,7 @@ export default function PatientsPage() {
             }
             setUser(currentUser);
             const { data: membership, error: membershipError } = await getActiveMembership(currentUser.id);
+            if (!active) return;
             if (membershipError || !membership) {
                 setNotice(dentayaError(membershipError, "Aktif kurum bulunamadı."));
                 setLoading(false);
@@ -124,18 +154,20 @@ export default function PatientsPage() {
             const { data: orgData, error: orgError } = await supabase
                 .from("organizations").select("id,name,org_type,demo_mode")
                 .eq("id", membership.organization_id).maybeSingle();
+            if (!active) return;
             if (orgError || !orgData) {
                 setNotice(dentayaError(orgError, "Kurum bilgisi alınamadı."));
                 setLoading(false);
                 return;
             }
-            const currentOrg = orgData as Organization;
+            const currentOrg = { ...orgData, role: membership.role } as Organization;
+            activeScope.current = currentOrg.id;
             setOrg(currentOrg);
             if (currentOrg.org_type !== "clinic") {
                 setLoading(false);
                 return;
             }
-            await Promise.all([loadPatients(currentOrg), loadLabs()]);
+            await Promise.all([loadPatients(currentOrg), canManageClinicRecords({type:currentOrg.org_type, role:currentOrg.role}) && loadLabs()]);
             if (!active)
                 return;
             channel = supabase.channel(`patients-mvp-${currentOrg.id}`)
@@ -144,23 +176,26 @@ export default function PatientsPage() {
             setLoading(false);
         }
         void init();
-        return () => { active = false; if (channel)
+        return () => { active = false; activeScope.current = ""; patientLoadVersion.current++; if (channel)
             void supabase.removeChannel(channel); };
     }, [router]);
     useEffect(() => {
         function recover() {
             if (org?.org_type === "clinic") {
                 void loadPatients(org);
-                void loadLabs();
+                if (canEdit) void loadLabs();
             }
         }
         window.addEventListener("dentaya-network-restored", recover);
         return () => window.removeEventListener("dentaya-network-restored", recover);
-    }, [org]);
+    }, [org, canEdit]);
     async function loadPatients(org: Organization) {
+        const version = ++patientLoadVersion.current;
+        const current = () => activeScope.current === org.id && version === patientLoadVersion.current;
         const { data, error } = await supabase.from("patients")
             .select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at")
             .eq("owning_org_id", org.id).eq("demo_mode", org.demo_mode === true).order("created_at", { ascending: false }).limit(300);
+        if (!current()) return;
         if (error) {
             setNotice(dentayaError(error));
             return;
@@ -173,7 +208,7 @@ export default function PatientsPage() {
         }
         const { data: scanRows } = await supabase.from("scan_sessions").select("patient_id,captured_at")
             .in("patient_id", rows.map(x => x.id)).order("captured_at", { ascending: false }).limit(600);
-        setScans((scanRows ?? []) as ScanMeta[]);
+        if (current()) setScans((scanRows ?? []) as ScanMeta[]);
     }
     async function loadLabs() {
         const { data, error } = await supabase.from("organizations").select("id,name")
@@ -186,13 +221,6 @@ export default function PatientsPage() {
         setLabs(rows);
         setCaseForm(current => ({ ...current, labOrgId: current.labOrgId || rows[0]?.id || "" }));
     }
-    const filtered = useMemo(() => {
-        const q = search.trim().toLocaleLowerCase("tr-TR");
-        if (!q)
-            return patients;
-        return patients.filter(p => [p.first_name, p.last_name, p.external_ref, p.phone, p.email]
-            .filter(Boolean).join(" ").toLocaleLowerCase("tr-TR").includes(q));
-    }, [patients, search]);
     const scanMap = useMemo(() => {
         const map = new Map<string, {
             count: number;
@@ -207,12 +235,25 @@ export default function PatientsPage() {
         }
         return map;
     }, [scans]);
+    const filtered = useMemo(() => {
+        const q = search.trim().toLocaleLowerCase(intlLocale());
+        const rows = patients.filter(patient =>
+            (!scanOnly || scanMap.has(patient.id)) &&
+            (!q || [patient.first_name, patient.last_name, patient.external_ref, patient.phone, patient.email]
+                .filter(Boolean).join(" ").toLocaleLowerCase(intlLocale()).includes(q)));
+        if (nameSort !== "none") {
+            const collator = new Intl.Collator(intlLocale(), {sensitivity: "base", numeric: true});
+            rows.sort((a, b) => (nameSort === "ascending" ? 1 : -1) *
+                collator.compare([a.first_name, a.last_name].join(" "), [b.first_name, b.last_name].join(" ")));
+        }
+        return rows;
+    }, [patients, search, nameSort, scanOnly, scanMap, intlLocale]);
     const selected = filtered.find(patient => patient.id === selectedId) ?? filtered[0];
     const selectedScan = selected ? scanMap.get(selected.id) : undefined;
     const recentPatients = patients.filter(p => Date.now() - new Date(p.created_at).getTime() < 30 * 86400000).length;
     const withScans = patients.filter(p => (scanMap.get(p.id)?.count ?? 0) > 0).length;
     async function createPatient(next: "stay" | "scan" | "case" = "stay") {
-        if (!org || org.org_type !== "clinic" || !user || patientSubmitLock.current)
+        if (!canEdit || !showCreate || !org || !user || patientSubmitLock.current)
             return;
         if (!form.firstName.trim() || !form.lastName.trim()) {
             setNotice("Hızlı kayıt için yalnızca ad ve soyad zorunlu.");
@@ -240,65 +281,77 @@ export default function PatientsPage() {
         const requestId = identity.id;
         setSavingPatient(true);
         setNotice("");
-        const result = await supabase.from("patients").insert({
-            owning_org_id: org.id,
-            first_name: form.firstName.trim(),
-            last_name: form.lastName.trim(),
-            phone: form.phone.trim() || null,
-            email: form.email.trim() || null,
-            date_of_birth: form.dateOfBirth || null,
-            sex: form.sex || null,
-            blood_group: form.bloodGroup.trim() || null,
-            allergy_notes: form.allergyNotes.trim() || null,
-            medical_notes: form.medicalNotes.trim() || null,
-            dental_notes: form.dentalNotes.trim() || null,
-            consent_status: org.demo_mode ? "demo" : "pending",
-            demo_mode: org.demo_mode,
-            created_by: user.id,
-            client_request_id: requestId,
-        }).select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at").single();
-        let data = result.data;
-        let error = result.error;
-        if (error?.code === "23505") {
-            const existing = await supabase.from("patients")
-                .select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at")
-               .eq("owning_org_id", org.id)
-                .eq("client_request_id", requestId)
-                .maybeSingle();
-            data = existing.data;
-            error = existing.error;
+        const current = () => activeScope.current === org.id;
+        try {
+            const result = await supabase.from("patients").insert({
+                owning_org_id: org.id,
+                first_name: form.firstName.trim(),
+                last_name: form.lastName.trim(),
+                phone: form.phone.trim() || null,
+                email: form.email.trim() || null,
+                date_of_birth: form.dateOfBirth || null,
+                sex: form.sex || null,
+                blood_group: form.bloodGroup.trim() || null,
+                allergy_notes: form.allergyNotes.trim() || null,
+                medical_notes: form.medicalNotes.trim() || null,
+                dental_notes: form.dentalNotes.trim() || null,
+                consent_status: org.demo_mode ? "demo" : "pending",
+                demo_mode: org.demo_mode,
+                created_by: user.id,
+                client_request_id: requestId,
+            }).select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at").single();
+            let data = result.data;
+            let error = result.error;
+            if (error?.code === "23505") {
+                const existing = await supabase.from("patients")
+                    .select("id,external_ref,first_name,last_name,date_of_birth,sex,phone,email,blood_group,allergy_notes,medical_notes,dental_notes,consent_status,demo_mode,created_at")
+                   .eq("owning_org_id", org.id)
+                    .eq("client_request_id", requestId)
+                    .maybeSingle();
+                data = existing.data;
+                error = existing.error;
+            }
+            if (!current()) return;
+            if (error || !data) {
+                setNotice(dentayaError(error, "Hasta kaydı oluşturulamadı."));
+                return;
+            }
+            patientRequestId.current = null;
+            const created = data as Patient;
+            setForm(EMPTY_PATIENT);
+            setShowAdvanced(false);
+            setShowCreate(false);
+            await loadPatients(org);
+            if (!current()) return;
+            if (next === "scan") {
+                router.push(`/scan-studio?patient=${created.id}`);
+                return;
+            }
+            if (next === "case") {
+                openCase(created);
+                return;
+            }
+            setSearch("");
+            setScanOnly(false);
+            setSelectedId(created.id);
+            setNotice(`${created.first_name} ${created.last_name} kaydedildi.`);
+        } catch (error) {
+            if (current()) setNotice(dentayaError(error));
+        } finally {
+            patientSubmitLock.current = false;
+            if (current()) setSavingPatient(false);
         }
-        setSavingPatient(false);
-        patientSubmitLock.current = false;
-        if (error || !data) {
-            setNotice(dentayaError(error, "Hasta kaydı oluşturulamadı."));
-            return;
-        }
-        patientRequestId.current = null;
-        const created = data as Patient;
-        setForm(EMPTY_PATIENT);
-        setShowAdvanced(false);
-        setShowCreate(false);
-        await loadPatients(org);
-        if (next === "scan") {
-            router.push(`/scan-studio?patient=${created.id}`);
-            return;
-        }
-        if (next === "case") {
-            openCase(created);
-            return;
-        }
-        setSearch("");
-        setSelectedId(created.id);
-        setNotice(`${created.first_name} ${created.last_name} kaydedildi.`);
     }
     function openCase(patient: Patient) {
+        if (!canEdit || caseSubmitLock.current) return;
+        const initial = { ...EMPTY_CASE, labOrgId: labs[0]?.id ?? "" };
         setCasePatient(patient);
-        setCaseForm({ ...EMPTY_CASE, labOrgId: labs[0]?.id ?? "" });
+        setCaseInitial(initial);
+        setCaseForm(initial);
         setNotice("");
     }
     async function createCase() {
-        if (!casePatient || caseSubmitLock.current)
+        if (!canEdit || !org || !casePatient || caseSubmitLock.current)
             return;
         if (!caseForm.labOrgId) {
             setNotice("Laboratuvar seç.");
@@ -327,31 +380,34 @@ export default function PatientsPage() {
         const requestId = identity.id;
         setSavingCase(true);
         setNotice("");
-        const { data, error } = await supabase.rpc("create_case_from_patient", {
-            p_patient_id: casePatient.id, p_lab_org_id: caseForm.labOrgId,
-            p_title: `${caseForm.caseType} · ${casePatient.first_name} ${casePatient.last_name}`,
-            p_case_type: caseForm.caseType, p_tooth_codes: teeth, p_material: caseForm.material.trim() || null,
-            p_shade: caseForm.shade.trim() || null, p_due_date: caseForm.dueDate || null,
-            p_clinical_notes: writeToothPlan(caseForm.clinicalNotes, caseForm.toothPlan, teeth), p_priority: caseForm.priority,
-            p_request_id: requestId,
-        });
-        setSavingCase(false);
-        caseSubmitLock.current = false;
-        if (error) {
-            setNotice(dentayaError(error));
-            return;
-        }
-        if (typeof data !== "string" || !data) {
-            setNotice(workflowText(getLocale(), "Vaka kaydı doğrulanamadı. Bilgileriniz korundu; tekrar deneyin."));
-            return;
-        }
-        caseRequestId.current = null;
-        setCasePatient(null);
-        if (data) {
+        const current = () => activeScope.current === org.id;
+        try {
+            const { data, error } = await supabase.rpc("create_case_from_patient", {
+                p_patient_id: casePatient.id, p_lab_org_id: caseForm.labOrgId,
+                p_title: `${caseForm.caseType} · ${casePatient.first_name} ${casePatient.last_name}`,
+                p_case_type: caseForm.caseType, p_tooth_codes: teeth, p_material: caseForm.material.trim() || null,
+                p_shade: caseForm.shade.trim() || null, p_due_date: caseForm.dueDate || null,
+                p_clinical_notes: writeToothPlan(caseForm.clinicalNotes, caseForm.toothPlan, teeth), p_priority: caseForm.priority,
+                p_request_id: requestId,
+            });
+            if (!current()) return;
+            if (error) {
+                setNotice(dentayaError(error));
+                return;
+            }
+            if (typeof data !== "string" || !data) {
+                setNotice(workflowText(getLocale(), "Vaka kaydı doğrulanamadı. Bilgileriniz korundu; tekrar deneyin."));
+                return;
+            }
+            caseRequestId.current = null;
+            setCasePatient(null);
             router.push(`/cases/${data}`);
-            return;
+        } catch (error) {
+            if (current()) setNotice(dentayaError(error));
+        } finally {
+            caseSubmitLock.current = false;
+            if (current()) setSavingCase(false);
         }
-        setNotice("Vaka oluşturuldu.");
     }
     if (loading) return <LoadingExperience title="Hasta kayıtları yükleniyor…"/>;
     if (!org || org.org_type !== "clinic")
@@ -364,10 +420,13 @@ export default function PatientsPage() {
       <Link href="/clinic" className="patient-clinic-link"><UserText>{org.name}</UserText></Link>
     </UiNode>
     <UiNode as="div" className="patient-workspace-tools">
-      <UiNode as="button" type="button" onClick={() => { setNotice(""); setShowCreate(true); }} className="patient-command patient-command-primary">{uiText("+ Yeni Hasta")}</UiNode>
+      {canEdit && <UiNode as="button" type="button" disabled={savingPatient} onClick={() => { setNotice(""); setShowCreate(true); }} className="patient-command patient-command-primary">{uiText("+ Yeni Hasta")}</UiNode>}
       <UiNode as="label" className="patient-search">
         <DentayaIcon name="search" size={16}/>
         <UiNode as="input" type="search" aria-label="Hasta adı veya referans ara" value={search} onChange={e => setSearch(e.target.value)} placeholder="Ad, referans, telefon veya e-posta ara…"/>
+      </UiNode>
+      <UiNode as="button" type="button" className="patient-command" aria-pressed={scanOnly} onClick={() => setScanOnly(value => !value)}>
+        <DentayaIcon name="scan" size={15}/>{uiText("En az bir taraması olan hasta")}
       </UiNode>
     </UiNode>
     {notice && !showCreate && !casePatient && <UiNode as="p" role="status" className="patient-notice">{notice}</UiNode>}
@@ -377,14 +436,28 @@ export default function PatientsPage() {
         <UiNode as="div" className="patient-table-overflow">
           <UiNode as="table" className="patient-table">
             <UiNode as="thead"><UiNode as="tr">
-              <UiNode as="th" scope="col">Hasta</UiNode>
+              <UiNode as="th" scope="col" aria-sort={nameSort}>
+                <UiNode as="button" type="button" onClick={() => setNameSort(value => value === "none" ? "ascending" : value === "ascending" ? "descending" : "none")}>
+                  {uiText("Hasta")} <UiNode as="span" aria-hidden="true">{nameSort === "none" ? "↕" : nameSort === "ascending" ? "↑" : "↓"}</UiNode>
+                </UiNode>
+              </UiNode>
               <UiNode as="th" scope="col">Kod</UiNode>
               <UiNode as="th" scope="col">Telefon</UiNode>
               <UiNode as="th" scope="col">Tarama</UiNode>
             </UiNode></UiNode>
-            <UiNode as="tbody">{filtered.map(patient => (
+            <UiNode as="tbody">{filtered.map((patient, index) => (
               <UiNode as="tr" key={patient.id} className="patient-card patient-row" data-selected={selected?.id === patient.id} onClick={() => setSelectedId(patient.id)}>
-                <UiNode as="td"><UiNode as="button" type="button" aria-controls="patient-record-pane" aria-pressed={selected?.id === patient.id} onClick={() => setSelectedId(patient.id)}>
+                <UiNode as="td"><UiNode as="button" type="button" aria-controls="patient-record-pane" aria-pressed={selected?.id === patient.id}
+                    tabIndex={selected?.id === patient.id ? 0 : -1}
+                    onKeyDown={event => {
+                        const next = event.key === "Home" ? 0 : event.key === "End" ? filtered.length - 1 :
+                            event.key === "ArrowDown" ? index + 1 : event.key === "ArrowUp" ? index - 1 : null;
+                        if (next === null) return;
+                        event.preventDefault();
+                        if (!filtered[next]) return;
+                        setSelectedId(filtered[next].id);
+                        event.currentTarget.closest("tbody")?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+                    }}>
                   <UserText>{patient.first_name}</UserText> <UserText>{patient.last_name}</UserText>
                 </UiNode></UiNode>
                 <UiNode as="td"><UserText>{patient.external_ref ?? "—"}</UserText></UiNode>
@@ -396,7 +469,7 @@ export default function PatientsPage() {
         </UiNode>
         {!filtered.length && <UiNode as="p" className="patient-empty" role="status">
           {patients.length ? uiText("Aramana uyan hasta yok") : uiText("Hasta kaydı bulunamadı.")}
-          {search && <UiNode as="button" type="button" className="patient-command" onClick={() => setSearch("")}>Aramayı Temizle</UiNode>}
+          {(search || scanOnly) && <UiNode as="button" type="button" className="patient-command" onClick={() => {setSearch("");setScanOnly(false);}}>Aramayı Temizle</UiNode>}
         </UiNode>}
       </UiNode>
 
@@ -415,8 +488,8 @@ export default function PatientsPage() {
           </UiNode>
           <UiNode as="div" className="patient-record-actions">
             <Link href={selected.demo_mode && selected.external_ref?.startsWith("DENTAYA-TRAINING-") ? `/training?case=${encodeURIComponent(selected.external_ref.replace("DENTAYA-TRAINING-", ""))}` : `/scans?patient=${selected.id}`} className="patient-command"><DentayaIcon name="scan" size={15}/>{selected.demo_mode && selected.external_ref?.startsWith("DENTAYA-TRAINING-") ? "Demo tarama / senaryo" : "Dental Twin / 3D"}</Link>
-            <Link href={`/scan-studio?patient=${selected.id}`} className="patient-command">Yeni Tarama</Link>
-            <UiNode as="button" type="button" onClick={() => openCase(selected)} className="patient-command"><DentayaIcon name="case" size={15}/>Vaka Aç</UiNode>
+            {canEdit && <><Link href={`/scan-studio?patient=${selected.id}`} className="patient-command">Yeni Tarama</Link>
+            <UiNode as="button" type="button" onClick={() => openCase(selected)} className="patient-command"><DentayaIcon name="case" size={15}/>Vaka Aç</UiNode></>}
           </UiNode>
         </UiNode>}
       </UiNode>
@@ -428,14 +501,15 @@ export default function PatientsPage() {
       {filtered.length !== patients.length && <UiNode as="span" role="status"><UiNode as="strong">{filtered.length}</UiNode> hasta gösteriliyor</UiNode>}
     </UiNode>
 
-    {showCreate && <UiNode as="div" style={ui.overlay} onMouseDown={() => setShowCreate(false)}>
-      <UiNode as="section" className="patient-dialog" style={ui.modal} role="dialog" aria-modal="true" aria-labelledby="patient-dialog-title" onMouseDown={e => e.stopPropagation()}>
+    {canEdit && showCreate && <UiNode as="div" style={ui.overlay} onMouseDown={closePatient}>
+      <UiNode as="section" ref={patientDialog} tabIndex={-1} aria-busy={savingPatient} className="patient-dialog" style={ui.modal} role="dialog" aria-modal="true" aria-labelledby="patient-dialog-title" onMouseDown={e => e.stopPropagation()}>
         <UiNode as="div" style={ui.modalHead}>
           <UiNode as="h2" id="patient-dialog-title" style={ui.modalTitle}>{uiText("Yeni Hasta")}</UiNode>
-          <UiNode as="button" type="button" aria-label="Kapat" onClick={() => setShowCreate(false)} style={ui.close}>×</UiNode>
+          <UiNode as="button" type="button" aria-label="Kapat" disabled={savingPatient} onClick={closePatient} style={ui.close}>×</UiNode>
         </UiNode>
+        <UiNode as="fieldset" disabled={savingPatient} className="patient-fields">
         <UiNode as="div" className="patient-form-grid" style={ui.formGrid}>
-          <Field label="Ad *"><UiNode as="input" value={form.firstName} onChange={e => setForm(x => ({ ...x, firstName: e.target.value }))} autoFocus style={ui.input}/></Field>
+          <Field label="Ad *"><UiNode as="input" value={form.firstName} onChange={e => setForm(x => ({ ...x, firstName: e.target.value }))} style={ui.input}/></Field>
           <Field label="Soyad *"><UiNode as="input" value={form.lastName} onChange={e => setForm(x => ({ ...x, lastName: e.target.value }))} style={ui.input}/></Field>
           <Field label={uiText("Telefon")}><UiNode as="input" value={form.phone} onChange={e => setForm(x => ({ ...x, phone: e.target.value }))} placeholder="05xx…" style={ui.input}/></Field>
           <Field label={uiText("E-posta")}><UiNode as="input" value={form.email} onChange={e => setForm(x => ({ ...x, email: e.target.value }))} type="email" style={ui.input}/></Field>
@@ -452,6 +526,7 @@ export default function PatientsPage() {
           <Field label="Dental not" wide><UiNode as="textarea" value={form.dentalNotes} onChange={e => setForm(x => ({ ...x, dentalNotes: e.target.value }))} style={ui.textarea}/></Field>
         </UiNode>}
 
+        </UiNode>
         {notice && <UiNode as="p" role="alert" className="patient-notice">{notice}</UiNode>}
         <UiNode as="div" className="modal-actions" style={ui.modalActions}>
           <UiNode as="button" type="button" disabled={savingPatient} onClick={() => void createPatient("stay")} style={ui.secondaryButton}>{savingPatient ? uiText("Kaydediliyor…") : uiText("Kaydet")}</UiNode>
@@ -461,9 +536,10 @@ export default function PatientsPage() {
       </UiNode>
     </UiNode>}
 
-    {casePatient && <UiNode as="div" style={ui.overlay} onMouseDown={() => setCasePatient(null)}>
-      <UiNode as="section" className="patient-dialog patient-dialog-case" style={ui.modal} role="dialog" aria-modal="true" aria-labelledby="patient-case-title" onMouseDown={e => e.stopPropagation()}>
-        <UiNode as="div" style={ui.modalHead}><UiNode as="h2" style={ui.modalTitle} id="patient-case-title">{uiText("Yeni vaka")} · <UserText>{casePatient.first_name}</UserText> <UserText>{casePatient.last_name}</UserText></UiNode><UiNode as="button" type="button" aria-label="Kapat" onClick={() => setCasePatient(null)} style={ui.close}>×</UiNode></UiNode>
+    {canEdit && casePatient && <UiNode as="div" style={ui.overlay} onMouseDown={closeCase}>
+      <UiNode as="section" ref={caseDialog} tabIndex={-1} aria-busy={savingCase} className="patient-dialog patient-dialog-case" style={ui.modal} role="dialog" aria-modal="true" aria-labelledby="patient-case-title" onMouseDown={e => e.stopPropagation()}>
+        <UiNode as="div" style={ui.modalHead}><UiNode as="h2" style={ui.modalTitle} id="patient-case-title">{uiText("Yeni vaka")} · <UserText>{casePatient.first_name}</UserText> <UserText>{casePatient.last_name}</UserText></UiNode><UiNode as="button" type="button" aria-label="Kapat" disabled={savingCase} onClick={closeCase} style={ui.close}>×</UiNode></UiNode>
+        <UiNode as="fieldset" disabled={savingCase} className="patient-fields">
         <UiNode as="div" className="patient-form-grid" style={ui.formGrid}>
           <Field label="Laboratuvar *"><UiNode as="select" value={caseForm.labOrgId} onChange={e => setCaseForm(x => ({ ...x, labOrgId: e.target.value }))} style={ui.input}>{labs.map(l => <UiNode as="option" key={l.id} value={l.id}><UserText>{l.name}</UserText></UiNode>)}</UiNode></Field>
           <Field label="İş tipi"><UiNode as="select" value={caseForm.caseType} onChange={e => setCaseForm(x => ({ ...x, caseType: e.target.value }))} style={ui.input}><UiNode as="option" value="Crown">Kron</UiNode><UiNode as="option" value="Bridge">{uiText("Köprü")}</UiNode><UiNode as="option" value="Veneer">Lamine / Veneer</UiNode><UiNode as="option" value="Inlay / Onlay">Inlay / Onlay</UiNode><UiNode as="option" value="Implant Crown">İmplant Üstü Kron</UiNode><UiNode as="option" value="Night Guard">Gece Plağı</UiNode><UiNode as="option" value="Other">Diğer</UiNode></UiNode></Field>
@@ -475,8 +551,9 @@ export default function PatientsPage() {
           <Field label={uiText("Öncelik")}><UiNode as="select" value={caseForm.priority} onChange={e => setCaseForm(x => ({ ...x, priority: e.target.value as CaseForm["priority"] }))} style={ui.input}><UiNode as="option" value="normal">{uiText("Normal")}</UiNode><UiNode as="option" value="high">Yüksek</UiNode><UiNode as="option" value="urgent">{uiText("Acil")}</UiNode><UiNode as="option" value="low">Düşük</UiNode></UiNode></Field>
           <Field label="Klinik not" wide><UiNode as="textarea" value={caseForm.clinicalNotes} onChange={e => setCaseForm(x => ({ ...x, clinicalNotes: e.target.value }))} style={ui.textarea}/></Field>
         </UiNode>
+        </UiNode>
         {notice && <UiNode as="p" role="alert" className="patient-notice">{notice}</UiNode>}
-        <UiNode as="div" style={ui.modalActions}><UiNode as="button" type="button" onClick={() => setCasePatient(null)} style={ui.secondaryButton}>Vazgeç</UiNode><UiNode as="button" type="button" disabled={savingCase} onClick={() => void createCase()} style={ui.primaryButton}>{savingCase ? "Oluşturuluyor…" : "Vakayı Oluştur"}</UiNode></UiNode>
+        <UiNode as="div" style={ui.modalActions}><UiNode as="button" type="button" disabled={savingCase} onClick={closeCase} style={ui.secondaryButton}>Vazgeç</UiNode><UiNode as="button" type="button" disabled={savingCase} onClick={() => void createCase()} style={ui.primaryButton}>{savingCase ? "Oluşturuluyor…" : "Vakayı Oluştur"}</UiNode></UiNode>
       </UiNode>
     </UiNode>}
   </UiNode>;

@@ -146,3 +146,24 @@
     .finance-stat { flex: 1 1 50%; }
     .finance-two { grid-template-columns: 1fr; }
 }
+
+.finance-case-search {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-block-end: 1px solid var(--dy-border);
+    color: var(--dy-muted);
+    font-variant-numeric: tabular-nums;
+}
+.finance-case-search input {
+    min-width: 0;
+    flex: 1;
+    color: var(--dy-text);
+    font: inherit;
+    background: var(--dy-surface2);
+    border: 1px solid var(--dy-border);
+    border-radius: 3px;
+    padding: 5px 8px;
+}
+.finance-detail-head a.finance-case-number { text-decoration: underline; text-underline-offset: 2px; }

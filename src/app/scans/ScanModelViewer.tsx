@@ -1,4 +1,9 @@
 "use client";
+import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { dentayaError } from "@/lib/dentaya-errors";
+import { mountScanRenderer } from "./scan-renderer";
+import { useRecordDialog } from "@/lib/use-record-dialog";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from '@/lib/i18n/UserText';
 import UiNode from "@/lib/i18n/UiNode";
@@ -38,8 +43,10 @@ type Props = {
 };
 export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRef, demoMode = false, onClose, }: Props) {
     const { t: uiText } = useTranslation();
+    const { userId } = useWorkspaceSession();
     useDentayaThemeRuntime();
     const containerRef = useRef<HTMLDivElement | null>(null);
+    const renderRef = useRef<ReturnType<typeof mountScanRenderer> | null>(null);
     const meshRef = useRef<THREE.Mesh | null>(null);
     const markerGroupRef = useRef<THREE.Group | null>(null);
     const materialRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -60,6 +67,8 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
     const [annotationNote, setAnnotationNote] = useState("");
     const [annotationSeverity, setAnnotationSeverity] = useState<AnnotationSeverity>("info");
     const [savingAnnotation, setSavingAnnotation] = useState(false);
+    const noteLock = useRef(false);
+    const dialog = useRecordDialog(true, savingAnnotation, onClose);
     useEffect(() => {
         annotateModeRef.current = annotateMode;
         if (controlsRef.current) {
@@ -71,14 +80,16 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
         if (materialRef.current) {
             materialRef.current.wireframe = wireframe;
             materialRef.current.needsUpdate = true;
+            renderRef.current?.request();
         }
-    }, [wireframe]);
+    }, [wireframe, loading]);
     useEffect(() => {
         if (controlsRef.current) {
             controlsRef.current.autoRotate = autoRotate;
             controlsRef.current.autoRotateSpeed = 1.8;
+            renderRef.current?.request();
         }
-    }, [autoRotate]);
+    }, [autoRotate, loading]);
     useEffect(() => {
         let active = true;
         async function loadAnnotations() {
@@ -90,7 +101,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
             if (!active)
                 return;
             if (queryError) {
-                setAnnotationError(queryError.message);
+                setAnnotationError(dentayaError(queryError));
                 return;
             }
             setAnnotationError("");
@@ -130,6 +141,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
             }
         }
         group.visible = showAnnotations;
+        renderRef.current?.request();
         if (!showAnnotations)
             return;
         for (const annotation of annotations) {
@@ -149,24 +161,23 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
             marker.userData.annotationId = annotation.id;
             group.add(marker);
         }
-    }, [annotations, showAnnotations]);
+    }, [annotations, showAnnotations, loading]);
     useEffect(() => {
         const container = containerRef.current;
         if (!container)
             return;
         const containerElement: HTMLDivElement = container;
         let cancelled = false;
-        let frameId = 0;
+        const download = new AbortController();
+        let grid: THREE.GridHelper | null = null;
         let renderer: THREE.WebGLRenderer | null = null;
         let geometry: THREE.BufferGeometry | null = null;
         let material: THREE.MeshStandardMaterial | null = null;
         let controls: OrbitControls | null = null;
-        let resizeObserver: ResizeObserver | null = null;
         let pointerHandler: ((event: PointerEvent) => void) | null = null;
-        let visibilityHandler: (() => void) | null = null;
         async function getModelBytes() {
             if (bucket === "public-demo") {
-                const response = await fetch(path);
+                const response = await fetch(path, {signal: download.signal});
                 if (!response.ok) {
                     throw new Error(`Demo model yüklenemedi (${response.status}).`);
                 }
@@ -200,7 +211,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 if (cancelled)
                     return;
                 geometry = parseGeometry(arrayBuffer);
-                geometry.computeVertexNormals();
+                const faces = prepareScanSurface(geometry);
                 geometry.center();
                 geometry.computeBoundingSphere();
                 const radius = geometry.boundingSphere?.radius || 50;
@@ -211,14 +222,15 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                     antialias: true,
                     alpha: false,
                 });
-                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
                 renderer.outputColorSpace = THREE.SRGBColorSpace;
                 renderer.toneMapping = THREE.ACESFilmicToneMapping;
                 renderer.toneMappingExposure = 1.1;
                 containerElement.innerHTML = "";
                 containerElement.appendChild(renderer.domElement);
+                renderer.domElement.dataset.scanTriangles = String(faces);
                 material = new THREE.MeshStandardMaterial({
-                    color: 0xe8f4f1,
+                    color: geometry.hasAttribute("color") ? 0xffffff : 0xe8f4f1,
+                    vertexColors: geometry.hasAttribute("color"),
                     roughness: 0.64,
                     metalness: 0.04,
                     side: THREE.DoubleSide,
@@ -242,10 +254,12 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 const fill = new THREE.DirectionalLight(0x9bb7ff, 1.2);
                 fill.position.set(0, -4, 2);
                 scene.add(fill);
-                const grid = new THREE.GridHelper(radius * 5, 24, new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-border").trim() || "#285465"), new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-surface2").trim() || "#142936"));
+                grid = new THREE.GridHelper(radius * 5, 24, new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-border").trim() || "#285465"), new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-surface2").trim() || "#142936"));
                 grid.position.y = -radius * 1.2;
                 scene.add(grid);
-                camera.position.set(radius * 1.9, radius * 1.25, radius * 1.9);
+                const preview = scanPreviewDirection(geometry);
+                if (preview) camera.position.copy(preview).multiplyScalar(radius * 3.1);
+                else camera.position.set(radius * 1.9, radius * 1.25, radius * 1.9);
                 controls = new OrbitControls(camera, renderer.domElement);
                 controls.enableDamping = true;
                 controls.dampingFactor = 0.08;
@@ -278,52 +292,15 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                     setAnnotateMode(false);
                 };
                 renderer.domElement.addEventListener("pointerdown", pointerHandler);
-                function resize() {
-                    if (!renderer)
-                        return;
-                    const width = containerElement.clientWidth || 900;
-                    const height = containerElement.clientHeight || 580;
-                    renderer.setSize(width, height, false);
-                    camera.aspect = width / height;
-                    camera.updateProjectionMatrix();
-                }
-                resize();
-                resizeObserver = new ResizeObserver(resize);
-                resizeObserver.observe(containerElement);
-                let animating = false;
-                function animate() {
-                    if (cancelled || !renderer || !controls || document.hidden) {
-                        animating = false;
-                        return;
-                    }
-                    animating = true;
-                    controls.update();
-                    renderer.render(scene, camera);
-                    frameId = requestAnimationFrame(animate);
-                }
-                visibilityHandler = () => {
-                    if (document.hidden) {
-                        cancelAnimationFrame(frameId);
-                        animating = false;
-                    }
-                    else if (!animating) {
-                        animate();
-                    }
-                };
-                document.addEventListener("visibilitychange", visibilityHandler);
                 const handleThemeChange = () => {
                     scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-bg").trim() || "#07111d");
                     rim.color = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-accent").trim() || "#6de2cf");
                 };
-                (renderer.domElement as HTMLCanvasElement).dataset.themeListener = "active";
-                window.addEventListener("dentaya-theme-change", handleThemeChange);
-                (renderer as THREE.WebGLRenderer & {
-                    __dentayaThemeCleanup?: () => void;
-                }).__dentayaThemeCleanup = () => window.removeEventListener("dentaya-theme-change", handleThemeChange);
-                animate();
+                renderRef.current = mountScanRenderer(containerElement, renderer, controls, scene, camera, handleThemeChange);
                 setLoading(false);
             }
             catch (err) {
+                if (cancelled) return;
                 devError(err);
                 setError(err instanceof Error ? err.message : "3D tarama modeli açılamadı.");
                 setLoading(false);
@@ -332,11 +309,10 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
         void initialize();
         return () => {
             cancelled = true;
-            cancelAnimationFrame(frameId);
-            resizeObserver?.disconnect();
-            if (visibilityHandler) {
-                document.removeEventListener("visibilitychange", visibilityHandler);
-            }
+            download.abort();
+            renderRef.current?.dispose();
+            renderRef.current = null;
+            grid?.dispose();
             if (renderer && pointerHandler) {
                 renderer.domElement.removeEventListener("pointerdown", pointerHandler);
             }
@@ -346,11 +322,14 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
             controlsRef.current = null;
             materialRef.current = null;
             meshRef.current = null;
+            for (const marker of markerGroupRef.current?.children ?? []) {
+                if (marker instanceof THREE.Mesh) {
+                    marker.geometry.dispose();
+                    (Array.isArray(marker.material) ? marker.material : [marker.material]).forEach(item => item.dispose());
+                }
+            }
             markerGroupRef.current = null;
             if (renderer) {
-                (renderer as THREE.WebGLRenderer & {
-                    __dentayaThemeCleanup?: () => void;
-                }).__dentayaThemeCleanup?.();
                 renderer.dispose();
                 renderer.forceContextLoss();
                 const canvas = renderer.domElement;
@@ -363,17 +342,18 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [bucket, path]);
     async function saveAnnotation() {
-        if (!pendingPoint || !annotationTitle.trim())
+        if (!pendingPoint || !annotationTitle.trim() || noteLock.current || !userId)
             return;
+        noteLock.current = true;
         setSavingAnnotation(true);
         setAnnotationError("");
         try {
             const { data: authData } = await supabase.auth.getUser();
             const user = authData.user;
-            if (!user) {
+            if (!user || user.id !== userId) {
                 throw new Error("Oturum bulunamadı.");
             }
-            const { error: insertError } = await supabase
+            const { data: saved, error: insertError } = await supabase
                 .from("scan_annotations")
                 .insert({
                 scan_id: scanId,
@@ -387,9 +367,9 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 position_z: Number(pendingPoint.z.toFixed(4)),
                 demo_mode: demoMode,
                 created_by: user.id,
-            });
-            if (insertError)
-                throw insertError;
+            }).select("id,scan_id,tooth_code,region_label,title,note,severity,position_x,position_y,position_z,demo_mode,created_by,created_at").single();
+            if (insertError || !saved || saved.scan_id !== scanId || saved.created_by !== userId) throw insertError ?? new Error();
+            setAnnotations(items => items.some(item => item.id === saved.id) ? items : [...items, saved as ScanAnnotation]);
             setPendingPoint(null);
             setAnnotationTitle("");
             setAnnotationTooth("");
@@ -398,19 +378,29 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
             setAnnotationSeverity("info");
         }
         catch (err) {
-            setAnnotationError(err instanceof Error ? err.message : "Tarama notu kaydedilemedi.");
+            setAnnotationError(dentayaError(err, "Tarama notu kaydedilemedi."));
         }
         finally {
+            noteLock.current = false;
             setSavingAnnotation(false);
         }
     }
-    async function deleteAnnotation(id: string) {
-        const { error: deleteError } = await supabase
-            .from("scan_annotations")
-            .delete()
-            .eq("id", id);
-        if (deleteError) {
-            setAnnotationError(deleteError.message);
+    async function deleteAnnotation(annotation: ScanAnnotation) {
+        if (noteLock.current || !userId || annotation.created_by !== userId ||
+            !window.confirm(uiText("Sil") + " · " + annotation.title + "?")) return;
+        noteLock.current = true;
+        setSavingAnnotation(true);
+        setAnnotationError("");
+        try {
+            const {data, error} = await supabase.from("scan_annotations").delete()
+                .eq("id", annotation.id).eq("scan_id", scanId).eq("created_by", userId).select("id");
+            if (error || data?.length !== 1 || data[0].id !== annotation.id) throw error ?? new Error();
+            setAnnotations(items => items.filter(item => item.id !== annotation.id));
+        } catch (error) {
+            setAnnotationError(dentayaError(error, "Silinemedi."));
+        } finally {
+            noteLock.current = false;
+            setSavingAnnotation(false);
         }
     }
     return (<UiNode as="div" style={overlay}>
@@ -441,7 +431,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
           }
         }
       `}</style>
-      <UiNode as="section" className="scan-model-modal" style={modal}>
+      <UiNode as="section" className="scan-model-modal" style={modal} ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={scanRef}>
         <UiNode as="header" className="scan-model-header" style={header}>
           <UiNode as="div">
             <UiNode as="p" style={eyebrow}>DENTAYA 3D TARAMA GÖRÜNTÜLEYİCİ</UiNode>
@@ -464,14 +454,14 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
               {showAnnotations ? "İşaretler Açık" : "İşaretleri Göster"}
             </UiNode>
 
-            <UiNode as="button" type="button" style={annotateMode ? annotateButtonActive : toolButton} onClick={() => {
+            <UiNode as="button" type="button" style={annotateMode ? annotateButtonActive : toolButton} disabled={loading || Boolean(error) || savingAnnotation || !userId} onClick={() => {
             setPendingPoint(null);
             setAnnotateMode((value) => !value);
         }}>
               {annotateMode ? "Yüzeye Tıkla…" : "+ Yüzey Notu"}
             </UiNode>
 
-            <UiNode as="button" type="button" onClick={onClose} style={closeButton}>
+            <UiNode as="button" type="button" disabled={savingAnnotation} onClick={onClose} style={closeButton}>
               ✕ Kapat
             </UiNode>
           </UiNode>
@@ -508,9 +498,9 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
               </UiNode>
             </UiNode>
 
-            {annotationError && <UiNode as="div" style={annotationErrorBox}>{annotationError}</UiNode>}
+            {annotationError && <UiNode as="div" role="alert" style={annotationErrorBox}>{annotationError}</UiNode>}
 
-            {pendingPoint && (<UiNode as="div" style={annotationForm}>
+            {pendingPoint && (<UiNode as="fieldset" disabled={savingAnnotation} style={{...annotationForm, margin:0, minWidth:0}}>
                 <UiNode as="strong">Yeni yüzey notu</UiNode>
                 <UiNode as="small" style={muted}>
                   X {pendingPoint.x.toFixed(2)} · Y {pendingPoint.y.toFixed(2)} · Z {pendingPoint.z.toFixed(2)}
@@ -547,9 +537,10 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                     <UiNode as="span" style={severityPill(annotation.severity)}>
                       {severityLabel(annotation.severity)}
                     </UiNode>
-                    <UiNode as="button" type="button" onClick={() => void deleteAnnotation(annotation.id)} style={deleteButton} title="Yetkin varsa notu sil">
-                      ×
-                    </UiNode>
+                    {userId && userId === annotation.created_by &&
+                      <UiNode as="button" type="button" disabled={savingAnnotation}
+                          onClick={() => void deleteAnnotation(annotation)} style={deleteButton}
+                          aria-label={uiText("Sil") + " · " + annotation.title} title={uiText("Sil")}>×</UiNode>}
                   </UiNode>
                   <UiNode as="strong"><UserText>{annotation.title}</UserText></UiNode>
                   <UiNode as="div" style={annotationMeta}>

@@ -1,4 +1,5 @@
 "use client";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
@@ -9,7 +10,7 @@ import { useRouter, useSearchParams, } from "next/navigation";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
-import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
+import { canAccessWorkspaceRoute, canSaveWorkspaceScan } from "../../../electron/workspace-policy.cjs";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import LocalScanPreview, { type LocalScanStats, type ScanDirection } from "./LocalScanPreview";
@@ -87,7 +88,10 @@ export default function ScanStudioClient() {
     const isLab = org?.org_type ===
         "laboratory";
     const isClinic = org?.org_type === "clinic";
-    const canDesign = org ? canAccessWorkspaceRoute({ type: org.org_type, role: org.role }, "/design") : false;
+    const { workspace } = useWorkspaceSession();
+    const authority = org && workspace?.id === org.id ? { type: org.org_type, role: org.role } : null;
+    const canDesign = canAccessWorkspaceRoute(authority, "/design") && canAccessWorkspaceRoute(workspace, "/design");
+    const canRecord = canSaveWorkspaceScan(authority) && canSaveWorkspaceScan(workspace);
     const patientCases = useMemo(() => cases.filter((item) => item.patient_id ===
         patientId), [cases, patientId]);
     const selectedCase = useMemo(() => cases.find((item) => item.id === caseId) ?? null, [cases, caseId]);
@@ -279,9 +283,7 @@ export default function ScanStudioClient() {
         setMessage("");
     }
     async function saveScan() {
-        if (!org ||
-            org.org_type ===
-                "courier") {
+        if (!canRecord || !org || org.org_type === "courier") {
             return;
         }
         if (!patientId) {
@@ -500,7 +502,7 @@ export default function ScanStudioClient() {
                 setDrafts(current => ({ ...current, [arch]: undefined }));
                 setArch(pending);
                 setWireframe(false);
-        setFrame({view: "iso"});
+                setFrame({view: "iso"});
                 return;
             }
             if (canDesign) {
@@ -526,7 +528,7 @@ export default function ScanStudioClient() {
     const formatted = (value: number) => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(value);
     const stageIndex = stages.findIndex(stage => stage.id === arch);
     const nextStage = stageIndex >= 0 ? stages[stageIndex + 1] : undefined;
-    const readyToSave = Boolean(file && stats && stats.intakeStatus !== "reject" && unitsConfirmed && patientId && (!isLab || caseId));
+    const readyToSave = Boolean(canRecord && file && stats && stats.intakeStatus !== "reject" && unitsConfirmed && patientId && (!isLab || caseId));
     const subject = isLab ? selectedCase?.case_number : patients.find(patient => patient.id === patientId)?.external_ref;
     const register = () => setDialog("record");
     const views: [ScanDirection, string][] = [
@@ -589,7 +591,7 @@ export default function ScanStudioClient() {
                     <UiNode as="h2">{copy.quality}</UiNode>
                     <UiNode as="dl">
                         <ScanMetric label="Üçgen" value={formatted(stats.triangleCount)}/>
-                        <ScanMetric label="STL / PLY" value={formatted(file.size / 1048576) + ' MiB'}/>
+                        <ScanMetric label={uiText("STL / PLY dosyası")} value={formatted(file.size / 1048576) + ' MiB'}/>
                         <ScanMetric label={copy.dimensions} value={[stats.widthMm,stats.heightMm,stats.depthMm].map(formatted).join(' × ')}/>
                         <ScanMetric label="Dejenere üçgen" value={formatted(stats.degenerateTriangleCount)}/>
                     </UiNode>
@@ -635,9 +637,9 @@ export default function ScanStudioClient() {
                 {nextStage && <UiNode as="button" type="button" className="scan-secondary" disabled={saving} onClick={() => selectArch(nextStage.id)}>
                     İleri<CadIcon name="next" size={17}/>
                 </UiNode>}
-                <UiNode as="button" type="button" data-scan-save className="scan-primary" disabled={saving || !readyToSave} onClick={() => void saveScan()}>
+                {canRecord ? <UiNode as="button" type="button" data-scan-save className="scan-primary" disabled={saving || !readyToSave} onClick={() => void saveScan()}>
                     <CadIcon name="save" size={17}/>{saving ? uiText("Kaydediliyor…") : uiText("Taramayı Kaydet")}
-                </UiNode>
+                </UiNode> : <UiNode as="span" data-scan-readonly>{uiText("Bu işlem için yetkin yok.")}</UiNode>}
             </UiNode>
         </UiNode>
 

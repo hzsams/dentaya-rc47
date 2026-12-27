@@ -1,4 +1,5 @@
 "use client";
+import { canManageClinicRecords } from "../../../electron/workspace-policy.cjs";
 
 import { useEffect, useState } from "react";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
@@ -17,6 +18,7 @@ import "./clinic-workspace.css";
 
 const clinicCopy = {
     name: "Klinik",
+    previous: "Önceki gün", next: "Sonraki gün", today: "Bugün", refresh: "Yenile",
     patients: "Hastalar",
     calendar: "Randevular",
     todaysCalendar: "Bugünkü randevular",
@@ -37,6 +39,7 @@ const clinicCopy = {
 };
 const englishCopy: typeof clinicCopy = {
     name: "Clinic",
+    previous: "Previous day", next: "Next day", today: "Today", refresh: "Refresh",
     patients: "Patients",
     calendar: "Appointments",
     todaysCalendar: "Today's appointments",
@@ -58,7 +61,7 @@ const englishCopy: typeof clinicCopy = {
 
 type ClinicData = Awaited<ReturnType<typeof loadClinicDay>>;
 
-async function loadClinicDay(organizationId: string, today: string, signal: AbortSignal) {
+async function loadClinicDay(organizationId: string, today: string, canReadCalendar: boolean, signal: AbortSignal) {
     const { data: organization, error } = await supabase.from("organizations").select("demo_mode")
         .eq("id", organizationId).eq("org_type", "clinic").abortSignal(signal).maybeSingle();
     if (error || !organization) throw error ?? new Error("CLINIC_UNAVAILABLE");
@@ -66,13 +69,15 @@ async function loadClinicDay(organizationId: string, today: string, signal: Abor
     const caseCount = () => supabase.from("cases").select("id", { count: "exact", head: true })
         .eq("clinic_org_id", organizationId).eq("demo_mode", demo);
     const appointments = (countOnly: boolean) => supabase.from("appointments")
-        .select("id,patient_id,appointment_type,scheduled_at", { count: countOnly ? "exact" : undefined, head: countOnly })
+        .select("id,patient_id,appointment_type,scheduled_at,duration_minutes,status,patients!inner(id)", { count: countOnly ? "exact" : undefined, head: countOnly })
         .eq("organization_id", organizationId)
+        .eq("patients.owning_org_id", organizationId).eq("patients.demo_mode", demo)
+        .neq("status", "cancelled")
         .gte("scheduled_at", new Date(today + "T00:00:00").toISOString())
         .lt("scheduled_at", new Date(shiftDate(today, 1) + "T00:00:00").toISOString());
     const [calendar, calendarCount, recent, active, approvals, patients] = await Promise.all([
-        appointments(false).order("scheduled_at").limit(12).abortSignal(signal),
-        appointments(true).abortSignal(signal),
+        canReadCalendar ? appointments(false).order("scheduled_at").limit(12).abortSignal(signal) : {data: [], error: null},
+        canReadCalendar ? appointments(true).abortSignal(signal) : {count: null, error: null},
         supabase.from("cases").select("id,case_number,title,status,due_date")
             .eq("clinic_org_id", organizationId).eq("demo_mode", demo)
             .order("updated_at", { ascending: false }).limit(10).abortSignal(signal),
@@ -93,6 +98,7 @@ async function loadClinicDay(organizationId: string, today: string, signal: Abor
         for (const row of data ?? []) names.set(row.id, `${row.first_name} ${row.last_name}`);
     }
     return {
+        clinicId: organizationId, day: today, canReadCalendar,
         appointments: (calendar.data ?? []).filter(row => names.has(row.patient_id)),
         appointmentCount: calendarCount.count,
         recent: recent.data ?? [],
@@ -107,16 +113,23 @@ export default function ClinicWorkspacePage() {
     const { workspace } = useWorkspaceSession();
     const { locale, t, intlLocale } = useTranslation();
     const copy = locale === "tr" ? clinicCopy : englishCopy;
-    const [snapshot, setSnapshot] = useState<ClinicData | null>(null);
+    const [record, setSnapshot] = useState<ClinicData | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const clinicId = workspace?.type === "clinic" ? workspace.id : null;
-    const today = dateKey();
+    const [selectedDay, setSelectedDay] = useState<string | null>(null);
+    const canReadCalendar = canManageClinicRecords(workspace);
+    const today = (canReadCalendar && selectedDay) || dateKey();
+    const snapshot = record?.clinicId === clinicId && record.day === today && record.canReadCalendar === canReadCalendar ? record : null;
+    function chooseDay(day: string | null) {
+        setSelectedDay(day);
+        setFailed(false);
+    }
 
     useEffect(() => {
         if (!clinicId) return;
         const controller = new AbortController();
-        void loadClinicDay(clinicId, today, controller.signal).then(
+        void loadClinicDay(clinicId, today, canReadCalendar, controller.signal).then(
             data => { if (!controller.signal.aborted) setSnapshot(data); },
             () => { if (!controller.signal.aborted) setFailed(true); },
         );
@@ -126,10 +139,11 @@ export default function ClinicWorkspacePage() {
             controller.abort();
             window.removeEventListener("dentaya-network-restored", retry);
         };
-    }, [attempt, clinicId, today]);
+    }, [attempt, clinicId, today, canReadCalendar]);
 
+    const calendarLabel = selectedDay ? copy.calendar : copy.todaysCalendar;
     const metrics = [
-        [copy.patients, snapshot?.patients], [copy.todaysCalendar, snapshot?.appointmentCount],
+        [copy.patients, snapshot?.patients], ...(canReadCalendar ? [[calendarLabel, snapshot?.appointmentCount] as const] : []),
         [copy.openCases, snapshot?.openCount], [copy.approvals, snapshot?.approvals],
     ] as const;
     const timeFormatter = new Intl.DateTimeFormat(intlLocale(), { hour: "2-digit", minute: "2-digit" });
@@ -142,30 +156,43 @@ export default function ClinicWorkspacePage() {
                 <UiNode as="h1" translateChildren={false}>{copy.name}</UiNode><UiNode as="span" translateChildren={false} className="desktop-home-divider" aria-hidden="true"/>
                 <UiNode as="span" translateChildren={false} className="desktop-home-org-name"><UserText>{workspace?.name}</UserText></UiNode>
             </UiNode>
-            <NotificationCenter/>
+            <UiNode as="div" className="clinic-actions" translateChildren={false}>
+                <Link href="/patients" translateChildren={false}>{copy.patients}</Link>
+                <Link href="/cases">{t("Vakalar")}</Link>
+                <UiNode as="button" type="button" translateChildren={false}
+                    onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{copy.refresh}</UiNode>
+                <NotificationCenter/>
+            </UiNode>
         </UiNode>
         {failed && <UiNode as="div" translateChildren={false} className="desktop-home-error" role="alert">
             <UiNode as="p" translateChildren={false}>{copy.failure}</UiNode><UiNode as="button" translateChildren={false} type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{copy.retry}</UiNode>
         </UiNode>}
         {!failed && !snapshot && <UiNode as="p" translateChildren={false} className="workspace-home-empty" role="status">{copy.waiting}</UiNode>}
         {snapshot && <UiNode as="div" translateChildren={false} className="workspace-home-panels">
-            <UiNode as="section" translateChildren={false} className="desktop-home-records clinic-agenda" aria-labelledby="rc64-clinic-day">
+            {canReadCalendar && <UiNode as="section" translateChildren={false} className="desktop-home-records clinic-agenda" aria-labelledby="rc64-clinic-day">
                 <UiNode as="div" translateChildren={false} className="desktop-home-panel-heading">
-                    <DentayaIcon name="calendar" size={16}/><UiNode as="h2" translateChildren={false} id="rc64-clinic-day">{copy.todaysCalendar}</UiNode>
+                    <DentayaIcon name="calendar" size={16}/><UiNode as="h2" translateChildren={false} id="rc64-clinic-day">{calendarLabel}</UiNode>
+                    <UiNode as="div" className="clinic-date-controls" translateChildren={false}>
+                        <UiNode as="button" type="button" aria-label={copy.previous} onClick={() => chooseDay(shiftDate(today,-1))}>‹</UiNode>
+                        <UiNode as="button" type="button" aria-pressed={!selectedDay} onClick={() => chooseDay(null)}>{copy.today}</UiNode>
+                        <UiNode as="button" type="button" aria-label={copy.next} onClick={() => chooseDay(shiftDate(today,1))}>›</UiNode>
+                    </UiNode>
                     <UiNode as="time" translateChildren={false} dateTime={today} className="clinic-agenda-date">{dayLabel}</UiNode>
-                    <Link className="desktop-home-tag" href="/appointments" translateChildren={false}>{copy.calendar}</Link>
+                    <Link className="desktop-home-tag" href={selectedDay ? "/appointments?day=" + today : "/appointments"} translateChildren={false}>{copy.calendar}</Link>
                 </UiNode>
                 {snapshot.appointments.length ? <UiNode as="div" translateChildren={false} className="desktop-home-table-scroll">
                     <UiNode as="table" translateChildren={false} className="desktop-home-table">
                         <UiNode as="thead" translateChildren={false}><UiNode as="tr" translateChildren={false}><UiNode as="th" translateChildren={false} scope="col">{copy.time}</UiNode><UiNode as="th" translateChildren={false} scope="col">{copy.patient}</UiNode><UiNode as="th" translateChildren={false} scope="col">{copy.treatment}</UiNode></UiNode></UiNode>
                         <UiNode as="tbody" translateChildren={false}>{snapshot.appointments.map(row => <UiNode as="tr" translateChildren={false} key={row.id}>
-                            <UiNode as="td" translateChildren={false}><UiNode as="time" translateChildren={false} dateTime={row.scheduled_at}>{timeFormatter.format(new Date(row.scheduled_at))}</UiNode></UiNode>
+                            <UiNode as="td" translateChildren={false}><UiNode as="time" translateChildren={false} dateTime={row.scheduled_at}>{timeFormatter.format(new Date(row.scheduled_at))}
+                                {row.duration_minutes > 0 && ' – ' + timeFormatter.format(new Date(Date.parse(row.scheduled_at) + row.duration_minutes * 60000))}
+                            </UiNode></UiNode>
                             <UiNode as="td" translateChildren={false}><UserText>{snapshot.names.get(row.patient_id)}</UserText></UiNode>
                             <UiNode as="td" translateChildren={false}><UserText>{row.appointment_type}</UserText></UiNode>
                         </UiNode>)}</UiNode>
                     </UiNode>
-                </UiNode> : <UiNode as="p" translateChildren={false} className="workspace-home-empty">{copy.emptyCalendar}</UiNode>}
-            </UiNode>
+                </UiNode> : <UiNode as="p" translateChildren={false} className="workspace-home-empty">{selectedDay ? t("Bu görünümde randevu yok") : copy.emptyCalendar}</UiNode>}
+            </UiNode>}
             <UiNode as="section" translateChildren={false} className="desktop-home-records" aria-labelledby="rc64-clinic-cases">
                 <UiNode as="div" translateChildren={false} className="desktop-home-panel-heading"><DentayaIcon name="case" size={16}/><UiNode as="h2" translateChildren={false} id="rc64-clinic-cases">{copy.recent}</UiNode></UiNode>
                 {snapshot.recent.length ? <UiNode as="div" translateChildren={false} className="desktop-home-table-scroll">

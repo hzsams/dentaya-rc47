@@ -29,7 +29,7 @@ const labProduction = { ...cases[0], case_number: 'CASE-PRODUCTION', title: 'Ür
 const labDispatch = { ...cases[0], id: id(13), case_number: 'CASE-DISPATCH', title: 'Teslime hazır kron', status: 'ready' };
 const threadB = [message(ids.conversationB, 200, 'B_CURRENT')];
 let finance = { id: id(10), case_id: ids.caseA, patient_price: 1000.50, discount_amount: 0, paid_amount: 0, currency: 'EUR', payment_status: 'pending', overhead_pct: 20, target_margin_pct: 35, notes: null, updated_at: version };
-const quotes = [{ id: id(11), case_id: ids.caseA, amount: 100.25, currency: 'EUR', status: 'sent', notes: null, basis: {}, updated_at: version }];
+const quotes = [{id:id(105),case_id:ids.caseB,amount:88.12,currency:'USD',status:'sent',notes:null,basis:{},updated_at:version}, { id: id(11), case_id: ids.caseA, amount: 100.25, currency: 'EUR', status: 'sent', notes: null, basis: {}, updated_at: version }];
 const fixture = { financeReadFailure: false, holdFinance: null, releaseFinance: null, financeWrite: 'conflict', writes: [], role: 'owner', holdA: null, releaseA: null, sendMode: 'invalid-duplicate', messageWrites: [], holdSend: null, releaseSend: null, caseMode: 'error', caseWrites: [], holdCase: null, releaseCase: null, appointmentMode: 'error', appointmentWrites: [], holdAppointment: null, releaseAppointment: null };
 const errors = [];
 let server, browser, log = '', serverExit = null;
@@ -43,6 +43,7 @@ async function installBackend(page, organization = ids.clinic) {
     else if (table === 'profiles') result = [{ id: ids.user, full_name: 'Synthetic Dentist' }];
     else if (table === 'organizations') result = organizations.filter(row => !url.searchParams.get('id')?.startsWith('eq.') || url.searchParams.get('id') === `eq.${row.id}`);
     else if (table === 'cases') { if (fixture.holdFinance) await fixture.holdFinance; result = (organization === ids.labA ? [labProduction, labDispatch] : cases)
+      .filter(row => !url.searchParams.get('id') || url.searchParams.get('id') === `eq.${row.id}`)
       .filter(row => !url.searchParams.get('lab_org_id') || url.searchParams.get('lab_org_id') === `eq.${row.lab_org_id}`)
       .filter(row => {
         const status = url.searchParams.get('status');
@@ -146,6 +147,19 @@ try {
   while (Date.now() < deadline) { if (serverExit !== null) throw Error(log); try { if ((await fetch(`${base}/finance`)).ok) break; } catch {} await new Promise(resolve => setTimeout(resolve, 250)); }
   browser = await chromium.launch({ headless: true, ...(process.env.DENTAYA_CHROMIUM_PATH ? { executablePath: process.env.DENTAYA_CHROMIUM_PATH } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }); page.setDefaultTimeout(30000); await installBackend(page);
+  await page.goto(`${base}/finance?case=${ids.caseB}`);
+  await page.getByLabel('Hastaya verilen fiyat (USD)', {exact:true}).waitFor();
+  assert.equal(await page.locator('.finance-case[aria-pressed=true] .finance-case-number').textContent(), 'CASE-2');
+  const findCase = page.locator('.finance-case-search input');
+  await findCase.fill('CASE-1');
+  assert.equal(await page.locator('.finance-case').count(), 1);
+  assert.equal(await page.locator('.finance-detail-head a').getAttribute('href'), '/cases/' + ids.caseB, 'Filtering must not silently change the price editor');
+  await page.locator('.finance-case').click();
+  await page.getByLabel('Hastaya verilen fiyat (EUR)', {exact:true}).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('case'), ids.caseA);
+  await page.goto(`${base}/finance?case=${id(881)}`);
+  await page.locator('.finance-notice[role=alert]').waitFor();
+  assert.equal(await page.locator('.finance-editor').count(),0,'Unavailable linked case must not open another price editor');
   await page.goto(`${base}/finance`); await page.locator('.finance-case').first().waitFor();
   const price = page.getByLabel('Hastaya verilen fiyat (EUR)', { exact: true });
   const save = page.getByRole('button', { name: 'Klinik Fiyatını Kaydet', exact: true });

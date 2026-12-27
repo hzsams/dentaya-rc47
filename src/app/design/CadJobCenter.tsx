@@ -14,6 +14,7 @@ import './cad-job-center.css';
 
 type JobView = 'all' | 'new' | 'saved';
 type Project = { id: string; status: string; updated_at: string };
+const toothNotation = 'FDI';
 type Job = {
     id: string;
     case_number: string;
@@ -181,7 +182,7 @@ function JobRegister({ laboratoryId }: { laboratoryId: string }) {
                     <UiNode as="table" className="cad-job-table">
                         <UiNode as="thead"><UiNode as="tr">
                             {sortColumn('case_number','Vaka / Hasta Ref')}<UiNode as="th" scope="col">Vaka</UiNode>
-                            <UiNode as="th" scope="col" translateChildren={false}>FDI</UiNode>
+                            <UiNode as="th" scope="col" title={t('FDI diş numarası')} translateChildren={false}>{toothNotation}</UiNode>
                             <UiNode as="th" scope="col">Materyal</UiNode>
                             <UiNode as="th" scope="col">Tasarım</UiNode>
                             {sortColumn('due_date','Termin')}{sortColumn('updated_at','Son güncelleme')}

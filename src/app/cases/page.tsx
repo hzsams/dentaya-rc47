@@ -1,4 +1,9 @@
 "use client";
+import { formatCaseAmount as money } from "@/lib/case-finance";
+import { useRecordDialog } from "@/lib/use-record-dialog";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { canManageClinicRecords } from "../../../electron/workspace-policy.cjs";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
@@ -19,6 +24,7 @@ import { requestIdentity, type RequestIdentity } from "@/lib/workflow-safety";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 type OrgType = "clinic" | "laboratory" | "courier";
 type Organization = {
+    role: string;
     demo_mode: boolean;
     id: string;
     name: string;
@@ -88,11 +94,14 @@ const emptyCaseForm: CaseForm = {
     clinicalNotes: "",
 };
 export default function CasesPage() {
-    const { t: uiText, intlLocale } = useTranslation();
+    const { t: uiText, intlLocale, locale } = useTranslation();
     useDentayaThemeRuntime();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [organization, setOrganization] = useState<Organization | null>(null);
+    const { workspace } = useWorkspaceSession();
+    const canEdit = Boolean(organization && workspace?.id === organization.id && canManageClinicRecords(workspace)
+        && canManageClinicRecords({type: organization.org_type, role: organization.role}));
     const [cases, setCases] = useState<CaseRow[]>([]);
     const [patients, setPatients] = useState<Patient[]>([]);
     const [labs, setLabs] = useState<Lab[]>([]);
@@ -111,6 +120,10 @@ export default function CasesPage() {
     const activeUser = useRef('');
     const caseFormOpen = useRef(false);
     const caseFormVersion = useRef(0);
+    const [initialCase, setInitialCase] = useState<CaseForm>(emptyCaseForm);
+    const dirty = showCreate && JSON.stringify(caseForm) !== JSON.stringify(initialCase);
+    useUnsavedChanges(dirty || caseBusy, locale);
+    const dialog = useRecordDialog(showCreate && canEdit, caseBusy, closeCreate);
     useEffect(() => {
         pageLive.current=true;
         let mounted = true;
@@ -143,7 +156,7 @@ export default function CasesPage() {
                 setLoading(false);
                 return;
             }
-            const currentOrg = orgData as Organization;
+            const currentOrg = { ...orgData, role: membership.role } as Organization;
             if(!mounted)return;
             activeUser.current=user.id;
             activeScope.current=`${user.id}:${currentOrg.id}`;
@@ -154,8 +167,7 @@ export default function CasesPage() {
                 return;
             }
             await loadCases(currentOrg);
-            if (currentOrg.org_type ===
-                "clinic") {
+            if (currentOrg.org_type === "clinic") {
                 await Promise.all([
                     loadPatients(currentOrg),
                     loadLabs(),
@@ -338,24 +350,20 @@ export default function CasesPage() {
         }));
     }
     function openCreate() {
-        if(caseSubmitLock.current||caseFormOpen.current)return;
+        if (!canEdit || caseSubmitLock.current || caseFormOpen.current) return;
         caseFormOpen.current=true;caseFormVersion.current++;caseRequestId.current=null;
-        setCaseForm({
-            ...emptyCaseForm,
-            patientId: patients[0]?.id ??
-                "",
-            labOrgId: labs[0]?.id ??
-                "",
-        });
+        const initial = { ...emptyCaseForm, patientId: patients[0]?.id ?? "", labOrgId: labs[0]?.id ?? "" };
+        setInitialCase(initial);
+        setCaseForm(initial);
         setMessage("");
         setShowCreate(true);
     }
     function closeCreate() {
-        if(caseSubmitLock.current)return;
+        if (caseSubmitLock.current || (dirty && !window.confirm(workflowText(locale, "Kaydedilmemiş değişiklikler var. Bu ekrandan ayrılmak istiyor musunuz?")))) return;
         caseFormOpen.current=false;caseFormVersion.current++;setShowCreate(false);
     }
     async function createCase() {
-        if (caseSubmitLock.current||!caseFormOpen.current||!organization||!activeScope.current) {
+        if (!canEdit || caseSubmitLock.current || !caseFormOpen.current || !organization || !activeScope.current) {
             return;
         }
         if (!caseForm.patientId) {
@@ -540,7 +548,7 @@ export default function CasesPage() {
         <UiNode as="header" className="cases-header">
             <DentayaIcon name="case" size={18}/>
             <UiNode as="h1">{isClinic ? "Klinik Vakaları" : "Laboratuvar Vakaları"}</UiNode>
-            {isClinic && <UiNode as="div" className="case-register-actions">
+            {canEdit && <UiNode as="div" className="case-register-actions">
                 <UiNode as="button" type="button" disabled={caseBusy} onClick={openCreate} className="case-register-action case-register-primary">
                     <DentayaIcon name="case" size={15}/>{uiText("Yeni Vaka")}
                 </UiNode>
@@ -594,8 +602,8 @@ export default function CasesPage() {
                             <UiNode as="td">{item.due_date ? formatDate(item.due_date, intlLocale()) : "—"}</UiNode>
                             <UiNode as="td">{formatDateTime(item.updated_at, intlLocale())}</UiNode>
                             <UiNode as="td" className="case-register-price">
-                                {isClinic && <><UserText>{finance ? money(finance.patient_price - finance.discount_amount, intlLocale()) : "—"}</UserText>{" / "}</>}
-                                <UserText>{quote ? money(quote.amount, intlLocale()) : "—"}</UserText>
+                                {isClinic && <><UserText>{finance ? money(finance.patient_price - finance.discount_amount, intlLocale(), finance.currency) : "—"}</UserText>{" / "}</>}
+                                <UserText>{quote ? money(quote.amount, intlLocale(), quote.currency) : "—"}</UserText>
                             </UiNode>
                         </UiNode>
                     );
@@ -614,8 +622,8 @@ export default function CasesPage() {
             <UiNode as="span" className="case-register-result">{filteredCases.length} / {cases.length}</UiNode>
         </UiNode>
 
-      {showCreate && (<UiNode as="div" style={modalOverlay}>
-          <UiNode as="section" role="dialog" aria-modal="true" aria-labelledby="case-create-title" style={modalCard}>
+      {canEdit && showCreate && (<UiNode as="div" style={modalOverlay}>
+          <UiNode as="section" role="dialog" ref={dialog} tabIndex={-1} aria-busy={caseBusy} aria-modal="true" aria-labelledby="case-create-title" style={modalCard}>
             <UiNode as="div" style={modalHeader}>
               <UiNode as="h2" id="case-create-title" style={modalTitle}>Laboratuvara gönder</UiNode>
 
@@ -811,13 +819,6 @@ function statusLabel(status: CaseStatus) {
         cancelled: "İptal",
     };
     return labels[status];
-}
-function money(value: number, localeTag: string = "tr-TR") {
-    return new Intl.NumberFormat(localeTag, {
-        style: "currency",
-        currency: "TRY",
-        maximumFractionDigits: 0,
-    }).format(value);
 }
 function formatDate(value: string, localeTag: string) {
     return new Date(value).toLocaleDateString(localeTag);

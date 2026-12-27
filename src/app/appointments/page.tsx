@@ -1,4 +1,6 @@
 "use client";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
+import { canManageClinicRecords } from "../../../electron/workspace-policy.cjs";
 import { consumeAyaAppointmentDraft } from "@/lib/aya-appointment-draft";
 import { appointmentWorkspaceText } from "@/lib/i18n/appointment-workspace";
 import { workflowText, type WorkflowMessage } from "@/lib/i18n/workflow-safety";
@@ -68,8 +70,10 @@ export default function AppointmentsPage() {
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
     const router = useRouter();
     const [loading, setLoading] = useState(true);
-    const [canStartAyaDraft, setCanStartAyaDraft] = useState(false);
+    const { workspace } = useWorkspaceSession();
+    const [hasClinicalRole, setHasClinicalRole] = useState(false);
     const [org, setOrg] = useState<Org | null>(null);
+    const canEdit = hasClinicalRole && workspace?.id === org?.id && canManageClinicRecords(workspace);
     const [patients, setPatients] = useState<Patient[]>([]);
     const [patientCount, setPatientCount] = useState<number | null>(null);
     const [calendar, setCalendar] = useState<{ week: string; rows: Appointment[]; complete: boolean } | null>(null);
@@ -126,35 +130,41 @@ export default function AppointmentsPage() {
                 setLoading(false);
                 return;
             }
-            setCanStartAyaDraft(["owner", "admin", "dentist", "assistant"].includes(membership.role));
-            await load(current);
-            setLoading(false);
+            if (!canManageClinicRecords({type: current.org_type, role: membership.role})) {
+                setLoading(false);
+                return;
+            }
+            setHasClinicalRole(true);
+            const day = new URLSearchParams(window.location.search).get("day");
+            if (day && appointmentDateTime(day,"12:00")) setSelectedDay(day);
         }
         void init();
         return ()=>{pageLive.current=false;activeScope.current='';};
     }, [router]);
     useEffect(() => {
         function recover() {
-            if (org?.org_type === "clinic") {
+            if (canEdit && org?.org_type === "clinic") {
                 void load(org, weekStart);
             }
         }
         window.addEventListener("dentaya-network-restored", recover);
         return () => window.removeEventListener("dentaya-network-restored", recover);
-    }, [org, weekStart]);
+    }, [org, weekStart, canEdit]);
     useEffect(() => {
-        if (org?.org_type === 'clinic')
-            void load(org, weekStart);
-    }, [org, weekStart]);
+        if (!canEdit || org?.org_type !== 'clinic') return;
+        let current = true;
+        void load(org, weekStart).finally(() => { if (current) setLoading(false); });
+        return () => { current = false; };
+    }, [org, weekStart, canEdit]);
     function openForm(appointment:Appointment|null,time?:string,emptyPatient=false) {
-        if(createLock.current||formOpen.current)return;
+        if (!canEdit || createLock.current || formOpen.current) return;
         const next:Form=appointment?{patientId:appointment.patient_id,type:appointment.appointment_type,date:dateKey(new Date(appointment.scheduled_at)),time:timeKey(appointment.scheduled_at),duration:String(appointment.duration_minutes),notes:appointment.notes??''}:{...EMPTY,date:selectedDay,patientId:emptyPatient?'':patients[0]?.id??'',...(time?{time}:{})};
         formOpen.current=true;formVersion.current++;appointmentRequestId.current=null;
         setEditing(appointment);setForm(next);setFormBaseline(JSON.stringify(next));setNotice('');setShowCreate(true);
     }
     const openAyaDraft = useEffectEvent(() => {
         const approved = consumeAyaAppointmentDraft();
-        if (approved && canStartAyaDraft && org?.org_type === 'clinic') openForm(null, undefined, true);
+        if (approved && canEdit && org?.org_type === 'clinic') openForm(null, undefined, true);
     });
     useEffect(() => { if (!loading) openAyaDraft(); }, [loading]);
     function openCreate() {openForm(null);}
@@ -214,7 +224,7 @@ export default function AppointmentsPage() {
         setView('today');
     }
     async function create() {
-        if (!org || createLock.current||!formOpen.current)
+        if (!canEdit || !org || createLock.current||!formOpen.current)
             return;
         if (!form.patientId || !patients.some(patient => patient.id === form.patientId)) {
             setNotice("Önce hasta seç.");
@@ -342,7 +352,7 @@ export default function AppointmentsPage() {
         if(showCreate&&busy)modalRef.current?.focus();
     }, [showCreate,busy]);
     async function setStatus(id: string, status: string) {
-        if (!org || createLock.current)
+        if (!canEdit || !org || createLock.current)
             return;
         if (status === 'cancelled' && !window.confirm(uiText('Randevuyu iptal etmek istiyor musunuz?')))
             return;
@@ -376,6 +386,7 @@ export default function AppointmentsPage() {
     if (loading) return <LoadingExperience title="Randevular yükleniyor…"/>;
     if (org?.org_type !== "clinic")
         return <UiNode as="main" className="appointment-page"><UiNode as="section" className="apt-access"><UiNode as="h1">Randevular klinik modülüdür.</UiNode><Link href={org?.org_type === "laboratory" ? "/lab" : "/"} className="apt-control">Çalışma alanına dön</Link></UiNode></UiNode>;
+    if (!canEdit) return <UiNode as="main" className="appointment-page"><UiNode as="section" className="apt-access" role="alert">{uiText("Bu işlem için yetkin yok.")}<Link href="/clinic" className="apt-control">Çalışma alanına dön</Link></UiNode></UiNode>;
     return <UiNode as="main" className="appointment-page">
       <ConnectionStatus />
       <UiNode as="header" className="apt-head">

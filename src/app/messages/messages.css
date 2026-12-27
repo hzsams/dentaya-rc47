@@ -58,7 +58,7 @@
     gap: 0;
     min-width: 0;
     min-height: 0;
-    height: var(--message-shell-height, calc(100dvh - 230px));
+    height: auto;
     border: 1px solid var(--message-line);
     background: var(--message-panel);
 }
@@ -186,4 +186,28 @@
     .messages-page .context-bar { flex: 1 0 100%; }
     .message-composer { grid-template-columns: minmax(0, 1fr); }
     .messages-page .message-send { justify-self: end; }
+}
+
+@media (min-width: 901px) {
+    .desktop-content > main.messages-page {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        height: 100%;
+        padding: 0;
+        margin: 0;
+    }
+    .messages-page .message-page-header {
+        flex: none; min-height: 44px; padding: 7px 12px; margin: 0;
+        border-block-end: 1px solid var(--message-line);
+        background: var(--message-toolbar);
+    }
+    .messages-page .message-page-header h1 { font-size: 16px; }
+    .messages-page .message-notice { margin-bottom: 0; }
+    .desktop-content .messages-page .message-shell {
+        flex: 1 1 0; height: auto; min-height: 310px; border: 0;
+        grid-template-columns: clamp(244px, 19%, 390px) minmax(0,1fr);
+        grid-template-rows: minmax(0,1fr);
+    }
+    .messages-page .message-entry-body { max-width: 100ch; line-height: 1.55; }
 }

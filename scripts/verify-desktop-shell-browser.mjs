@@ -406,9 +406,11 @@ async function contextualAyaNavigation() {
     await chat.locator('.aya-status--model').waitFor();
     await chat.locator('#aya-local-message').fill('Yeni randevu başlat');
     await send.click();
-    await openDraft.click();
-    await page.waitForURL('**/appointments');
-    assert.equal(await draft.count(),0,'Read-only members cannot open a draft through AYA');
+    await chat.locator('.aya-message--assistant').filter({hasText:'Yeni randevu formunu açabilirsin.'}).last().waitFor();
+    assert.equal(await openDraft.count(),0,'A synthetic IPC response cannot offer a read-only member a draft');
+    await page.goto(`${base}/appointments?aya-draft=unapproved`);
+    await page.locator('.dy-workspace-access [role=alert]').waitFor();
+    assert.equal(await draft.count(),0,'Read-only members cannot open a draft through AYA or a direct URL');
 
     await page.goto(`${base}/ai?module=patients&module=appointments`);
     await chat.locator('.aya-chat-header a[href="/workspace"]').waitFor();
@@ -524,7 +526,10 @@ async function routeActions(page, route) {
     await search.fill('');
     await page.getByRole('button', { name: '+ Yeni Hasta', exact: true }).click();
     await page.getByRole('heading', { name: 'Yeni Hasta', exact: true }).waitFor();
-    await page.getByRole('button', { name: '×', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Yeni Hasta', exact: true });
+    await dialog.getByRole('button',{name:'Kapat',exact:true}).click();
+    assert.equal(await dialog.count(),0);
+    assert.equal(await page.getByRole('button', { name: '+ Yeni Hasta', exact: true }).evaluate(node => node === document.activeElement),true);
   } else if (route === '/appointments') {
     assert.equal(await page.locator('.planner-week>button').count(), 7);
     await page.locator('.apt-head').getByRole('button', { name: '+ Randevu Ekle', exact: true }).click();

@@ -1,4 +1,5 @@
 "use client";
+import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UiMessage from "@/lib/i18n/UiMessage";
 import UserText from '@/lib/i18n/UserText';
@@ -10,7 +11,7 @@ import WorkspaceLauncher from "@/app/WorkspaceLauncher";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
-import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
+import { canAccessWorkspaceRoute, canSaveWorkspaceScan } from "../../../electron/workspace-policy.cjs";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import ScanModelViewer from "./ScanModelViewer";
 import ScanCompareViewer from "./ScanCompareViewer";
@@ -75,7 +76,10 @@ export default function ScansPage() {
     const [viewerScan, setViewerScan] = useState<Scan | null>(null);
     const [compareOpen, setCompareOpen] = useState(false);
     const [selectedScanId, setSelectedScanId] = useState("");
-    const canDesign = org ? canAccessWorkspaceRoute({ type: org.org_type, role: org.role }, "/design") : false;
+    const { workspace } = useWorkspaceSession();
+    const authority = org && workspace?.id === org.id ? { type: org.org_type, role: org.role } : null;
+    const canDesign = canAccessWorkspaceRoute(authority, "/design") && canAccessWorkspaceRoute(workspace, "/design");
+    const canRecord = canSaveWorkspaceScan(authority) && canSaveWorkspaceScan(workspace);
     useEffect(() => {
         let active = true;
         async function init() {
@@ -184,7 +188,7 @@ export default function ScansPage() {
         <WorkspaceLauncher />
         <UiNode as="header" className="scan-history-title">
             <UiNode as="h1">Tarama Merkezi</UiNode>
-            <Link href={scanStudioHref} className="scan-history-primary"><CadIcon name="file" size={16}/>Yeni Tarama</Link>
+            {canRecord && <Link href={scanStudioHref} className="scan-history-primary"><CadIcon name="file" size={16}/>Yeni Tarama</Link>}
         </UiNode>
         {notice && <UiNode as="div" className="scan-history-notice" role="status">{notice}</UiNode>}
         <UiNode as="div" className="scan-history-toolbar">

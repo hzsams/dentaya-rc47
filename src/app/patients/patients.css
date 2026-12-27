@@ -86,3 +86,13 @@
 @media (max-width: 440px) {
   .patient-dialog .patient-form-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+.patient-fields { min-width: 0; padding: 0; margin: 0; border: none; }
+.patient-fields:disabled { opacity: .78; }
+.patient-command[aria-pressed=true] { background: var(--patient-selected); border-color: var(--patient-accent); }
+.patient-table th button { padding: 0; color: inherit; background: transparent; border: 0; cursor: pointer; font: inherit; }
+.patient-table th[aria-sort]:not([aria-sort=none]) { color: var(--patient-accent); }
+@media (min-width: 741px) {
+  .patient-table-overflow, .patient-record-pane { max-height: calc(100dvh - 210px); overflow: auto; }
+  .patient-table th { position: sticky; top: 0; z-index: 1; }
+}

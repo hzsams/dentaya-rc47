@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { prepareScanSurface } from "@/lib/cad-scan-surface";
+import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { analyzeMeshGeometry, type MeshIntakeStatus, type MeshTopologyMode } from "@/lib/mesh-quality";
 
 export type ScanDirection = 'iso' | 'top' | 'bottom' | 'front' | 'left' | 'right';
@@ -124,10 +124,13 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
                 materialRef.current = material;
                 scene.add(new THREE.Mesh(geometry, material));
                 const radius = geometry.boundingSphere?.radius || 10;
+                const preview = scanPreviewDirection(geometry);
                 fitRef.current = view => {
                     const ratio = Math.min(camera.aspect, 1);
                     const distance = radius * 1.1 / Math.sin(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * ratio));
-                    camera.position.set(...scanDirections[view]).setLength(distance);
+                    if (view === "iso" && preview) camera.position.copy(preview);
+                    else camera.position.set(...scanDirections[view]);
+                    camera.position.setLength(distance);
                     camera.near = Math.max(radius / 1000, .001);
                     camera.far = Math.max(distance * 12, 100);
                     camera.updateProjectionMatrix();
@@ -146,6 +149,9 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
             if (!active || document.hidden) return;
             controls.update();
             renderer.render(scene, camera);
+            renderer.domElement.dataset.renderedFaces = String(renderer.info.render.triangles);
+            renderer.domElement.dataset.view = viewRef.current;
+            renderer.domElement.dataset.wireframe = String(wireframeRef.current);
         }
         function requestRender() {
             if (active && !document.hidden && renderFrame === 0) renderFrame = requestAnimationFrame(render);

@@ -1,4 +1,5 @@
 "use client";
+import { financeCaseParameter, formatCaseAmount as money } from "@/lib/case-finance";
 import { workflowText, type WorkflowMessage } from "@/lib/i18n/workflow-safety";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
@@ -78,6 +79,8 @@ export default function FinancePage() {
     const [quotes, setQuotes] = useState<LabQuote[]>([]);
     const [finances, setFinances] = useState<ClinicFinance[]>([]);
     const [selectedId, setSelectedId] = useState("");
+    const [queryText, setQueryText] = useState("");
+    const [missingCase, setMissingCase] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [dataReady, setDataReady] = useState(false);
@@ -149,13 +152,21 @@ export default function FinancePage() {
         setRefreshing(true);
         const sequence = ++loadSequence.current;
         try {
-            let query = supabase.from("cases")
-                .select("id,case_number,clinic_org_id,lab_org_id,patient_reference,title,case_type,priority,status,tooth_codes,material,shade")
-                .neq("status", "cancelled").order("updated_at", { ascending: false }).limit(250);
-            query = current.org_type === "clinic" ? query.eq("clinic_org_id", current.id) : query.eq("lab_org_id", current.id);
-            const { data: caseData, error: caseError } = await query;
+            const requested = financeCaseParameter(window.location.search);
+            const scopedCases = () => {
+                const query = supabase.from("cases")
+                    .select("id,case_number,clinic_org_id,lab_org_id,patient_reference,title,case_type,priority,status,tooth_codes,material,shade")
+                    .neq("status", "cancelled");
+                return current.org_type === "clinic" ? query.eq("clinic_org_id", current.id) : query.eq("lab_org_id", current.id);
+            };
+            const { data: caseData, error: caseError } = await scopedCases().order("updated_at", { ascending: false }).limit(250);
             if (caseError) throw caseError;
             const rows = (caseData ?? []) as CaseRow[];
+            if (requested && !rows.some(item => item.id === requested)) {
+                const linked = await scopedCases().eq("id", requested).maybeSingle();
+                if (linked.error) throw linked.error;
+                if (linked.data?.id === requested) rows.unshift(linked.data as CaseRow);
+            }
             const ids = rows.map(item => item.id);
             const [quoteResult, financeResult] = ids.length ? await Promise.all([
                 supabase.from("lab_case_quotes").select("id,case_id,amount,currency,status,notes,basis,updated_at").in("case_id", ids),
@@ -167,7 +178,10 @@ export default function FinancePage() {
             setCases(rows);
             setQuotes((quoteResult.data ?? []) as LabQuote[]);
             setFinances((financeResult.data ?? []) as ClinicFinance[]);
-            setSelectedId(currentId => rows.some(item => item.id === currentId) ? currentId : rows[0]?.id ?? "");
+            const unavailable = requested !== null && !rows.some(item => item.id === requested);
+            setMissingCase(unavailable);
+            setSelectedId(currentId => unavailable ? "" : requested ??
+                (rows.some(item => item.id === currentId) ? currentId : rows[0]?.id ?? ""));
             setDataReady(true);
             return true;
         } catch (error) {
@@ -180,6 +194,12 @@ export default function FinancePage() {
             if (sequence === loadSequence.current) { readLock.current = false; setRefreshing(false); }
         }
     }
+    const filtered = useMemo(() => {
+        const search = queryText.trim().toLocaleLowerCase(intlLocale());
+        if (!search) return cases;
+        return cases.filter(item => [item.case_number, item.patient_reference, item.title, item.material,
+            item.case_type, item.shade, ...item.tooth_codes].join(" ").toLocaleLowerCase(intlLocale()).includes(search));
+    }, [queryText, cases, intlLocale]);
     const selected = useMemo(() => cases.find((item) => item.id ===
         selectedId) ?? null, [cases, selectedId]);
     const currentQuote = useMemo(() => quotes.find((item) => item.case_id ===
@@ -240,6 +260,10 @@ export default function FinancePage() {
     function chooseCase(id: string) {
         if (saving || readLock.current || id === selectedId) return;
         if (dirty && !window.confirm(uiText(copy("Kaydedilmemiş fiyat değişiklikleri var. Değişikliklerden vazgeçip başka vakayı açmak istiyor musunuz?")))) return;
+        const url = new URL(window.location.href);
+        url.searchParams.set("case", id);
+        window.history.replaceState(null, "", url.pathname + url.search);
+        setMissingCase(false);
         setSelectedId(id);
         setMessage("");
     }
@@ -342,6 +366,7 @@ export default function FinancePage() {
         </UiNode>
       </UiNode>
 
+      {missingCase && <UiNode as="div" role="alert" className="finance-notice">{uiText("Vaka bulunamadı veya bu vakayı görüntüleme yetkin yok.")}</UiNode>}
       {message && <UiNode as="div" className="finance-notice" role="status">{message}</UiNode>}
       {(!dataReady || !canEdit) && <UiNode as="div" className="finance-notice" role="status">{!canEdit ? copy("Bu rol muhasebe kayıtlarını görüntüleyebilir; düzenleme için yetkili ekip üyesine başvurun.") : copy("Kayıtlar tam yüklenmedi. Güncel veri alınana kadar kayıt işlemleri kapalı.")}</UiNode>}
       <UiNode as="dl" className="finance-stats">
@@ -361,13 +386,18 @@ export default function FinancePage() {
       <UiNode as="section" className="finance-shell">
         <UiNode as="aside" className="finance-case-list" aria-labelledby="finance-case-heading">
           <UiNode as="h2" id="finance-case-heading">{uiText("Vakalar")}</UiNode>
-          {cases.length ? <UiNode as="div" className="finance-case-stack">
+          <UiNode as="label" className="finance-case-search">
+            <DentayaIcon name="search" size={15}/>
+            <UiNode as="input" type="search" aria-label={uiText("Ara")} placeholder={uiText("Ara")} value={queryText} onChange={event => setQueryText(event.target.value)}/>
+            <UiNode as="span" role="status">{filtered.length} / {cases.length}</UiNode>
+          </UiNode>
+          {filtered.length ? <UiNode as="div" className="finance-case-stack">
             <UiNode as="table" className="finance-case-table">
               <UiNode as="thead"><UiNode as="tr">
                 <UiNode as="th" scope="col">{uiText("Vaka")}</UiNode>
                 <UiNode as="th" scope="col">{isClinic ? "Hasta fiyatı" : "Lab fiyatı"}</UiNode>
               </UiNode></UiNode>
-              <UiNode as="tbody">{cases.map(item => {
+              <UiNode as="tbody">{filtered.map((item, index) => {
                   const quote = quotes.find(quoteItem => quoteItem.case_id === item.id);
                   const finance = finances.find(financeItem => financeItem.case_id === item.id);
                   const price = isClinic
@@ -376,7 +406,14 @@ export default function FinancePage() {
                   return <UiNode as="tr" key={item.id} data-selected={selectedId === item.id}>
                     <UiNode as="th" scope="row">
                       <UiNode as="button" type="button" className="finance-case" aria-pressed={selectedId === item.id}
-                        disabled={saving || refreshing} onClick={() => chooseCase(item.id)}>
+                        disabled={saving || refreshing} onClick={() => chooseCase(item.id)}
+                        onKeyDown={event => {
+                            const next = event.key === "ArrowDown" ? index + 1 : event.key === "ArrowUp" ? index - 1 :
+                                event.key === "Home" ? 0 : event.key === "End" ? filtered.length - 1 : null;
+                            if (next === null) return;
+                            event.preventDefault();
+                            event.currentTarget.closest("tbody")?.querySelectorAll<HTMLButtonElement>(".finance-case")[next]?.focus();
+                        }}>
                         <UiNode as="span" className="finance-case-number"><UserText>{item.case_number}</UserText></UiNode>
                         <UiNode as="strong"><UserText>{item.title}</UserText></UiNode>
                       </UiNode>
@@ -385,16 +422,16 @@ export default function FinancePage() {
                   </UiNode>;
               })}</UiNode>
             </UiNode>
-          </UiNode> : <UiNode as="p" className="finance-empty">{isClinic ? "Fiyatlandırılacak vaka yok" : "Lab fiyatı verilecek vaka yok"}</UiNode>}
+          </UiNode> : <UiNode as="p" className="finance-empty">{cases.length ? uiText("Sonuç bulunamadı.") : isClinic ? "Fiyatlandırılacak vaka yok" : "Lab fiyatı verilecek vaka yok"}</UiNode>}
         </UiNode>
 
         <UiNode as="section" className="finance-detail">
           {selected ? (<UiNode as="fieldset" disabled={saving || refreshing || !canEdit || !dataReady} className="finance-editor">
               <UiNode as="div" className="finance-detail-head">
                 <UiNode as="div">
-                  <UiNode as="span" className="finance-case-number">
-                    {selected.case_number}
-                  </UiNode>
+                  <Link href={`/cases/${encodeURIComponent(selected.id)}`} className="finance-case-number">
+                    <UserText>{selected.case_number}</UserText>
+                  </Link>
                   <UiNode as="h2" className="finance-detail-title">
                     {selected.title}
                   </UiNode>
@@ -418,7 +455,7 @@ export default function FinancePage() {
                   <UiNode as="div" className="finance-two">
                     <ReadOnly label="Lab maliyeti" value={currentQuote
                     ? money(currentQuote.amount, intlLocale(), currentQuote.currency)
-                    : `${money(suggestedLabQuote(selected), intlLocale())} tahmini`}/>
+                    : `${money(suggestedLabQuote(selected), intlLocale(), "TRY")} tahmini`}/>
 
                     <ReadOnly label="Önerilen hasta fiyatı" value={comparableCost ? money(suggestedPatientPrice(labCost, Number(overhead || 0), Number(targetMargin || 0)), intlLocale(), financeCurrency) : copy("Para birimleri farklı; öneri hesaplanmadı")}/>
                   </UiNode>
@@ -490,7 +527,7 @@ export default function FinancePage() {
                   <SectionTitle title="Lab Fiyat Asistanı" description="İş türü, materyal, diş sayısı ve önceliğe göre kural tabanlı bir başlangıç önerisi üretir. Teknisyen veya yönetici son fiyatı belirler."/>
 
                   <UiNode as="div" className="finance-two">
-                    <ReadOnly label="Sistem önerisi" value={money(suggestedLabQuote(selected), intlLocale())}/>
+                    <ReadOnly label="Sistem önerisi" value={money(suggestedLabQuote(selected), intlLocale(), "TRY")}/>
 
                     <ReadOnly label="Diş / ünite" value={String(Math.max(1, selected.tooth_codes
                     .length))}/>
@@ -587,16 +624,6 @@ function clamp(value: number, min: number, max: number) {
     return Math.max(min, Math.min(max, Number.isFinite(value)
         ? value
         : min));
-}
-function money(value: number, localeTag: string = "tr-TR", currency: string = "TRY") {
-    return new Intl.NumberFormat(localeTag, {
-        style: "currency",
-        currency,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    }).format(Number.isFinite(value)
-        ? value
-        : 0);
 }
 function statusLabel(value: string) {
     return ({

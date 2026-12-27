@@ -36,3 +36,17 @@
   .clinic-desktop .workspace-home-panels { grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 0; }
   .clinic-desktop .workspace-home-panels > section + section { border-inline-start: 0; border-top: 1px solid var(--dh-line); }
 }
+.clinic-desktop :is(.clinic-date-controls,.clinic-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.clinic-desktop .clinic-date-controls button,
+.clinic-desktop .clinic-actions > :is(button,a) {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; min-height: 28px; padding: 3px 8px;
+  background: var(--dh-panel); color: var(--dh-ink, var(--dy-text));
+  font: inherit; text-decoration: none; border: 1px solid var(--dh-line);
+  border-radius: 3px; cursor: pointer;
+}
+.clinic-date-controls button[aria-pressed=true], .clinic-desktop .clinic-actions > :is(button,a):hover { background: var(--dh-soft); }
+.clinic-agenda tbody time { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.clinic-desktop .workspace-home-case [data-late=true] { color: light-dark(#963a1b, #ffbe90); font-weight: 650; }
+.clinic-desktop .desktop-home-table tbody tr:hover { background: var(--dh-soft); }
+.clinic-desktop .workspace-home-panels > .desktop-home-records:only-child { grid-column: 1 / -1; }

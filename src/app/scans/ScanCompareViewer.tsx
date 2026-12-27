@@ -1,4 +1,6 @@
 "use client";
+import { mountScanRenderer } from "./scan-renderer";
+import { useRecordDialog } from "@/lib/use-record-dialog";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from '@/lib/i18n/UserText';
 import UiNode from "@/lib/i18n/UiNode";
@@ -38,8 +40,10 @@ type HeatmapStats = {
 } | null;
 export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
     const { intlLocale } = useTranslation();
+    const dialog = useRecordDialog(true, false, onClose);
     useDentayaThemeRuntime();
     const containerRef = useRef<HTMLDivElement | null>(null);
+    const renderRef = useRef<ReturnType<typeof mountScanRenderer> | null>(null);
     const oldMeshRef = useRef<THREE.Mesh | null>(null);
     const newMeshRef = useRef<THREE.Mesh | null>(null);
     const oldMaterialRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -104,31 +108,32 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
         }
         oldMaterial.needsUpdate = true;
         newMaterial.needsUpdate = true;
-    }, [mode, olderOpacity]);
+        renderRef.current?.request();
+    }, [mode, olderOpacity, loading]);
     useEffect(() => {
         if (!controlsRef.current)
             return;
         controlsRef.current.autoRotate = autoRotate;
         controlsRef.current.autoRotateSpeed = 1.5;
-    }, [autoRotate]);
+        renderRef.current?.request();
+    }, [autoRotate, loading]);
     useEffect(() => {
         const container = containerRef.current;
         if (!container)
             return;
         const containerElement: HTMLDivElement = container;
         let cancelled = false;
-        let frameId = 0;
+        const download = new AbortController();
+        let grid: THREE.GridHelper | null = null;
         let renderer: THREE.WebGLRenderer | null = null;
         let controls: OrbitControls | null = null;
-        let resizeObserver: ResizeObserver | null = null;
-        let visibilityHandler: (() => void) | null = null;
         let oldGeometry: THREE.BufferGeometry | null = null;
         let newGeometry: THREE.BufferGeometry | null = null;
         let oldMaterial: THREE.MeshStandardMaterial | null = null;
         let newMaterial: THREE.MeshStandardMaterial | null = null;
         async function getBytes(asset: Asset) {
             if (asset.bucket === "public-demo") {
-                const response = await fetch(asset.path);
+                const response = await fetch(asset.path, {signal: download.signal});
                 if (!response.ok) {
                     throw new Error(`${asset.scanRef} demo modeli yüklenemedi (${response.status}).`);
                 }
@@ -251,7 +256,6 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                     antialias: true,
                     alpha: false,
                 });
-                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
                 renderer.outputColorSpace = THREE.SRGBColorSpace;
                 renderer.toneMapping = THREE.ACESFilmicToneMapping;
                 renderer.toneMappingExposure = 1.08;
@@ -290,7 +294,7 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                 const fill = new THREE.DirectionalLight(0x8da8ff, 1.4);
                 fill.position.set(3, -4, -2);
                 scene.add(fill);
-                const grid = new THREE.GridHelper(radius * 8, 32, new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-border").trim() || "#285465"), new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-surface2").trim() || "#142936"));
+                grid = new THREE.GridHelper(radius * 8, 32, new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-border").trim() || "#285465"), new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-surface2").trim() || "#142936"));
                 grid.position.y = -radius * 1.22;
                 scene.add(grid);
                 camera.position.set(radius * 3.7, radius * 2.0, radius * 4.3);
@@ -304,51 +308,15 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                 controls.target.set(0, 0, 0);
                 controls.update();
                 controlsRef.current = controls;
-                function resize() {
-                    if (!renderer)
-                        return;
-                    const width = containerElement.clientWidth || 1100;
-                    const height = containerElement.clientHeight || 620;
-                    renderer.setSize(width, height, false);
-                    camera.aspect = width / height;
-                    camera.updateProjectionMatrix();
-                }
-                resize();
-                resizeObserver = new ResizeObserver(resize);
-                resizeObserver.observe(containerElement);
-                let animating = false;
-                function animate() {
-                    if (cancelled || !renderer || !controls || document.hidden) {
-                        animating = false;
-                        return;
-                    }
-                    animating = true;
-                    controls.update();
-                    renderer.render(scene, camera);
-                    frameId = requestAnimationFrame(animate);
-                }
-                visibilityHandler = () => {
-                    if (document.hidden) {
-                        cancelAnimationFrame(frameId);
-                        animating = false;
-                    }
-                    else if (!animating) {
-                        animate();
-                    }
-                };
-                document.addEventListener("visibilitychange", visibilityHandler);
                 const handleThemeChange = () => {
                     scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-bg").trim() || "#07111d");
                     rim.color = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-accent").trim() || "#6de2cf");
                 };
-                window.addEventListener("dentaya-theme-change", handleThemeChange);
-                (renderer as THREE.WebGLRenderer & {
-                    __dentayaThemeCleanup?: () => void;
-                }).__dentayaThemeCleanup = () => window.removeEventListener("dentaya-theme-change", handleThemeChange);
-                animate();
+                renderRef.current = mountScanRenderer(containerElement, renderer, controls, scene, camera, handleThemeChange);
                 setLoading(false);
             }
             catch (err) {
+                if (cancelled) return;
                 devError(err);
                 setError(err instanceof Error
                     ? err.message
@@ -359,11 +327,10 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
         void initialize();
         return () => {
             cancelled = true;
-            cancelAnimationFrame(frameId);
-            resizeObserver?.disconnect();
-            if (visibilityHandler) {
-                document.removeEventListener("visibilitychange", visibilityHandler);
-            }
+            download.abort();
+            renderRef.current?.dispose();
+            renderRef.current = null;
+            grid?.dispose();
             controls?.dispose();
             oldGeometry?.dispose();
             newGeometry?.dispose();
@@ -375,9 +342,6 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
             oldMaterialRef.current = null;
             newMaterialRef.current = null;
             if (renderer) {
-                (renderer as THREE.WebGLRenderer & {
-                    __dentayaThemeCleanup?: () => void;
-                }).__dentayaThemeCleanup?.();
                 renderer.dispose();
                 renderer.forceContextLoss();
                 const canvas = renderer.domElement;
@@ -413,11 +377,11 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
           }
         }
       `}</style>
-      <UiNode as="section" className="scan-compare-modal" style={modal}>
+      <UiNode as="section" className="scan-compare-modal" style={modal} ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="scan-comparison-title">
         <UiNode as="header" className="scan-compare-header" style={header}>
           <UiNode as="div">
             <UiNode as="p" style={eyebrow}>DENTAYA 3D ZAMAN KARŞILAŞTIRMASI</UiNode>
-            <UiNode as="h2" style={title}>Tarama Karşılaştırması</UiNode>
+            <UiNode as="h2" id="scan-comparison-title" style={title}>Tarama Karşılaştırması</UiNode>
             <UiNode as="div" style={legend}>
               <UiNode as="span" style={legendItem}>
                 <UiNode as="i" style={{ ...dot, background: "#91a9ff" }}/>

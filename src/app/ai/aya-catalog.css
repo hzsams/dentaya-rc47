@@ -88,7 +88,7 @@
   overflow-wrap: anywhere;
 }
 
-.aya-conversation-shell .aya-header-actions {
+.aya-conversation-shell .aya-chat-header > .aya-header-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -143,7 +143,7 @@
 .aya-status-description { color: var(--dy-muted); font-size: var(--dy-font-label, 12px); }
 
 .aya-conversation-shell .aya-chat-messages {
-  height: clamp(245px, calc(100dvh - 290px), 1200px);
+  height: auto;
   min-height: 0;
   max-height: none;
   padding: 0;
@@ -354,10 +354,43 @@
 
 @media (max-width: 560px) {
   .aya-conversation-shell .aya-chat-header { align-items: start; }
-  .aya-conversation-shell .aya-header-actions { width: 100%; }
+  .aya-conversation-shell .aya-chat-header > .aya-header-actions { width: 100%; }
   .aya-conversation-shell .aya-message { grid-template-columns: minmax(0, 1fr); }
   .aya-conversation-shell .aya-message>:not(strong) { grid-column: 1; }
   .aya-conversation-shell .aya-chat-messages { height: clamp(200px, calc(100dvh - 410px), 520px); }
   .aya-conversation-shell .aya-chat-composer textarea { min-height: 55px; }
   .aya-conversation-shell .aya-chat-composer button { min-width: 72px; }
+}
+
+
+/* Fit the transcript and settings to the document. Composer height follows
+   wrapped controls, the user's text size and any active recovery notice. */
+.desktop-content.desktop-content--aya > .aya-page.aya-desktop-page {
+  width: 100%; min-width: 0; height: 100%; min-height: 0;
+  margin: 0; padding: 0;
+}
+.aya-page .aya-chat.aya-conversation-shell {
+  display: grid; grid-template-rows: auto minmax(0,1fr);
+  width: 100%; max-width: none; height: 100%; margin: 0; border: 0;
+}
+.aya-conversation-shell .aya-conversation-layout { min-height: 0; }
+.aya-conversation-layout .aya-conversation-main {
+  display: flex; flex-direction: column; min-height: 0;
+}
+.aya-conversation-main > :not(.aya-chat-messages) { flex: 0 0 auto; }
+.aya-conversation-main > .aya-chat-messages { flex: 1 1 0; min-height: 90px; }
+.aya-conversation-main .aya-chat-composer { position: static; margin: 0; }
+.aya-conversation-main .aya-chat-composer textarea { width: 100%; max-height: min(215px, 29vh); }
+.aya-conversation-main .aya-chat-composer > div { display: flex; align-items: center; }
+.aya-conversation-main .aya-chat-footnote { display: block; }
+.aya-conversation-layout > .aya-conversation-settings { min-height: 0; max-height: none; }
+.aya-chat-header > .aya-title-row > svg { color: var(--dy-accent); }
+.aya-conversation-shell .aya-empty-transcript { padding: 12px 14px; align-items: start; }
+.aya-conversation-shell .aya-empty-transcript button { color:var(--dy-accent); background:var(--dy-accent-soft); }
+.aya-conversation-shell .aya-chat-messages .aya-message { padding-block: 13px; }
+@media (max-width: 980px) {
+  .aya-page .aya-chat.aya-conversation-shell--settings { height: auto; }
+  .aya-conversation-shell--settings .aya-conversation-main { height: min(630px,75dvh); }
+  .aya-conversation-shell--settings .aya-conversation-layout { grid-template-columns: minmax(0,1fr); }
+  .aya-conversation-layout > .aya-conversation-settings { overflow: visible; }
 }

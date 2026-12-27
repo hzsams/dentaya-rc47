@@ -130,14 +130,12 @@ export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
   }
 
   const canRecover = action !== 'recovery' || recovery === 'ready';
-  const loginWindow = mode === 'login';
-  return <UiNode as="main" translateChildren={false} className={loginWindow ? 'dentaya-auth dentaya-auth--login' : 'dentaya-auth'} data-auth-mode={action} data-account-connection={supabaseConfiguration.status} translate="no">
+  return <UiNode as="main" translateChildren={false} className="dentaya-auth dentaya-auth--account" data-auth-mode={action} data-account-connection={supabaseConfiguration.status} translate="no">
     <UiNode as="section" translateChildren={false} className="auth-surface" aria-labelledby={titleId}>
-      {loginWindow && <UiNode as="div" translateChildren={false} className="auth-login-brand">
-        <BrandLogo width={226} height={50} surface="dark" priority/>
-      </UiNode>}
       <UiNode as="header" translateChildren={false} className="auth-window-header">
-        {!loginWindow && <BrandLogo width={118} height={25} priority/>}
+        <UiNode as="span" translateChildren={false} className="auth-login-brand">
+          <BrandLogo width={140} height={30} priority/>
+        </UiNode>
         <LanguageSelect/>
       </UiNode>
       <UiNode as="div" translateChildren={false} className="auth-dialog-body">
@@ -147,10 +145,15 @@ export default function LaunchPage({ mode = 'login' }: { mode?: AuthMode }) {
           <UiNode as="p" translateChildren={false} className="auth-setup-detail">{label('serviceSetup')}</UiNode>
         </UiNode>}
         {complete ? <UiNode as="p" translateChildren={false} className="auth-feedback" role="status">{label(complete)}</UiNode> : canRecover ?
-          <UiNode as="form" translateChildren={false} key={action} onSubmit={submit}>
+          <UiNode as="form" translateChildren={false} key={action} aria-busy={busy} onSubmit={submit} onKeyDown={event=>{
+            if(action==='request' && event.key==='Escape' && !event.nativeEvent.isComposing && !busy) {
+              event.preventDefault();
+              showRequest(false);
+            }
+          }}>
             <UiNode as="fieldset" translateChildren={false} disabled={busy || !configured}>
               {action === 'register' && <UiNode as="label" translateChildren={false} className="auth-field"><UiNode as="span" translateChildren={false}>{label('name')}</UiNode><UiNode as="input" translateChildren={false} name="name" autoComplete="name" required minLength={2} maxLength={100}/></UiNode>}
-              {action !== 'recovery' && <UiNode as="label" translateChildren={false} className="auth-field"><UiNode as="span" translateChildren={false}>{label('email')}</UiNode><UiNode as="input" translateChildren={false} name="email" type="email" dir="auto" autoComplete="email" required maxLength={254} value={emailDraft} onChange={event => setEmailDraft(event.currentTarget.value)}/></UiNode>}
+              {action !== 'recovery' && <UiNode as="label" translateChildren={false} className="auth-field"><UiNode as="span" translateChildren={false}>{label('email')}</UiNode><UiNode as="input" translateChildren={false} name="email" type="email" dir="auto" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete={action==='login'?'username':'email'} required maxLength={254} value={emailDraft} onChange={event => setEmailDraft(event.currentTarget.value)}/></UiNode>}
               {action !== 'request' && <PasswordField name="password" label={label(action === 'recovery' ? 'newPassword' : 'password')}
                 show={label('show')} hide={label('hide')} newPassword={action !== 'login'}/>}
               {(action === 'register' || action === 'recovery') && <PasswordField name="confirm" label={label('confirm')}

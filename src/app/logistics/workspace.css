@@ -215,3 +215,18 @@
 .logistics-profile > button { justify-self: start; }
 .logistics-profile-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .logistics-profile-form label { flex: 1 1 120px; }
+.logistics-table tbody tr[data-locked=false] { cursor: pointer; }
+.logistics-table tr[data-selected=true] th { box-shadow:inset 3px 0 var(--dy-accent); }
+.logistics-stages {
+    margin: 0;
+    list-style: none;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0,1fr));
+    gap: 4px;
+    color: var(--dy-muted);
+    font-size: 11px;
+    line-height: 1.35;
+}
+.logistics-stages li { border-top: 3px solid var(--logistics-line); padding-top: 5px; overflow-wrap: anywhere; }
+.logistics-stages [aria-current=step] { border-color: var(--dy-accent); color: var(--dy-accent); font-weight: 650; }

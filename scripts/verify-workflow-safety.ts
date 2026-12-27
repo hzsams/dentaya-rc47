@@ -1,9 +1,26 @@
 import assert from "node:assert/strict";
+import { formatCaseAmount, financeCaseParameter } from "../src/lib/case-finance.ts";
 import { requestIdentity, moneyInput, paymentStateError, cents } from "../src/lib/workflow-safety.ts";
 import { teamInviteToken } from "../src/lib/team-invite.ts";
 import { appointmentDateTime, dateKey, timeKey, conflicts } from "../src/lib/appointment-planner.ts";
 import { isCalendarDate, isNonFutureDate, isFutureDate } from "../src/lib/dentaya-errors.ts";
 import { workflowText } from "../src/lib/i18n/workflow-safety.ts";
+
+const linkedCase = "00000000-0000-4000-8000-0000000000ab";
+assert.equal(financeCaseParameter("?from=home"), null);
+assert.equal(financeCaseParameter("?case=" + linkedCase.toUpperCase()), linkedCase);
+for (const invalid of ["?case=", "?case=invalid", "?case=" + linkedCase + "&case=" + linkedCase]) {
+  assert.equal(financeCaseParameter(invalid), "", "Ambiguous or invalid finance route must not choose a default case");
+}
+for (const currency of ["TRY","USD","EUR"]) {
+  const parts = new Intl.NumberFormat("tr-TR", {style:"currency",currency}).formatToParts(1250.55);
+  const symbol = parts.find(part => part.type === "currency")?.value;
+  const formatted = formatCaseAmount(1250.55, "tr-TR", currency);
+  assert.ok(symbol && formatted.includes(symbol) && formatted.includes(",55"), "Preserve the case currency and cents");
+}
+assert.equal(formatCaseAmount(Number.NaN, "en", "TRY"), "—");
+assert.equal(formatCaseAmount(42, "tr", undefined), "—");
+assert.equal(formatCaseAmount(0, "tr", "broken"), "—");
 
 const payload = { organization: "clinic-a", patient: "patient-a", body: "Kayıt" };
 const first = requestIdentity(null, payload);

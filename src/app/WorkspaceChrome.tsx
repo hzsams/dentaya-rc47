@@ -26,6 +26,7 @@ type Preferences = {
     reducedMotion: boolean;
 };
 const defaults: Preferences = { compact: true, navigation: true, reducedMotion: false };
+const SHORTCUTS = { modules: "Ctrl K", preferences: "Ctrl+," } as const;
 const KEY = "dentaya:workspace-chrome-v1";
 const PREFERENCE_TABS = [["appearance", "Renk ve görünüm"], ["brand", "Logo ve masaüstü"], ["work", "Çalışma düzeni"], ["experience", "Geçiş ve ses"], ["language", "Dil ve bölge"], ["aya", "AYA yerel"]] as const;
 function readPreferences(): Preferences {
@@ -159,6 +160,9 @@ export default function WorkspaceChrome({ children }: {
         </UiNode>
         <UiNode as="div" className="desktop-titlebar-actions">
           <LanguageSelect compact/>
+          <UiNode as="button" type="button" className="desktop-preferences" aria-label={desktopCopy.preferences} aria-haspopup="dialog" aria-keyshortcuts="Control+, Meta+," title={desktopCopy.preferences+' · '+SHORTCUTS.preferences} onClick={openPreferences}>
+            <DentayaIcon name="settings" size={17}/>
+          </UiNode>
           {workspaces.length > 1 && <Link href="/workspace-entry?choose=1" title={copy.switch} aria-label={copy.switch}><DentayaIcon name="switch" size={17}/></Link>}
           {userId && <UiNode as="button" type="button" className="desktop-sign-out" aria-label={copy.logOut} title={copy.logOut} onClick={signOut}><DentayaIcon name="logout" size={17}/><UiNode as="span">{copy.logOut}</UiNode></UiNode>}
         </UiNode>
@@ -166,7 +170,7 @@ export default function WorkspaceChrome({ children }: {
       <UiNode as="div" className={`desktop-workspace module-workspace ${isWorkbench ? 'module-workspace--wide' : ''} ${!preferences.navigation ? 'module-workspace--collapsed' : ''}`}>
         {!isWorkbench && <UiNode as="aside" className="module-navigation desktop-module-navigation" translateChildren={false}>
           <UiNode as="div" className="workspace-navigation-controls">
-            <UiNode as="button" type="button" title={`${copy.moduleSearch} · ${desktopCopy.menuHint}`} aria-label={copy.moduleSearch} aria-haspopup="dialog" aria-controls="desktop-module-menu" onClick={openModuleMenu}><DentayaIcon name="search" size={17}/><UiNode as="span">{copy.moduleSearch}</UiNode></UiNode>
+            <UiNode as="button" type="button" title={`${copy.moduleSearch} · ${desktopCopy.menuHint}`} aria-label={copy.moduleSearch} aria-haspopup="dialog" aria-controls="desktop-module-menu" onClick={openModuleMenu}><DentayaIcon name="search" size={17}/><UiNode as="span">{copy.moduleSearch}</UiNode><UiNode as="kbd" aria-hidden="true">{SHORTCUTS.modules}</UiNode></UiNode>
             <UiNode as="button" type="button" aria-label={desktopCopy.toggleNavigation} title={desktopCopy.toggleNavigation} aria-controls="workspace-module-links" aria-pressed={preferences.navigation} onClick={() => update({ navigation: !preferences.navigation })}><DentayaIcon name="sidebar" size={17}/></UiNode>
           </UiNode>
           <Suspense fallback={null}><WorkspaceRail items={railItems} pathname={pathname} compact={!preferences.navigation}/></Suspense>
@@ -202,7 +206,18 @@ export default function WorkspaceChrome({ children }: {
 function WorkspaceRail({ items, pathname, compact }: { items: ModuleDestination[]; pathname: string; compact: boolean }) {
     const { t, locale } = useTranslation();
     const path = useWorkspaceLocation(pathname);
-    return <UiNode as="nav" aria-label={workspaceText(locale).navigation} className="workspace-module-links" id="workspace-module-links" translateChildren={false}>
+    function navigate(event:ReactKeyboardEvent<HTMLElement>) {
+        if(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const links=Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]'));
+        const index=links.findIndex(link=>link===event.target);
+        if(index<0) return;
+        const next=event.key==='ArrowUp'?index-1:event.key==='ArrowDown'?index+1:
+            event.key==='Home'?0:event.key==='End'?links.length-1:null;
+        if(next===null) return;
+        event.preventDefault();
+        links[Math.max(0,Math.min(links.length-1,next))]?.focus();
+    }
+    return <UiNode as="nav" onKeyDown={navigate} aria-label={workspaceText(locale).navigation} className="workspace-module-links" id="workspace-module-links" translateChildren={false}>
         {items.map((item, index) => {
             const label = moduleDestinationLabel(item, locale, t);
             const sectionStart = index > 0 && (index === 1 || item.href === '/messages' || item.href === '/settings');

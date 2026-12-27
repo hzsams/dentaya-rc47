@@ -8,6 +8,7 @@ import UiNode from "@/lib/i18n/UiNode";
 import UserText from "@/lib/i18n/UserText";
 import { useTranslation } from "@/lib/i18n";
 import { dueLabel, homeStatus, localDay } from "@/lib/home-dashboard";
+import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import { supabase } from "@/lib/supabase";
 import "./laboratory-production.css";
 
@@ -36,7 +37,8 @@ async function loadLaboratoryHome(orgId: string, day: string, signal: AbortSigna
         .eq("lab_org_id", orgId).eq("demo_mode", demo);
     const openCount = () => supabase.from("cases").select("id", { head: true, count: "exact" })
         .eq("lab_org_id", orgId).eq("demo_mode", demo).not("status", "in", "(delivered,cancelled)");
-    const [production, deliveries, active, design, approval, overdue, today] = await Promise.all([
+    const [work, production, deliveries, active, design, approval, overdue, today] = await Promise.all([
+        visibleCases().in("status", ["accepted","design","approval"]).order("due_date", { nullsFirst: false }).limit(18).abortSignal(signal),
         visibleCases().in("status", ["production", "qc"]).order("due_date", { nullsFirst: false }).limit(10).abortSignal(signal),
         visibleCases().in("status", ["ready", "shipped"]).order("due_date", { nullsFirst: false }).limit(10).abortSignal(signal),
         openCount().abortSignal(signal),
@@ -45,10 +47,11 @@ async function loadLaboratoryHome(orgId: string, day: string, signal: AbortSigna
         openCount().lt("due_date", day).abortSignal(signal),
         openCount().eq("due_date", day).abortSignal(signal),
     ]);
-    const failure = [production, deliveries, active, design, approval, overdue, today].find(result => result.error)?.error;
+    const failure = [work, production, deliveries, active, design, approval, overdue, today].find(result => result.error)?.error;
     if (failure) throw failure;
     return {
         counts: { active: active.count, design: design.count, approval: approval.count, overdue: overdue.count, today: today.count },
+        work: work.data ?? [],
         production: production.data ?? [],
         deliveries: deliveries.data ?? [],
     };
@@ -89,6 +92,7 @@ export default function LaboratoryHome() {
         [copy.today, snapshot?.counts.today],
     ] as const;
     const panels = snapshot ? [
+        { name: [t("Kabul"),t("Tasarım"),t("Onay")].join(" · "), rows: snapshot.work, id: "lab-design-queue", icon: "design" },
         { name: copy.production, rows: snapshot.production, id: "rc64-lab-production", icon: "case" },
         { name: copy.dispatch, rows: snapshot.deliveries, id: "rc64-lab-dispatch", icon: "logistics" },
     ] as const : [];
@@ -99,6 +103,10 @@ export default function LaboratoryHome() {
                 <DentayaIcon name="lab" size={18}/>
                 <UiNode as="h1">{copy.laboratory}</UiNode>
                 <UiNode as="span"><UserText>{workspace?.name}</UserText></UiNode>
+                <UiNode as="button" type="button" className="lab-production-button"
+                    onClick={() => { setFailedId(null); setAttempt(value => value + 1); }}>{t("Yenile")}</UiNode>
+                {workspace && canAccessWorkspaceRoute(workspace,"/design") &&
+                    <Link className="lab-production-button" href="/design" translateChildren={false}>{t("CAD İş Merkezi")}</Link>}
                 <Link className="lab-production-button" href="/lab" translateChildren={false}>{copy.queue}</Link>
             </UiNode>
             {failed && <UiNode as="div" className="lab-production-message" role="alert" translateChildren={false}>
@@ -110,7 +118,7 @@ export default function LaboratoryHome() {
             {snapshot && <UiNode as="div" className="lab-production-floor" translateChildren={false}>
                 {panels.map(panel => (
                     <UiNode as="section" key={panel.id} aria-labelledby={panel.id} translateChildren={false}>
-                        <UiNode as="h2" id={panel.id} translateChildren={false}><DentayaIcon name={panel.icon} size={16}/>{panel.name}</UiNode>
+                        <UiNode as="h2" id={panel.id} translateChildren={false}><DentayaIcon name={panel.icon} size={16}/>{panel.name}<UiNode as="span" className="lab-queue-size">{panel.rows.length}</UiNode></UiNode>
                         <UiNode as="div" className="lab-production-table-scroll" translateChildren={false}>
                             <UiNode as="table" translateChildren={false}>
                                 <UiNode as="thead"><UiNode as="tr">

@@ -71,6 +71,46 @@ export function prepareScanSurface(geometry: THREE.BufferGeometry) {
   return corners / 3;
 }
 
+// Frame the more detailed side of a scan without changing the work coordinate
+// system. This is a camera hint, never a jaw, insertion-axis or bite estimate.
+// A flat base often hides a prepared arch when a scanner exports an upper jaw.
+export function scanPreviewDirection(geometry: THREE.BufferGeometry): THREE.Vector3 | null {
+  const positions = geometry.getAttribute("position");
+  if (!positions || positions.count < 4096) return null;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox!;
+  const span = bounds.getSize(new THREE.Vector3()).toArray();
+  const [depth, u, v] = [0, 1, 2].sort((a, b) => span[a] - span[b]);
+  if (span[depth] <= 0 || span[depth] > span[u] * .82) return null;
+  const size = 64, min = bounds.min.toArray();
+  const front = new Float32Array(size * size).fill(-Infinity);
+  const back = new Float32Array(size * size).fill(Infinity);
+  const sx = (size - 1) / span[u], sy = (size - 1) / span[v];
+  for (let i = 0; i < positions.count; i++) {
+    const x = Math.floor((positions.getComponent(i, u) - min[u]) * sx);
+    const y = Math.floor((positions.getComponent(i, v) - min[v]) * sy);
+    const z = positions.getComponent(i, depth);
+    const cell = y * size + x;
+    front[cell] = Math.max(front[cell], z);
+    back[cell] = Math.min(back[cell], z);
+  }
+  let positive = 0, negative = 0, pairs = 0;
+  function compare(i: number, j: number) {
+    if (!Number.isFinite(front[j])) return;
+    positive += Math.abs(front[i] - front[j]);
+    negative += Math.abs(back[i] - back[j]);
+    pairs++;
+  }
+  for (let i = 0; i < front.length; i++) {
+    if (!Number.isFinite(front[i])) continue;
+    if (i % size) compare(i, i - 1);
+    if (i >= size) compare(i, i - size);
+  }
+  // Ambiguous, sparse or approximately symmetric surfaces keep the standard view.
+  if (pairs < 512 || Math.max(positive, negative) <= Math.min(positive, negative) * 1.25) return null;
+  return new THREE.Vector3(.34, -.43, .45).setComponent(depth, positive > negative ? 1 : -1).normalize();
+}
+
 // Read-only, centered scan. The BVH consumes the render buffers directly.
 // Editable restorations continue to use their independent half-edge topology.
 export function scanSurfaceRecord(geometry: THREE.BufferGeometry): CadSurfaceRecord {
