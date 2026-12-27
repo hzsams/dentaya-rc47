@@ -1,3 +1,4 @@
+import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -12,7 +13,7 @@ const base=process.env.DENTAYA_MINI_GAMES_BASE_URL||'http://127.0.0.1:3072';
 let server,browser,logs='',exitCode=null;const errors=[],screenshots=[];
 async function stop(){if(!server||server.exitCode!==null||server.signalCode)return;await new Promise(resolve=>{const timer=setTimeout(()=>server.kill('SIGKILL'),5000);server.once('exit',()=>{clearTimeout(timer);resolve();});server.kill('SIGTERM');});}
 try{
- if(!process.env.DENTAYA_MINI_GAMES_BASE_URL){server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3072'],{cwd:root,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe']});for(const stream of [server.stdout,server.stderr])stream.on('data',data=>{logs=(logs+data).slice(-16000);});server.on('exit',code=>{exitCode=code;});}
+ if(!process.env.DENTAYA_MINI_GAMES_BASE_URL){server=spawn(process.execPath,browserServerArgs('3072'),{cwd:root,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1'},stdio:['ignore','pipe','pipe']});for(const stream of [server.stdout,server.stderr])stream.on('data',data=>{logs=(logs+data).slice(-16000);});server.on('exit',code=>{exitCode=code;});}
  const deadline=Date.now()+65000;let ready=false;while(Date.now()<deadline){if(exitCode!==null)throw Error(logs);try{if((await fetch(base+'/mini-game')).ok){ready=true;break;}}catch{}await new Promise(resolve=>setTimeout(resolve,250));}assert.ok(ready,logs);
  browser=await chromium.launch({headless:true,...(process.env.DENTAYA_CHROMIUM_PATH?{executablePath:process.env.DENTAYA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
  async function pageFor(locale='tr',mobile=false,blockRecords=false){

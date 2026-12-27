@@ -1,3 +1,4 @@
+import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -132,7 +133,7 @@ async function createContext(browser, role, viewport) {
 let server, browser, log = '', serverExit = null;
 try {
   if (output) await mkdir(output, { recursive:true });
-  server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--hostname','127.0.0.1','--port',port], {
+  server = spawn(process.execPath, browserServerArgs(port), {
     cwd:root, env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:backend,NEXT_PUBLIC_SUPABASE_ANON_KEY:'logistics-fixture',NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY:''}, stdio:['ignore','pipe','pipe'],
   });
   for (const stream of [server.stdout, server.stderr]) stream.on('data', data => { log = (log+data).slice(-22000); });

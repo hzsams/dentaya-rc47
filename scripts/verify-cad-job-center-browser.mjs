@@ -36,10 +36,15 @@ async function seed(context, type) {
         // triangle counters. A renderer that silently skips faces must fail.
         const prototype = window.WebGL2RenderingContext.prototype;
         window.__scanDraws = new Set();
+        window.__scanPasses = 0;
         for (const method of ['drawElements','drawArrays']) {
             const draw = prototype[method];
             prototype[method] = function(...args) {
-                if (args[0] === this.TRIANGLES) window.__scanDraws.add(args[method==='drawElements'?1:2]);
+                if (args[0] === this.TRIANGLES) {
+                    const corners = args[method==='drawElements'?1:2];
+                    window.__scanDraws.add(corners);
+                    if (corners > 1_000_000) window.__scanPasses++;
+                }
                 return draw.apply(this, args);
             };
         }
@@ -172,6 +177,20 @@ try {
         assert.ok(area && area.width>width*.55 && area.height>height*.55);
         assert.ok(await workbench.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         await screenshot(page, 'DentAYA-CAD-'+(dense?'608':'Tasarim')+'-'+width);
+    }
+    if (dense) {
+        // Observe the idle workbench for longer than the legacy one-second
+        // redraw interval. A real camera interaction must still submit a draw.
+        const idle = await page.evaluate(async () => {
+            const before = window.__scanPasses;
+            await new Promise(resolve=>setTimeout(resolve,1550));
+            return {before, after:window.__scanPasses};
+        });
+        assert.ok(idle.before > 0);
+        assert.equal(idle.after, idle.before, 'The idle workbench must not continually redraw a dense scan');
+        await cameraButtons.first().click();
+        await page.waitForFunction(value=>window.__scanPasses>value,idle.after);
+        console.log('PASS: zero idle dense draws over 1550 ms, camera control resumed rendering.');
     }
     await page.keyboard.press('F8');
     await page.waitForSelector('main[data-focus-view="true"]');

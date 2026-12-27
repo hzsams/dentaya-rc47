@@ -1,3 +1,4 @@
+import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +16,7 @@ let browser;
 let logs = '';
 
 try {
-    server = spawn(process.execPath, ['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3079'], {
+    server = spawn(process.execPath, browserServerArgs('3079'), {
         cwd:root, env:{...process.env,NEXT_TELEMETRY_DISABLED:'1'}, stdio:['ignore','pipe','pipe'],
     });
     for (const stream of [server.stdout,server.stderr]) stream.on('data', chunk => { logs = (logs + chunk).slice(-20000); });

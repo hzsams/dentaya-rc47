@@ -207,12 +207,30 @@ try {
           await page.mouse.down();
           await page.mouse.move(x + frame.height * .21, y + frame.height * .4, { steps: 15 });
           await page.mouse.up();
+          await page.locator('.scan-camera button').first().click();
+          await page.waitForFunction(()=>{
+            const canvas=document.querySelector('.scan-canvas canvas');
+            return canvas?.dataset.view==='iso' && canvas.dataset.wireframe==='false' &&
+              Number(canvas.dataset.renderedFaces)===905782;
+          }, undefined, {timeout:90000});
         }
         if (isDesign) {
           await page.waitForFunction(() => {
             const state = document.querySelector('[data-cad-render-state]')?.getAttribute('data-cad-render-state');
             return state && JSON.parse(state).lower?.visible;
           }, undefined, { timeout: 75000 });
+        }
+        if (root === '/training') {
+          const drawing = page.locator('.training-canvas canvas[data-rendered-faces="351517"]');
+          await drawing.waitFor({timeout: 60000});
+          const tools = page.locator('.training-view-tools');
+          await tools.getByRole('button',{name:'Karşı yüzden bak'}).click();
+          await tools.getByRole('button',{name:'Ekrana sığdır'}).click();
+          const opacity=tools.getByRole('slider');
+          await opacity.press('Home');
+          await page.locator('.training-canvas canvas[data-rendered-faces="0"]').waitFor();
+          await opacity.press('End');
+          await drawing.waitFor();
         }
         if (root==='/clinic') await page.locator('.clinic-agenda-date').waitFor();
         if (root==='/lab-home') await page.locator('#lab-design-queue').waitFor();
@@ -226,8 +244,8 @@ try {
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `No document overflow at ${size.width}×${size.height}`);
           const audit = await page.evaluate(() => {
             const controls = Array.from(document.querySelectorAll('main button,main a,main [role=button]'))
-              .filter(el=>el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden');
-            const label = el=>el.getAttribute('aria-label')||el.getAttribute('title')||el.innerText?.trim()||el.querySelector('img')?.alt||el.getAttribute('aria-labelledby');
+              .filter(el=>!el.closest("details:not([open])") && el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden');
+            const label = el=>el.getAttribute('aria-label')||el.getAttribute('title')||el.innerText?.trim()||el.textContent?.trim()||el.querySelector('img')?.alt||el.getAttribute('aria-labelledby');
             const composers = Array.from(document.querySelectorAll('.aya-chat-composer, .message-composer'));
             const contentBottom = document.querySelector('.desktop-content')?.getBoundingClientRect().bottom ?? innerHeight;
             const visibleComposers = composers.every(el=>{

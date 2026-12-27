@@ -1,3 +1,4 @@
+import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -118,7 +119,7 @@ async function inspectLayout(page, width, height, resize = true) {
 
 let server, browser, log = '', serverExit;
 try {
-  server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--hostname', '127.0.0.1', '--port', '3074'], {
+  server = spawn(process.execPath, browserServerArgs('3074'), {
     cwd: root,
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_SUPABASE_URL: backend, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'dentaya-scan-fixture' },
     stdio: ['ignore', 'pipe', 'pipe'],

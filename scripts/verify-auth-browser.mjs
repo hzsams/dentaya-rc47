@@ -198,16 +198,19 @@ try {
   await auth.getByRole('heading', { name: /^sign in$/i }).waitFor();
   await auth.locator('.language-select select').selectOption('tr');
   await auth.getByRole('heading', { name: 'Giriş yap', exact: true }).waitFor();
-  await auth.locator('.auth-login-brand img').evaluate(image => image.decode());
-  for (const viewport of [{ width: 1920, height: 1080 }, { width: 534, height: 611 }, { width: 360, height: 640 }]) {
+  const activeLogo = auth.locator('.auth-login-brand img:visible');
+  await activeLogo.evaluate(image => image.decode());
+  for (const viewport of [{width:3840,height:2160}, {width:2560,height:1440}, { width: 1920, height: 1080 }, { width: 534, height: 611 }, { width: 360, height: 640 }]) {
     await page.setViewportSize(viewport);
+    const logo = await activeLogo.boundingBox();
+    assert.ok(logo && logo.width >= 16 && logo.height >= 16, 'The chosen brand renders on the active theme');
     const login = await auth.locator('.auth-surface').boundingBox();
     const submit = await auth.getByRole('button', { name: 'Giriş yap', exact: true }).boundingBox();
     assert.ok(login && login.x >= 0 && login.x + login.width <= viewport.width && login.y >= 0 && login.y + login.height <= viewport.height,
       `Login frame must fit ${viewport.width} × ${viewport.height}`);
     assert.ok(submit && submit.y + submit.height <= viewport.height, 'Sign-in button must fit without scrolling');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Login must not scroll horizontally');
-    if (evidence && viewport.width === 1920) await page.screenshot({ path: path.join(evidence, 'DentAYA-RC64-Giris.png') });
+    if (evidence && viewport.width === 1920) await page.screenshot({ path: path.join(evidence, 'DentAYA-RC65-Giris.png') });
   }
   await page.setViewportSize({ width: 1366, height: 768 });
   const passwordInput = auth.getByLabel('Şifre', { exact: true });
@@ -253,7 +256,7 @@ try {
   await register.getByRole('heading', { name: 'Hesap oluştur', exact: true }).waitFor();
   assert.equal(await register.getAttribute('data-account-connection'),'configured');
   assert.ok(await register.getByRole('button',{name:'Hesap oluştur',exact:true}).isEnabled());
-  if (evidence) await accountPage.screenshot({path:path.join(evidence,'DentAYA-RC64-Kayit.png')});
+  if (evidence) await accountPage.screenshot({path:path.join(evidence,'DentAYA-RC65-Kayit.png')});
   await register.getByLabel('Ad soyad', { exact: true }).fill('Fixture User');
   await register.getByLabel('E-posta', { exact: true }).fill(account.email);
   await register.getByLabel('Şifre', { exact: true }).fill(password);

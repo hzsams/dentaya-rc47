@@ -1,3 +1,4 @@
+import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -10,7 +11,7 @@ const screenshotDir=process.env.DENTAYA_SCREENSHOT_DIR;
 let server,browser,logs='',exitCode=null,orgType='clinic',role='owner',missingSchema=false,recordCount=0;
 const runs=[],writes=[],errors=[],layout=[],languages=[],pages=[];
 try {
- server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3048'],{cwd:project,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',NEXT_PUBLIC_SUPABASE_ANON_KEY:'dentaya-layout-test-placeholder'},stdio:['ignore','pipe','pipe']});
+ server=spawn(process.execPath,browserServerArgs('3048'),{cwd:project,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',NEXT_PUBLIC_SUPABASE_ANON_KEY:'dentaya-layout-test-placeholder'},stdio:['ignore','pipe','pipe']});
  for(const s of [server.stdout,server.stderr])s.on('data',d=>{logs=(logs+d).slice(-24000);});server.on('exit',c=>{exitCode=c;});
  const base='http://127.0.0.1:3048',deadline=Date.now()+65000;
  while(Date.now()<deadline){if(exitCode!==null)throw Error(logs);try{if((await fetch(base+'/pilot-flow')).ok)break;}catch{}await new Promise(r=>setTimeout(r,250));}
