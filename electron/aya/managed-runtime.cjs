@@ -4,6 +4,7 @@ const fs=require('node:fs'),fsp=fs.promises,path=require('node:path'),crypto=req
 const {spawn}=require('node:child_process');
 const {unzipSync}=require('fflate');
 const {fitMessagesToBudget}=require('./agent.cjs');
+const {modelMessages}=require('./model-messages.cjs');
 const ENGINE={version:'b9380',url:'https://github.com/ggml-org/llama.cpp/releases/download/b9380/llama-b9380-bin-win-cpu-x64.zip',sha256:'cd44b61422671f0565cae98d856a70d55ef10392197a49246671f85bacb50dc3',bytes:16067676};
 const MODEL=Object.freeze(require('./model-catalog.json').managed);
 // Native output may contain local paths or the process key. Retain only a bounded
@@ -132,7 +133,11 @@ function createManagedAya({directory,fetchImpl=fetch,spawnImpl=spawn,platform=pr
    const port=await new Promise((resolve,reject)=>{const socket=net.createServer();socket.once('error',reject);socket.listen(0,'127.0.0.1',()=>{const port=socket.address().port;socket.close(()=>resolve(port));});});
    checkCurrent();
    const origin='http://127.0.0.1:'+port,modelFile=path.join(modelsDir,record.file);
-   let proc;try{proc=spawnImpl(binary(),['-m',modelFile,'--host','127.0.0.1','--port',String(port),'--api-key',token,'--alias','aya-local','--ctx-size','8192','--parallel','1','--threads',String(Math.max(1,Math.min(8,(os.availableParallelism?.()||os.cpus().length)-1))),'--n-gpu-layers','0','--jinja','--no-webui','--no-context-shift'],{cwd:path.dirname(binary()),windowsHide:true,shell:false,stdio:['ignore','ignore','pipe']});}catch(error){spawnCode=error.code;throw Error('AYA_ENGINE_START_FAILED');}
+   // Keep one core for the desktop on larger machines. Limit prompt batches
+   // too: llama.cpp otherwise uses host-wide concurrency in a CPU-limited VM.
+   const cpus=os.availableParallelism?.()||os.cpus().length;
+   const threads=String(Math.max(1,Math.min(8,cpus>2?cpus-1:cpus)));
+   let proc;try{proc=spawnImpl(binary(),['-m',modelFile,'--host','127.0.0.1','--port',String(port),'--api-key',token,'--alias','aya-local','--ctx-size','8192','--parallel','1','--threads',threads,'--threads-batch',threads,'--n-gpu-layers','0','--jinja','--no-webui','--no-context-shift'],{cwd:path.dirname(binary()),windowsHide:true,shell:false,stdio:['ignore','ignore','pipe']});}catch(error){spawnCode=error.code;throw Error('AYA_ENGINE_START_FAILED');}
    child=proc;let bootError=false;proc.once('error',error=>{spawnCode=error.code;bootError=true;});proc.once('exit',()=>{if(child===proc){child=null;base='';activeModel='';key='';}});proc.stderr?.on('data',chunk=>{if(!bootComplete)stderrTail=(stderrTail+(Buffer.isBuffer(chunk)?chunk.subarray(-8192).toString('utf8'):String(chunk).slice(-8192))).slice(-8192);});
    const deadline=Date.now()+120000;
    while(Date.now()<deadline){checkCurrent();if(stopping||bootError||child!==proc)throw Error('AYA_ENGINE_START_FAILED');
@@ -150,7 +155,7 @@ function createManagedAya({directory,fetchImpl=fetch,spawnImpl=spawn,platform=pr
   // Count with the selected model's actual template/tokenizer before reserving output space.
   async function localJson(endpoint,body){signal?.throwIfAborted();const r=await fetchImpl(base+endpoint,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},redirect:'error',signal,body:JSON.stringify(body)});if(!r.ok)throw Error('LOCAL_REQUEST_FAILED');return r.json();}
   messages=await fitMessagesToBudget(messages,{maxTokens:options.maxTokens,countTokens:async candidate=>{
-   const rendered=await localJson('/apply-template',{messages:candidate,add_generation_prompt:true,...templateOptions});
+   const rendered=await localJson('/apply-template',{messages:modelMessages(candidate,responseSchema),add_generation_prompt:true,...templateOptions});
    if(typeof rendered.prompt!=='string')throw Error('LOCAL_REQUEST_FAILED');
    const encoded=await localJson('/tokenize',{content:rendered.prompt,add_special:true,parse_special:true});
    if(!Array.isArray(encoded.tokens))throw Error('LOCAL_REQUEST_FAILED');
@@ -158,6 +163,7 @@ function createManagedAya({directory,fetchImpl=fetch,spawnImpl=spawn,platform=pr
   }});
   signal?.throwIfAborted();
   onContext(messages);
+  messages=modelMessages(messages,responseSchema);
   const sampling={temperature:responseSchema?Math.min(.2,options.creativity):options.creativity,...samplingOverrides?.[responseSchema?'structured':'conversation']};
   const started=Date.now();const response=await fetchImpl(base+'/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},redirect:'error',signal,body:JSON.stringify({model:'aya-local',messages,stream:true,stream_options:{include_usage:true},...templateOptions,...sampling,max_tokens:options.maxTokens})});
   if(!response.ok||!response.body)throw Error('LOCAL_REQUEST_FAILED');

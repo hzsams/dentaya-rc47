@@ -90,7 +90,8 @@ const {CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
   const u=new URL(url);assert.equal(u.hostname,'127.0.0.1');assert.match(options.headers.Authorization,/^Bearer [a-f0-9]{64}$/);allRequests.push(u.pathname);
   if(u.pathname==='/v1/models'){if(bootFailure?.readyAfterExit)return new Promise(resolve=>setImmediate(()=>resolve(Response.json({data:[{id:'aya-local'}]}))));if(bootFailure)throw Error('Not ready');return Response.json({data:[{id:'aya-local'}]});}
   if(u.pathname==='/apply-template'){templatePayload=JSON.parse(options.body);return Response.json({prompt:templatePayload.messages.map(m=>m.content).join('\n')});}
-  if(u.pathname==='/tokenize'){const request=JSON.parse(options.body);assert.equal(request.add_special,true);assert.equal(request.parse_special,true);const context=JSON.parse(templatePayload.messages[1].content.slice(CONTEXT_MARKER.length));return Response.json({tokens:Array.from({length:mode==='trim-documents'&&context.documents.length?9000:Math.ceil(request.content.length/2)},()=>1)});}
+  if(u.pathname==='/tokenize'){const request=JSON.parse(options.body);assert.equal(request.add_special,true);assert.equal(request.parse_special,true);const marker=templatePayload.messages[1].content;
+   const context=marker.startsWith(CONTEXT_MARKER)?JSON.parse(marker.slice(CONTEXT_MARKER.length)):null;return Response.json({tokens:Array.from({length:mode==='trim-documents'&&context.documents.length?9000:Math.ceil(request.content.length/2)},()=>1)});}
   payload=JSON.parse(options.body);
   if(mode==='structured'||mode==='truncated')return new Response('data: '+JSON.stringify({choices:[{delta:{content:JSON.stringify(plan)}}]})+'\n\ndata: '+JSON.stringify({choices:[{finish_reason:mode==='truncated'?'length':'stop'}],usage:{completion_tokens:77}})+'\n\ndata: [DONE]\n\n');
   if(mode==='unconfirmed-plan')return new Response('data: '+JSON.stringify({choices:[{delta:{content:JSON.stringify(plan)}}]})+'\n\ndata: [DONE]\n\n');
@@ -112,7 +113,10 @@ const {CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
  assert.deepEqual(templatePayload.response_format,payload.response_format,'The counted template includes the same schema as inference');assert.deepEqual(templatePayload.chat_template_kwargs,payload.chat_template_kwargs);
  mode='truncated';assert.equal((await api.chat({agent:true,model:s.models[0].name,prompt:'Kontrol'},7)).error,'LOCAL_INVALID_PLAN','Length-limited structured replies never become completed plans');
  mode='unconfirmed-plan';assert.equal((await api.chat({agent:true,model:s.models[0].name,prompt:'Kontrol'},7)).error,'LOCAL_INVALID_PLAN','A DONE marker without a normal model stop cannot confirm a plan');
- mode='incomplete';assert.equal((await api.chat({model:s.models[0].name,prompt:'Kontrol'},7)).error,'LOCAL_EMPTY_RESPONSE');
+ mode='incomplete';assert.equal((await api.chat({model:s.models[0].name,prompt:'Kontrol',options:{useKnowledge:false}},7)).error,'LOCAL_EMPTY_RESPONSE');
+ assert.equal(payload.messages.length,2,'An empty evidence packet is not another user request');
+ assert.equal(payload.messages[1].content,'Kontrol');
+ assert.deepEqual(payload.messages,templatePayload.messages,'Token counting uses the actual sent turns');
  runtime.stop();assert.equal(killed,1);assert.equal((await runtime.status()).running,false);assert.equal((await runtime.status()).loadedModel,null);
  // Failed native startup reports a bounded, fixed diagnosis and remains retryable.
  // These process/transport fixtures are not native model inference.

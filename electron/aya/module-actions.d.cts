@@ -7,3 +7,4 @@ export function isAyaModuleActionId(value: unknown): value is AyaModuleActionId;
 export function allowsAyaModuleActions(input: unknown): boolean;
 export function parseModuleActionReply(output: string): {output:string;openModuleId?:AyaModuleActionId};
 export function moduleActionStreamText(output: string): string;
+export function requestedModuleActions(input: {locale?:string;prompt:string;allowModuleActions?:boolean;allowedModuleActions?:string[]}): readonly AyaModuleActionId[];

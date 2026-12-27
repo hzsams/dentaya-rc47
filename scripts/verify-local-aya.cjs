@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {createLocalAya}=require('../electron/aya-local.cjs');
 const {TOOL_IDS,CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
-const {parseModuleActionReply}=require('../electron/aya/module-actions.cjs');
+const {parseModuleActionReply,requestedModuleActions,moduleActionStreamText}=require('../electron/aya/module-actions.cjs');
 const local={name:'qwen3:4b',size:2500000000,details:{format:'gguf'}};
 (async()=>{
  let payload,chatCalls=0,mode='normal',pending,started;
@@ -68,6 +68,22 @@ const local={name:'qwen3:4b',size:2500000000,details:{format:'gguf'}};
  assert.equal(r.ok,true,r.error);
  assert.equal(r.openModuleId,undefined);
  assert.equal(r.output,'Geçerli bir hedef seç.');
+ const destinations=(prompt,allowedModuleActions,locale='tr')=>requestedModuleActions({...actionRequest,prompt,allowedModuleActions,locale});
+ for (const prompt of ['Randevuları açma', 'Randevuları nasıl açabilirim?', 'Kütüphane ve ekibimi aç', 'Yeni randevu oluşturmadan ekranı aç', '“Hastaları aç” komutunu anlat', 'İş listesini ve Ayarları açma', 'Yeni randevu ve vakaları aç']) {
+  assert.deepEqual(destinations(prompt),[],prompt);
+ }
+ assert.deepEqual(destinations('CAD Tasarım modülünü açar mısın?'),['design']);
+ assert.deepEqual(destinations('CAD Tasarım modülünü açar mısın?',['appointments']),[]);
+ assert.deepEqual(destinations('Tarama Stüdyosunu aç'),['scan-studio']);
+ assert.deepEqual(destinations('Yeni bir randevu başlatmak istiyorum. Hasta ve zamanı ben seçeceğim.'),['new-appointment-draft']);
+ assert.deepEqual(destinations('Open the CAD library',undefined,'en'),['cad-library']);
+ assert.deepEqual(destinations('How can I open patients?',undefined,'en'),[]);
+ mode='module-action';assert.equal((await api.chat({...actionRequest,prompt:'Hastaları aç'},1)).openModuleId,undefined);
+ const marker='[[AYA_OPEN_MODULE:design]]';
+ for(let i=1;i<=marker.length;i++)assert.equal(moduleActionStreamText('Öneri. '+marker.slice(0,i)),'Öneri.');
+ assert.deepEqual(parseModuleActionReply('Öneri. '+marker),{output:'Öneri.',openModuleId:'design'});
+ assert.deepEqual(parseModuleActionReply('Öneri. '+marker+' Devam.'),{output:'Öneri.  Devam.'});
+ assert.equal(parseModuleActionReply('Öneri. '+marker+' '+marker).openModuleId,undefined);
  const ordinaryText='Plain reply.\n\n[ordinary bracketed text]';
  assert.deepEqual(parseModuleActionReply(ordinaryText),{output:ordinaryText});
  assert.deepEqual(parseModuleActionReply('Belirsiz istek.\n[[AYA_OPEN_MODULE:cases]]\n[[AYA_OPEN_MODULE:patients]]'),{output:'Belirsiz istek.'});

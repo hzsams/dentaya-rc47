@@ -2,7 +2,7 @@
 const {prepareContext,retainedReferences,guide}=require('./aya/core.cjs');
 const {readMemoryTaskReply}=require('./aya/memory-task.cjs');
 const {readAgentReply,normalizeHistory,fitMessagesToBudget,CONTEXT_MARKER}=require('./aya/agent.cjs');
-const {allowsAyaModuleActions,parseModuleActionReply,moduleActionStreamText}=require('./aya/module-actions.cjs');
+const {requestedModuleActions,allowsAyaModuleActions,parseModuleActionReply,moduleActionStreamText}=require('./aya/module-actions.cjs');
 const ORIGIN='http://127.0.0.1:11434';
 const {LANGUAGES}=require('./aya/language-packs.cjs');
 const DOWNLOAD_MODEL='qwen3:4b';
@@ -84,27 +84,29 @@ function createLocalAya({fetchImpl=fetch,managed}={}){
   // Memory extraction cannot execute CAD or draw new facts from retrieval/history.
   if(memoryTask)input={task:'memory',agent:true,requestId:input.requestId,prompt:input.prompt,model:input.model,locale:input.locale,workingMemory:input.workingMemory,assistantReply:input.assistantReply.length>2400?input.assistantReply.slice(0,1500)+'\n[assistant reply shortened]\n'+input.assistantReply.slice(-850):input.assistantReply};
   const controller=new AbortController();active={owner,controller,requestId:input.requestId};
-  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(memoryTask?60000:180000)]);
+  // CPU-only inference of the structured memory schema can exceed a minute
+  // on two cores. Keep an absolute bound and let the next question cancel it.
+  const requestTimeout=memoryTask?120000:180000;
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(requestTimeout)]);
   try{
    const task=(async()=>{
    const prepared=prepareContext(input,translate),language=Object.hasOwn(LANGUAGES,input.locale)?LANGUAGES[input.locale]:LANGUAGES.tr;
    const history=normalizeHistory(input.history,input);
-   const instructions='Reply in '+language+'. Base model: Qwen/user-selected. '+prepared.instructions;
+   const instructions=(input.locale==='tr'?'Türkçe yanıt ver. ':'Reply in '+language+'. ')+prepared.instructions;
    const messages=[{role:'system',content:instructions},{role:'user',content:CONTEXT_MARKER+JSON.stringify(prepared.context)},...history,{role:'user',content:input.prompt.trim()}];
    let references=prepared.references;
    const moduleActions=allowsAyaModuleActions(input);
    let lastVisibleToken='';
    const streamToken=value=>{
     if(signal.aborted)return;
-    if(!moduleActions){onToken(value);return;}
     const visible=moduleActionStreamText(value);
     if(visible&&visible!==lastVisibleToken){lastVisibleToken=visible;onToken(visible);}
    };
    const finish=result=>{
     signal.throwIfAborted();
     const structured=prepared.agent?(memoryTask?readMemoryTaskReply(result.output,input):readAgentReply(result.output,input)):{};
-    const action=moduleActions?parseModuleActionReply(result.output):null;
-    if (action?.openModuleId && Array.isArray(input.allowedModuleActions) && !input.allowedModuleActions.includes(action.openModuleId)) delete action.openModuleId;
+    const action=prepared.agent?null:parseModuleActionReply(result.output);
+    if (action?.openModuleId && (!moduleActions || !requestedModuleActions(input).includes(action.openModuleId))) delete action.openModuleId;
     if(action&&!action.output.trim())throw Error('LOCAL_EMPTY_RESPONSE');
     return {ok:true,output:result.output,...(result.metrics?{metrics:result.metrics}:{}),...structured,...action,model:input.model,references};
    };
@@ -125,7 +127,7 @@ function createLocalAya({fetchImpl=fetch,managed}={}){
    signal.throwIfAborted();
    const body={model:input.model,stream:!prepared.agent,think:false,...(prepared.agent?{format:prepared.agent.schema}:{}),messages:budgeted,options:{num_ctx:8192,num_predict:prepared.options.maxTokens,temperature:prepared.agent?.cad?Math.min(.2,prepared.options.creativity):prepared.options.creativity},keep_alive:'5m'};
    if(!prepared.agent)return finish(await streamChat(body,signal,streamToken));
-   const data=await json('/api/chat',{body,signal,timeout:memoryTask?60000:180000});
+   const data=await json('/api/chat',{body,signal,timeout:requestTimeout});
    if(prepared.agent&&data.done_reason==='length')throw Error('LOCAL_INVALID_PLAN');
    if(data.done!==true||typeof data.message?.content!=='string'||!data.message.content.trim())throw Error('LOCAL_EMPTY_RESPONSE');
    if(data.message.content.length>64000)throw Error('LOCAL_RESPONSE_TOO_LARGE');

@@ -46,8 +46,8 @@ async function runAcceptanceCases(turn,signals){
 module.exports={runAcceptanceCases};
 
 if(require.main===module){
-const {values}=parseArgs({options:{engine:{type:'string'},model:{type:'string'},report:{type:'string'},candidate:{type:'boolean'},'cad-browser':{type:'boolean'},help:{type:'boolean'}}});
-if(values.help){console.log('node scripts/verify-aya-native.cjs --engine /external/llama-server --model /external/pinned.gguf [--candidate] [--report /external/results.json]\nEnvironment alternatives: AYA_NATIVE_ENGINE, AYA_NATIVE_MODEL. Uses the pinned model, actual loopback inference and a temporary imported model copy; downloads nothing. --candidate selects the pinned Qwen3.5 4B model. Linux x64 server binary must match the official b9380 CPU release. Ordinary replies use free-text streaming; separate bounded memory extraction and structured CAD calls match the application architecture. CAD evidence is a synthetic fixture; no real geometry operation occurs. Contract checks and basic memory signals do not replace semantic review.');process.exit(0);}
+const {values}=parseArgs({options:{engine:{type:'string'},model:{type:'string'},report:{type:'string'},candidate:{type:'boolean'},'link-model':{type:'boolean'},'cad-browser':{type:'boolean'},help:{type:'boolean'}}});
+if(values.help){console.log('node scripts/verify-aya-native.cjs --engine /external/llama-server --model /external/pinned.gguf [--candidate] [--link-model] [--report /external/results.json]\nEnvironment alternatives: AYA_NATIVE_ENGINE, AYA_NATIVE_MODEL. Uses the pinned model, actual loopback inference and a temporary imported model copy; downloads nothing. --candidate selects the pinned Qwen3.5 4B model. Linux x64 server binary must match the official b9380 CPU release. Ordinary replies use free-text streaming; separate bounded memory extraction and structured CAD calls match the application architecture. CAD evidence is a synthetic fixture; no real geometry operation occurs. Contract checks and basic memory signals do not replace semantic review.');process.exit(0);}
 const engine=values.engine||process.env.AYA_NATIVE_ENGINE,modelFile=values.model||process.env.AYA_NATIVE_MODEL;
 if(!engine||!modelFile){console.error('Provide --engine and --model paths. Use --help for details.');process.exit(2);}
 const pin=values.candidate?CANDIDATE:MODEL;
@@ -74,7 +74,18 @@ async function hashFile(file){const hash=crypto.createHash('sha256');for await(c
  }});
  try{
   result.stage='inference';
-  assert.equal((await runtime.importModel(path.resolve(modelFile))).ok,true);
+  // Opt-in for limited local disk: link only the already size/hash-verified
+  // evaluation file into this disposable test profile. The product's normal
+  // import path stays unchanged. No data is written to the model itself.
+  let inputFile=path.resolve(modelFile);
+  if(values['link-model']){
+   const folder=path.join(directory,'aya-local','models');
+   await fs.mkdir(folder,{recursive:true});
+   const staged=path.join(folder,pin.sha256+'.gguf');
+   await fs.link(inputFile,staged);
+   inputFile=staged;
+  }
+  assert.equal((await runtime.importModel(inputFile)).ok,true);
   const model=(await runtime.status()).models[0].name,api=createLocalAya({managed:runtime,fetchImpl:async()=>{throw Error('Native check must use the managed runtime');}});
   if(values['cad-browser']){
    const owner='windows-native-cad';

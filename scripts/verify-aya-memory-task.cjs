@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const {createLocalAya}=require('../electron/aya-local.cjs');
 const {CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
+const {modelMessages}=require('../electron/aya/model-messages.cjs');
 const model={name:'qwen3:4b',size:2500000000,details:{format:'gguf'}};
 const memory={goal:'Cuma teslimini hazırla',decisions:['Kole korunacak'],openQuestions:['Kurye saati?']};
 const input={task:'memory',agent:true,model:model.name,prompt:'Kurye saatini 16.40 olarak belirledik; diğer kararımız aynı.',assistantReply:'Teslim planını 16.40 kurye saatine göre sürdürebiliriz.',workingMemory:memory,locale:'tr',history:[{role:'user',content:'OLD_HISTORY_MUST_NOT_ENTER_MEMORY_EXTRACTION'}],cadContext:{scope:'source-a:46',snapshot:'current-a',unit:'46',stage:'inspect',restoration:'Kron',availableTools:['inspect'],marginPoints:32},knowledge:[{id:'note',title:'Kurye',content:'NOTE_MUST_NOT_ENTER_MEMORY_EXTRACTION'}],options:{useKnowledge:true,useNote:true,note:'PERSONAL_NOTE_MUST_NOT_ENTER_MEMORY_EXTRACTION',maxTokens:2048,creativity:.8}};
@@ -32,6 +33,12 @@ const update={answer:'Memory updated',goal:keep,decisions:{operation:'replace',v
  assert.equal(payload.messages.at(-1).content,input.prompt);
  const context=JSON.parse(payload.messages[1].content.slice(CONTEXT_MARKER.length));
  assert.deepEqual(context,{workingMemory:memory,assistantReply:input.assistantReply});assert.match(payload.messages[0].content,/never infer agreement from the assistant reply/);
+ const nativeTurns=modelMessages(payload.messages,payload.format);
+ assert.deepEqual(nativeTurns.map(m=>m.role),['system','user']);
+ assert.ok(nativeTurns[1].content.includes(JSON.stringify(memory)));
+ assert.ok(nativeTurns[1].content.endsWith(input.prompt));
+ assert.ok(!nativeTurns[1].content.includes(input.assistantReply),'An assistant answer is not a new user agreement');
+ assert.ok(!nativeTurns[0].content.includes(memory.goal),'User data cannot be promoted to policy');
  assert.doesNotMatch(JSON.stringify(payload),/OLD_HISTORY_MUST_NOT_ENTER_MEMORY_EXTRACTION|NOTE_MUST_NOT_ENTER_MEMORY_EXTRACTION|PERSONAL_NOTE_MUST_NOT_ENTER_MEMORY_EXTRACTION|source-a:46/);
  assert.equal(JSON.stringify(input),original,'Input and memory remain immutable');
  mode='unchanged';result=await api.chat(input,7);assert.equal(result.ok,true);assert.deepEqual(result.workingMemory,memory,'An empty extraction retains established goals and decisions');
@@ -54,6 +61,11 @@ const update={answer:'Memory updated',goal:keep,decisions:{operation:'replace',v
  ]){
   customReply={...update,...change};
   assert.equal((await api.chat(input,7)).error,'LOCAL_INVALID_PLAN');
+ }
+ for (const item of ['PDF kullan','Kurye 19.40','operation=set, value=Kurye 16.40','Yalnız asistanın uydurduğu plan']) {
+  customReply={...update,decisions:{operation:'replace',values:[item]}};
+  result=await api.chat({...input,assistantReply:item},7);
+  assert.equal(result.error,'LOCAL_INVALID_PLAN','Assistant-only or fabricated memory must fail before committing a change');
  }
  customReply={...update,goal:{operation:'set',value:'Yeni hedef'},decisions:keep,openQuestions:keep};
  result=await api.chat({...input,prompt:'Yeni hedefi belirle: Yeni hedef'},7);

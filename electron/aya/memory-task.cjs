@@ -1,6 +1,6 @@
 'use strict';
 
-const {readAgentReply}=require('./agent.cjs');
+const {readAgentReply,normalizeMemory}=require('./agent.cjs');
 const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const operation=(name,fields={})=>({
  type:'object',additionalProperties:false,required:['operation',...Object.keys(fields)],
@@ -32,6 +32,30 @@ function validText(value,limit){
  return typeof value==='string'&&value.length<=limit&&value.trim().length>0;
 }
 
+// Treat a proposed update as a quotation or a short extract. Reject invented
+// numbers and unrelated items before any existing memory can be replaced.
+// The answer, reference material and previous assistant text have no authority.
+function verifyMemorySource(input, changes) {
+ const memory=normalizeMemory(input.workingMemory);
+ const prior=[memory.goal,...memory.decisions,...memory.openQuestions];
+ const latest=String(input.prompt??'');
+ const normalize=value=>value.normalize('NFKC').toLowerCase().replace(/\u0307/g,'').replace(/ı/g,'i');
+ const source=normalize([latest,...prior].join('\n'));
+ const numbers=value=>value.match(/\p{N}+(?:[.,:]\p{N}+)*/gu)??[];
+ const allowedNumbers=new Set(numbers(source));
+ const tokens=value=>value.match(/[\p{L}\p{M}]+|\p{N}+/gu)??[];
+ const words=new Set(tokens(source).map(w=>w.slice(0,5)));
+ for(const entry of changes){
+  if(prior.includes(entry))continue;
+  const item=normalize(entry.trim());
+  if(/(?:^|[, {])(?:operation|values?|answer|actions|memorypatch)\s*[:=]/iu.test(item)||
+     numbers(item).some(number=>!allowedNumbers.has(number)))throw Error('LOCAL_INVALID_PLAN');
+  if(source.includes(item))continue;
+  const terms=tokens(item).filter(word=>word.length>2||/\p{N}/u.test(word));
+  if(!terms.length||terms.filter(w=>words.has(w.slice(0,5))).length<Math.ceil(terms.length*.6))throw Error('LOCAL_INVALID_PLAN');
+ }
+}
+
 function readMemoryTaskReply(raw,input){
  if(typeof raw!=='string'||raw.length>64000)throw Error('LOCAL_INVALID_PLAN');
  let value;
@@ -48,6 +72,7 @@ function readMemoryTaskReply(raw,input){
   if(!['keep','replace'].includes(action)||!exact(field,action==='replace'?['operation','values']:['operation']))throw Error('LOCAL_INVALID_PLAN');
   if(action==='replace'&&(!Array.isArray(field.values)||field.values.length>capacity||field.values.some(entry=>!validText(entry,240))))throw Error('LOCAL_INVALID_PLAN');
  }
+ verifyMemorySource(input,[...(goalOperation==='set'?[goal.value]:[]),...(decisions.values??[]),...(openQuestions.values??[])]);
  // Reuse the established latest-user reset guard and normalized storage format.
  return readAgentReply(JSON.stringify({
   answer:value.answer,
