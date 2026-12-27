@@ -590,3 +590,33 @@
 .cad-professional .cad-section-readout dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .cad-professional .cad-section-readout dt{color:var(--cad-muted)}
 .cad-professional .cad-section-readout dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Document and direct camera commands stay outside the model viewport. */
+.cad-professional .cad-fdi-readout {
+    padding-inline: 10px;
+    border-inline: 1px solid var(--cad-chrome-line);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--cad-on-chrome);
+}
+.cad-professional .cad-camera-direct {
+    display: flex;
+    gap: 2px;
+    margin-inline: 5px;
+    padding-inline: 5px;
+    border-inline: 1px solid var(--cad-line);
+}
+.cad-professional .cad-view-toolbar .cad-icon-command[aria-pressed=true] {
+    color: var(--cad-accent);
+    background: var(--cad-accent-soft);
+    box-shadow: inset 0 -2px var(--cad-accent);
+}
+.cad-professional .cad-status-bar { font-variant-numeric: tabular-nums; }
+@media (min-width: 1350px) {
+    .cad-professional { --cad-command-width: 154px; --cad-toolbar-height: 36px; --cad-status-height: 25px; }
+    .cad-professional .cad-view-toolbar .cad-icon-command { width: 34px; height: 31px; }
+}
+@media (max-width: 920px) {
+    .cad-professional .cad-camera-direct, .cad-professional .cad-fdi-readout { display: none; }
+}

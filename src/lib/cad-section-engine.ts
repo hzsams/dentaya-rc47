@@ -1,4 +1,29 @@
 import * as THREE from 'three';
+import type { CadMeshBvh } from './cad-mesh-bvh';
+
+// Project the world-space plane onto local coordinates without normalizing
+// again. The distance tolerance remains in world millimetres, even at scale.
+function scanPlaneCandidates(bvh: CadMeshBvh, matrix: THREE.Matrix4, plane: THREE.Plane, epsilon: number, limit: number) {
+    const {x, y, z} = plane.normal;
+    const local = new THREE.Vector4(x, y, z, plane.constant).applyMatrix4(matrix.clone().transpose());
+    const stack = bvh.root < 0 ? [] : [bvh.root];
+    const faces: number[] = [];
+    while (stack.length) {
+        const node = bvh.nodes[stack.pop()!];
+        const {min, max} = node.bounds;
+        const low = local.w + local.x * (local.x < 0 ? max.x : min.x)
+            + local.y * (local.y < 0 ? max.y : min.y) + local.z * (local.z < 0 ? max.z : min.z);
+        const high = local.w + local.x * (local.x < 0 ? min.x : max.x)
+            + local.y * (local.y < 0 ? min.y : max.y) + local.z * (local.z < 0 ? min.z : max.z);
+        if (low > epsilon || high < -epsilon) continue;
+        if (node.left >= 0) stack.push(node.left, node.right);
+        else for (let i = node.start; i < node.start + node.count; i++) {
+            faces.push(bvh.triangleOrder[i]);
+            if (faces.length > limit) return faces;
+        }
+    }
+    return faces.sort((a,b) => a-b);
+}
 
 export type CadSectionContours = {
     segments: number[]; segmentCount: number; closedLoops: number; openChains: number;
@@ -10,7 +35,7 @@ export type CadSectionInspection = {restoration: CadSectionSummary | null; sourc
 /** Read-only triangle/plane intersections in world millimetres. A section area
  * describes closed planar contours, never intaglio fit or wall thickness. */
 export function cadSectionContours(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, inputPlane: THREE.Plane,
-    options: {maxTriangles?: number; maxSegments?: number} = {}): CadSectionContours {
+    options: {maxTriangles?: number; maxSegments?: number; scanBvh?: CadMeshBvh} = {}): CadSectionContours {
     const result: CadSectionContours = {segments: [], segmentCount: 0, closedLoops: 0, openChains: 0, perimeterMm: 0, areaMm2: null, truncated: false, warnings: []};
     const warnings = new Set<string>(), position = geometry.getAttribute('position'), index = geometry.index;
     if (!position || position.itemSize < 3 || !matrix.elements.every(Number.isFinite) || Math.abs(matrix.determinant()) < 1e-12 || ![...inputPlane.normal.toArray(), inputPlane.constant].every(Number.isFinite) || inputPlane.normal.lengthSq() < 1e-12) {
@@ -30,8 +55,14 @@ export function cadSectionContours(geometry: THREE.BufferGeometry, matrix: THREE
     }
     const count = Math.floor((index?.count ?? position.count) / 3), triangle = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     if ((index?.count ?? position.count) % 3) warnings.add('invalid');
-    if (count > maxTriangles) {result.truncated = true; warnings.add('truncated');}
-    for (let t = 0; t < Math.min(count, maxTriangles); t++) {
+    const tree = options.scanBvh;
+    const candidates = tree && tree.record.positions === position.array && tree.record.triangleCount === count
+        && (!index || index.array === tree.record.triangles)
+        ? scanPlaneCandidates(tree, matrix, plane, epsilon, maxTriangles) : null;
+    const tests = candidates?.length ?? count;
+    if (tests > maxTriangles) {result.truncated = true; warnings.add('truncated');}
+    for (let face = 0; face < Math.min(tests, maxTriangles); face++) {
+        const t = candidates ? candidates[face] : face;
         let valid = true;
         for (let k = 0; k < 3; k++) {
             const id = index ? index.getX(t * 3 + k) : t * 3 + k;

@@ -7,8 +7,10 @@ import {
 } from "@/lib/cad-mesh-bvh";
 import {
   buildIndexedMeshRecord,
-  type IndexedMeshRecord,
+  type CadSurfaceRecord,
 } from "@/lib/cad-mesh-record";
+
+import { scanSurfaceRecord } from "@/lib/cad-scan-surface";
 
 export type CadSpatialSample = {
   point: THREE.Vector3;
@@ -20,7 +22,7 @@ export type CadSpatialIndex = {
   cellSize: number;
   buckets: Map<string, CadSpatialSample[]>;
   sampleCount: number;
-  meshRecord: IndexedMeshRecord;
+  meshRecord: CadSurfaceRecord;
   bvh: CadMeshBvh;
   queryMode: "bvh-triangle";
 };
@@ -44,7 +46,18 @@ export function buildMeshSpatialIndex(
   const meshRecord = buildIndexedMeshRecord(mesh.geometry, {
     matrix: mesh.matrixWorld,
   });
-  const bvh = buildCadMeshBvh(meshRecord);
+  return createSpatialIndex(meshRecord, requestedCellSize, maxSamples, false);
+}
+
+export function buildScanSpatialIndex(geometry: THREE.BufferGeometry, requestedCellSize = 0.5) {
+  return createSpatialIndex(scanSurfaceRecord(geometry), requestedCellSize, 60_000, true);
+}
+
+function createSpatialIndex(
+  meshRecord: CadSurfaceRecord, requestedCellSize: number, maxSamples: number, scan: boolean,
+): CadSpatialIndex {
+  const bvh = buildCadMeshBvh(meshRecord, scan ? { split: "midpoint", leafSize: 24 } : {});
+  // The fallback point buckets may be sampled. The BVH above always indexes every face.
   const cellSize = Math.max(requestedCellSize, 0.1);
   const buckets = new Map<string, CadSpatialSample[]>();
   const step = Math.max(1, Math.ceil(meshRecord.vertexCount / Math.max(maxSamples, 1)));
@@ -66,7 +79,7 @@ export function buildMeshSpatialIndex(
     const sample: CadSpatialSample = {
       point: worldPoint,
       normal: worldNormal,
-      sourceIndex: meshRecord.vertexSourceIndices[i] ?? i,
+      sourceIndex: meshRecord.vertexSourceIndices?.[i] ?? i,
     };
 
     const key = spatialKey(worldPoint, cellSize);

@@ -554,6 +554,12 @@ export default function DesignStudioClient() {
     }, []);
     useEffect(() => {
         function handleCadShortcut(event: KeyboardEvent) {
+            if (event.key === 'F8' && !event.repeat && !event.defaultPrevented &&
+                !document.querySelector('dialog[open]') && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                event.preventDefault();
+                setFocusMode(value => !value);
+                return;
+            }
             if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "t") {
                 event.preventDefault();
                 setToolLibraryOpen(true);
@@ -1821,7 +1827,7 @@ export default function DesignStudioClient() {
         </UiNode>
       </UiNode>);
     }
-    return (<UiNode as="main" className="cad-page cad-professional" data-workspace-mode={workspaceMode} data-cad-task={panelTab} data-cad-document="active">
+    return (<UiNode as="main" className="cad-page cad-professional" data-workspace-mode={workspaceMode} data-cad-task={panelTab} data-cad-document="active" data-focus-view={focusMode}>
       <ConnectionStatus />
       <CadContextMenu point={contextPoint} onClose={closeContextMenu} onTool={selectManualTool} onView={selectViewMode} onAction={runContextAction} tools={activeTools} views={activeViews} tool={tool} viewMode={viewMode} ready={cadReady} canUndo={historyState.undoCount > 0} canRedo={historyState.redoCount > 0} shortcuts={shortcutBindings}/>
       <CadJobSetupPanel open={setupOpen} caseNumber={selectedCase?.case_number} caseTitle={selectedCase?.title} setup={jobSetup} onChange={changeJobSetup} onClose={() => setSetupOpen(false)} onConfirm={confirmJobSetup} onOpenLibrary={setLibraryTarget} libraryNames={Object.fromEntries(Object.values(settings.cad_library_assets??{}).map(f=>[f.id,f.name]))}/>
@@ -1831,6 +1837,7 @@ export default function DesignStudioClient() {
         <UiNode as="select" aria-label="Çalışma vakası" className="cad-case-select" value={selectedCaseId} disabled={saving||exiting||submitting||contextLoading} onChange={event=>void switchCase(event.target.value)}>{cases.map(item => <UiNode as="option" key={item.id} value={item.id}><UserText>{item.case_number} · {item.title}</UserText></UiNode>)}</UiNode>
         <UiNode as="button" type="button" className="cad-button" aria-label="İş tanımı" title="İş tanımı" onClick={() => setSetupOpen(true)} data-required={!jobSetup.complete}><CadIcon name="design" size={16}/><UiNode as="span">İş tanımı</UiNode></UiNode>
         {workspaceMode === 'expert' && <UiNode as="div" className="cad-document-task" aria-current="step"><CadIcon name={activeStepId} size={15}/><UiNode as="span">{activeTaskLabel}</UiNode></UiNode>}
+        {activeJobUnit && <UiNode as="span" className="cad-fdi-readout" translateChildren={false}>FDI {activeJobUnit.tooth_code}</UiNode>}
         <UiNode as="div" className="cad-case-material"><UiNode as="span">{selectedCase?.material || '—'}</UiNode><UiNode as="b">{selectedCase?.shade || '—'}</UiNode><StatusBadge value={project?.status ?? 'draft'}/></UiNode>
         <UiNode as="span" className="cad-save-state" data-save-state={saving?'saving':hasUnsavedChanges?'dirty':'saved'} translateChildren={false} title={saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:cadCopy.saved}><CadIcon name={saving?'save':hasUnsavedChanges?'save':'check'} size={14}/><UiNode as="span">{saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:uiText('Kaydedildi')}</UiNode></UiNode>
       </UiNode>
@@ -2315,6 +2322,12 @@ export default function DesignStudioClient() {
         </UiNode>
         <UiNode as="div" className="cad-view-strip">
           <UiNode as="aside" className="cad-view-toolbar" aria-label="Kamera ve analiz araçları">
+            <CadCommand icon="isolate" label="Odak görünümü" shortcut="F8" active={focusMode} onClick={() => setFocusMode(value => !value)}/>
+            <UiNode as="div" className="cad-camera-direct">
+              {(['front', 'left', 'right', 'top', 'bottom', 'iso'] as const).map((view, index) =>
+                <CadCommand key={view} label={cameraLabel(view)} icon={view} shortcut={['Num 1','Num 4','Num 6','Num 8','Num 2','Num 9'][index]}
+                  disabled={!cadReady} onClick={() => viewportRef.current?.setView(view)}/>)}
+            </UiNode>
             <CadCommand label="Ekrana sığdır" icon="fit" shortcut="Num 5" disabled={!cadReady} onClick={() => viewportRef.current?.fit()}/>
             <UiNode as="details" name="cad-chrome" className="cad-chrome-menu" data-cad-menu="camera"><UiNode as="summary" aria-label="Kamera ve analiz araçları" title="Kamera ve analiz araçları"><CadIcon name="iso" size={19}/></UiNode><UiNode as="div" className="cad-menu-content">{(['iso', 'top', 'bottom', 'front', 'back', 'left', 'right'] as const).map(view => <UiNode as="button" type="button" key={view} disabled={!cadReady} onClick={() => { viewportRef.current?.setView(view); closeChromeMenus(); }}><CadIcon name={view === 'back' ? 'rear' : view} size={17}/><UiNode as="span">{cameraLabel(view)}</UiNode></UiNode>)}</UiNode></UiNode>
             <UiNode as="details" name="cad-chrome" className="cad-chrome-menu" data-cad-menu="analysis"><UiNode as="summary" aria-label="Kalınlık & kontrol" title="Kalınlık & kontrol"><CadIcon name={viewMode === 'contact' ? 'contacts' : viewMode} size={19}/></UiNode><UiNode as="div" className="cad-menu-content">{activeViews.map(mode => <UiNode as="button" type="button" key={mode} aria-pressed={viewMode === mode} disabled={!cadReady} onClick={() => { selectViewMode(mode); closeChromeMenus(); }}><CadIcon name={mode === 'contact' ? 'contacts' : mode} size={17}/><UiNode as="span">{viewLabel(mode)}</UiNode></UiNode>)}</UiNode></UiNode>
@@ -2326,7 +2339,7 @@ export default function DesignStudioClient() {
         <UiNode as="dialog" ref={saveDialogRef} className="cad-save-dialog" aria-label={exitFailure?'CAD projesi kaydedilemedi.':contextLoading?'Vaka yükleniyor…':'Kaydediliyor…'} onCancel={e=>{e.preventDefault();if(!exiting&&!submitting)setExitFailure(false);}}>
           {exitFailure?<><UiNode as="strong">CAD projesi kaydedilemedi.</UiNode><UiNode as="button" type="button" onClick={()=>void saveAndExit(exitDestinationRef.current)}>Kaydet ve çık</UiNode>{localExitReadyRef.current&&<UiNode as="button" type="button" onClick={()=>void exitWithLocalCopy()}>Yerel kaydet ve çık</UiNode>}<UiNode as="button" type="button" onClick={()=>setExitFailure(false)}>Kapat</UiNode></>:<UiNode as="p" role="status">{contextLoading?'Vaka yükleniyor…':'Kaydediliyor…'}</UiNode>}
         </UiNode>
-        <UiNode as="footer" className="cad-status-bar"><UiNode as="span" role="status">{contextLoading ? 'Vaka yükleniyor…' : status}</UiNode><UiNode as="span">{activeSource?.source.fileName ? <UserText>{activeSource.source.fileName}</UserText> : 'Kaynak seçilmedi'} · mm</UiNode><UiNode as="span" title={performanceInfo ? `${performanceInfo.sourceTriangles} kaynak / ${performanceInfo.renderTriangles} görünüm / ${performanceInfo.kernelTriangles} analiz üçgeni` : undefined}>{performanceInfo ? <UiMessage source="{0} üçgen" values={[performanceInfo.renderTriangles.toLocaleString(intlLocale())]} userValues={[]}/> : ''}{localRecoverySavedAt && !recoveryDecisionPending ? <UiMessage source=" · Yerel {0}" values={[formatRecoveryTime(localRecoverySavedAt, intlLocale())]} userValues={[]}/> : ''}</UiNode></UiNode>
+        <UiNode as="footer" className="cad-status-bar" data-source-faces={performanceInfo?.sourceTriangles} data-render-faces={performanceInfo?.renderTriangles} data-analysis-faces={performanceInfo?.kernelTriangles}><UiNode as="span" role="status">{contextLoading ? 'Vaka yükleniyor…' : status}</UiNode><UiNode as="span">{activeSource?.source.fileName ? <UserText>{activeSource.source.fileName}</UserText> : 'Kaynak seçilmedi'} · mm</UiNode><UiNode as="span" title={performanceInfo ? `${performanceInfo.sourceTriangles} kaynak / ${performanceInfo.renderTriangles} görünüm / ${performanceInfo.kernelTriangles} analiz üçgeni` : undefined}>{performanceInfo ? <UiMessage source="{0} üçgen" values={[performanceInfo.renderTriangles.toLocaleString(intlLocale())]} userValues={[]}/> : ''}{localRecoverySavedAt && !recoveryDecisionPending ? <UiMessage source=" · Yerel {0}" values={[formatRecoveryTime(localRecoverySavedAt, intlLocale())]} userValues={[]}/> : ''}</UiNode></UiNode>
 
       </UiNode>
       <CadCommandPalette open={toolLibraryOpen} ready={cadReady} items={availableCommands} tool={tool} view={viewMode} taskLabel={activeTaskLabel} onActivate={activateMatrixTool} onClose={closeToolPalette}/>
@@ -2391,6 +2404,7 @@ function CadCommand({ label, icon, shortcut, active = false, disabled = false, o
     return <UiNode as="button" type="button" className="cad-icon-command" aria-label={label} title={shortcut ? `${label} · ${shortcut}` : label} aria-pressed={active} disabled={disabled} onClick={onClick} data-cad-state-cue><CadIcon name={icon}/></UiNode>;
 }
 const CAD_FIXED_SHORTCUTS = [
+    { key: 'F8', label: 'Odak görünümü' },
     { key: 'Num 1 / 2 / 3 / 4 / 6 / 8 / 9', label: 'Ön / alt / arka / sol / sağ / üst / izometrik' },
     { key: 'Num 5', label: 'Ekrana sığdır' },
     { key: 'Ctrl/Cmd + S', label: 'Projeyi kaydet' },

@@ -24,7 +24,9 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { devError } from "@/lib/dev-log";
 import { supabase } from "@/lib/supabase";
 import { dy } from "@/app/dentaya-theme";
-import { buildMeshSpatialIndex, projectPointToSpatialSurface, type CadSpatialIndex, } from "@/lib/cad-spatial-engine";
+import { prepareScanSurface } from "@/lib/cad-scan-surface";
+import { nearestPointOnCadMesh } from "@/lib/cad-mesh-bvh";
+import { buildScanSpatialIndex, projectPointToSpatialSurface, type CadSpatialIndex, } from "@/lib/cad-spatial-engine";
 import { marginQualityReport, offsetMarginAlongSurfaceNormals, projectMarginToSurface, smoothProjectedMargin, } from "@/lib/cad-margin-engine";
 import { applyInternalFitRelief } from "@/lib/cad-internal-fit-engine";
 import { analyzeUndercut, createUndercutBlockoutGeometry, } from "@/lib/cad-undercut-engine";
@@ -243,7 +245,7 @@ type Props = {
     onGeometryCommit?: (label: string) => void;
     onReadyChange?: (ready: boolean) => void;
     onHistoryChange?: (state: CadHistoryState) => void;
-    onPerformanceInfo?: (info: CadPerformanceInfo) => void;
+    onPerformanceInfo?: (info: CadPerformanceInfo | null) => void;
     onSceneStateChange?: (state:CadSceneState)=>void;
     onSectionInspectionChange?: (state:CadSectionInspection|null)=>void;
     sectionEvidenceKey?: string;
@@ -281,6 +283,8 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     }
     const referenceIndexesRef=useRef<Partial<Record<'upper'|'lower',CadSpatialIndex>>>({});
     const frozenUnitsRef=useRef(new Map<string,{mesh:THREE.Mesh;record:CadUnitGeometryState}>());
+    const redrawRef = useRef(true);
+    useEffect(() => { redrawRef.current = true; });
     const peekAllRef=useRef(false),sceneStateKeyRef=useRef(''),sceneCallbackRef=useRef(onSceneStateChange);
     useEffect(()=>{sceneCallbackRef.current=onSceneStateChange;},[onSceneStateChange]);
     const contactColorsRef=useRef<{key:string;index:CadSpatialIndex;colors:Float32Array}|null>(null);
@@ -324,8 +328,6 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     const inspectionBoundsVersionsRef = useRef(new WeakMap<THREE.BufferGeometry,number>());
     const inspectionFingerprintsRef = useRef(new WeakMap<THREE.BufferGeometry,{key:string;hash:string}>());
     const sourceMeshRef = useRef<THREE.Mesh | null>(null);
-    const sourceSpatialHashRef = useRef<Map<string, THREE.Vector3[]>>(new Map());
-    const sourceSpatialCellRef = useRef(0.75);
     const sourceKernelIndexRef = useRef<CadSpatialIndex | null>(null);
     const clippingPlaneRef = useRef(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0));
     const designMeshRef = useRef<THREE.Mesh | null>(null);
@@ -416,17 +418,21 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     }, [measurements]);
     useImperativeHandle(ref, () => ({
         captureWorkspace() {
-            if (loadingRef.current) return null;
+            // A failed decode or a late response from the previous source must
+            // never turn a partially loaded mesh into a new saved workspace.
+            if (loadingRef.current || loadedSourceOriginRef.current?.identity !== sourceIdentity) return null;
             if(!designMeshRef.current&&!Object.keys(sourceCacheRef.current).length)return null;
             cacheLiveUnit();
             return {version:1,sourceKey:sourceFingerprintRef.current,units:{...unitCacheRef.current},sources:Object.fromEntries(Object.entries(sourceCacheRef.current).filter(([key])=>key!==sourceFingerprintRef.current))};
         },
         restoreWorkspace(snapshot,settingsOverride) {
-            if (!validateCadWorkspace(snapshot) || !sourceFingerprintRef.current) return false;
+            if (sourceLoadingRef.current || !validateCadWorkspace(snapshot) || !sourceFingerprintRef.current) return false;
             const units=snapshot.sourceKey===sourceFingerprintRef.current?snapshot.units:snapshot.sources?.[sourceFingerprintRef.current];
             if (!units) return false;
             if(settingsOverride)settingsRef.current=settingsOverride;
-            sourceCacheRef.current={...snapshot.sources,[snapshot.sourceKey]:snapshot.units};unitCacheRef.current={...units};liveUnitRef.current=null;unitHistoryRef.current.clear();activateUnit();setError('');loadingRef.current=false;setLoading(false);readyCallbackRef.current?.(true);return true;
+            sourceCacheRef.current={...snapshot.sources,[snapshot.sourceKey]:snapshot.units};unitCacheRef.current={...units};liveUnitRef.current=null;unitHistoryRef.current.clear();activateUnit();
+            loadedSourceOriginRef.current={identity:sourceIdentity,sourceSimplified:false};
+            setError('');loadingRef.current=false;setLoading(false);readyCallbackRef.current?.(true);return true;
         },
         placeOnMargin() { return registerMargin(); },
         hasMarginPlacement() { return liveUnitRef.current?.key===unitKey()?.key&&anchorRef.current.placed&&anchorRef.current.marginKey===marginKey(); },
@@ -872,7 +878,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             deviceMemory?: number;
         }).deviceMemory ?? 8;
         const pixelRatioCap = deviceMemory <= 4 ? 1.25 : 1.65;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
+
         hostElement.innerHTML = "";
         hostElement.appendChild(renderer.domElement);
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -938,7 +944,12 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         function resize() {
             const width = hostElement.clientWidth || 960;
             const height = hostElement.clientHeight || 680;
+            // Adapt only framebuffer resolution at high DPI. Never drop faces.
+            const maxPixels = deviceMemory <= 4 ? 4_200_000 : 8_300_000;
+            const ratio = Math.min(window.devicePixelRatio || 1, pixelRatioCap, Math.sqrt(maxPixels / (width * height)));
+            if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
             renderer.setSize(width, height, false);
+            redrawRef.current = true;
             camera.aspect = width / height;
             camera.updateProjectionMatrix();
         }
@@ -1483,6 +1494,14 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         let frame = 0;
         let animating = false;
         let previousLighting = '';
+        let lastDraw = -Infinity;
+        const invalidate = () => { redrawRef.current = true; };
+        const events = ['pointermove','pointerdown','pointerup','pointerleave','pointercancel','wheel'] as const;
+        for (const name of events) renderer.domElement.addEventListener(name, invalidate, true);
+        controls.addEventListener('change', invalidate);
+        window.addEventListener('keydown', invalidate);
+        window.addEventListener('keyup', invalidate);
+        window.addEventListener('blur', invalidate);
         function animate() {
             if (document.hidden) {
                 animating = false;
@@ -1500,6 +1519,15 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             }
             else
                 controls.update();
+            // OrbitControls invalidates while damping. A low-rate refresh also
+            // picks up imperative scene mutations made outside input handlers.
+            const now = performance.now();
+            if (!redrawRef.current && !motion && now - lastDraw < 1000) {
+                frame = requestAnimationFrame(animate);
+                return;
+            }
+            redrawRef.current = false;
+            lastDraw = now;
             const lighting = updateLighting(settingsRef.current.render_palette, viewModeRef.current, camera.quaternion);
             if (lighting !== previousLighting) {
                 previousLighting = lighting;
@@ -1517,6 +1545,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 animating = false;
             }
             else if (!animating) {
+                invalidate();
                 animate();
             }
         }
@@ -1534,6 +1563,11 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             window.removeEventListener("dentaya-theme-change", handleThemeChange);
             window.removeEventListener("dentaya-customization-change", handleThemeChange);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
+            for (const name of events) renderer.domElement.removeEventListener(name, invalidate, true);
+            controls.removeEventListener('change', invalidate);
+            window.removeEventListener('keydown', invalidate);
+            window.removeEventListener('keyup', invalidate);
+            window.removeEventListener('blur', invalidate);
             cancelAnimationFrame(frame);
             cameraMotionRef.current = null;
             renderer.domElement.removeEventListener('pointerdown', cancelCameraMotion, true);
@@ -1577,10 +1611,10 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             renderer.dispose();
             renderer.forceContextLoss();
             rendererRef.current = null;
-            sourceMeshRef.current?.geometry.dispose();
-            designMeshRef.current?.geometry.dispose();
-            shellMeshRef.current?.geometry.dispose();
-            blockoutMeshRef.current?.geometry.dispose();
+            disposeViewportMesh(sourceMeshRef.current);
+            disposeViewportMesh(designMeshRef.current);
+            disposeViewportMesh(shellMeshRef.current);
+            disposeViewportMesh(blockoutMeshRef.current);
             sourceKernelIndexRef.current = null;
             libraryGeometries.forEach(g=>g.dispose());libraryGeometries.clear();
             if(sceneRef.current===scene)sceneRef.current=null;
@@ -1600,7 +1634,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         // The renderer reads applied settings/margins and desired origin from refs.
     },[sectionEvidenceKey,sourceIdentity,settings,marginPoints]);
     useEffect(()=>{
-        if(sourceLoadingRef.current||!sourceMeshRef.current||!sourceFingerprintRef.current)return;
+        if(sourceLoadingRef.current||loadedSourceOriginRef.current?.identity!==sourceIdentity||!sourceMeshRef.current||!sourceFingerprintRef.current)return;
         clearSectionEvidence();
         const sequence=++unitLoadSequenceRef.current;
         if(!activeCadUnit(settingsRef.current.job_setup)?.form_library_id){activateUnit();loadingRef.current=false;setLoading(false);setError('');readyCallbackRef.current?.(true);return;}
@@ -1639,22 +1673,13 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 if (sequence !== referenceSequenceRef.current || sceneRef.current !== scene)
                     return;
                 const geometry = /\.ply$/i.test(input.fileName) ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer);
-                const positions = geometry.getAttribute('position');
-                if (!positions || positions.count < 3 || (geometry.index?.count ?? positions.count) % 3) {
-                    geometry.dispose();
-                    throw Error('Geçerli üçgen yüzey bulunamadı.');
-                }
-                for (let i = 0; i < positions.count; i++)
-                    if (![positions.getX(i), positions.getY(i), positions.getZ(i)].every(Number.isFinite)) {
-                        geometry.dispose();
-                        throw Error('Geçersiz model koordinatı.');
-                    }
+                prepareScanSurface(geometry);
                 geometry.translate(-center.x, -center.y, -center.z);
-                geometry.computeVertexNormals();
                 geometry.computeBoundingSphere();
                 const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: arch === 'upper' ? 0xc9d3d8 : 0xb8c6d8, roughness: 0.75, side: THREE.DoubleSide }));
                 referenceMeshesRef.current[arch] = mesh;
                 scene.add(mesh);
+                redrawRef.current = true;
                 applyLayerDisplay();applyViewMode();
             }
             catch (error) {
@@ -1676,7 +1701,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const arch=oppositeJaw(currentWorkingJaw()),offset=openingOffset();
         if(sourceArchRef.current===arch&&sourceKernelIndexRef.current)return {index:sourceKernelIndexRef.current,offset,arch};
         const mesh=referenceMeshesRef.current[arch];if(!mesh)return null;
-        let index=referenceIndexesRef.current[arch];if(!index){const unposed=new THREE.Mesh(mesh.geometry);unposed.updateMatrixWorld(true);index=buildMeshSpatialIndex(unposed,Math.max(radiusRef.current*.035,.3));referenceIndexesRef.current[arch]=index;}
+        let index=referenceIndexesRef.current[arch];if(!index){index=buildScanSpatialIndex(mesh.geometry,Math.max(radiusRef.current*.035,.3));referenceIndexesRef.current[arch]=index;}
         return {index,offset,arch};
     }
     function applyLayerDisplay() {
@@ -1739,7 +1764,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     }
     async function loadSource(input: ModelSource | null, identity: string) {
         const sequence = ++loadSequenceRef.current;sourceLoadingRef.current=true;
+        unitLoadSequenceRef.current++;
         loadedSourceOriginRef.current=null;clearSectionEvidence();
+        onPerformanceInfo?.(null);
         if(workspaceProjectRef.current===projectId){cacheLiveUnit();if(sourceFingerprintRef.current)sourceCacheRef.current[sourceFingerprintRef.current]={...unitCacheRef.current};}
         else {sourceCacheRef.current={};unitHistoryRef.current.clear();workspaceProjectRef.current=projectId;}
         liveUnitRef.current=null;sourceFingerprintRef.current='';unitCacheRef.current={};
@@ -1752,7 +1779,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             setError("");
             if (sourceMeshRef.current) {
                 scene.remove(sourceMeshRef.current);
-                sourceMeshRef.current.geometry.dispose();
+                disposeViewportMesh(sourceMeshRef.current);
                 sourceMeshRef.current = null;
             }
             sourceKernelIndexRef.current = null;
@@ -1767,7 +1794,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             discardCrownShell(true);
             if (designMeshRef.current) {
                 scene.remove(designMeshRef.current);
-                designMeshRef.current.geometry.dispose();
+                disposeViewportMesh(designMeshRef.current);
                 designMeshRef.current = null;
             }
             if (!input) {
@@ -1782,19 +1809,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 return;
             const lower = `${input.fileName} ${input.path}`.toLowerCase();
             const geometry: THREE.BufferGeometry = lower.includes(".ply") ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer);
-            const positions = geometry.getAttribute("position");
-            const faceVertices = geometry.index?.count ?? positions?.count ?? 0;
-            if (!positions || positions.count < 3 || faceVertices % 3 !== 0) {
-                geometry.dispose();
-                throw new Error("Tarama dosyasında geçerli bir üçgen yüzey bulunamadı.");
-            }
-            for (let vertex = 0; vertex < positions.count; vertex += 1) {
-                if (![positions.getX(vertex), positions.getY(vertex), positions.getZ(vertex)].every(Number.isFinite)) {
-                    geometry.dispose();
-                    throw new Error("Tarama dosyası geçersiz koordinatlar içeriyor.");
-                }
-            }
-            geometry.computeVertexNormals();
+            const sourceTriangles = prepareScanSurface(geometry);
             geometry.computeBoundingBox();
             geometry.boundingBox!.getCenter(sourceCenterRef.current);
             geometry.translate(-sourceCenterRef.current.x, -sourceCenterRef.current.y, -sourceCenterRef.current.z);
@@ -1805,34 +1820,18 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 throw new Error("Tarama modeli boş veya kullanılabilir ölçekte değil.");
             }
             radiusRef.current = radius;
-            const sourceTriangles = geometryTriangleCount(geometry);
-            const kernelGeometry = sourceTriangles > 520000
-                ? createAdaptiveScanPreviewGeometry(geometry, 280000)
-                : geometry;
-            const renderGeometry = sourceTriangles > 220000
-                ? createAdaptiveScanPreviewGeometry(geometry, 165000)
-                : geometry;
-            const kernelTriangles = geometryTriangleCount(kernelGeometry);
-            const renderTriangles = geometryTriangleCount(renderGeometry);
-            const spatial = buildSpatialHash(kernelGeometry, Math.max(radius * 0.045, 0.45));
-            sourceSpatialHashRef.current = spatial.map;
-            sourceSpatialCellRef.current = spatial.cellSize;
-            const kernelMesh = new THREE.Mesh(kernelGeometry);
-            kernelMesh.updateMatrixWorld(true);
-            sourceKernelIndexRef.current = buildMeshSpatialIndex(kernelMesh, Math.max(radius * 0.035, 0.3));
+            const index = buildScanSpatialIndex(geometry, Math.max(radius * 0.035, 0.3));
+            sourceKernelIndexRef.current = index;
+            const kernelTriangles = index.bvh.triangleOrder.length;
+            const renderTriangles = (geometry.index?.count ?? geometry.getAttribute("position").count) / 3;
             const scanMaterial = new THREE.MeshStandardMaterial({
                 color: 0xc9d3d8, roughness: 0.72, metalness: 0.02, transparent: true, opacity: 0.64, side: THREE.DoubleSide,
             });
-            const sourceMesh = new THREE.Mesh(renderGeometry, scanMaterial);
+            const sourceMesh = new THREE.Mesh(geometry, scanMaterial);
             sourceMeshRef.current = sourceMesh;
             scene.add(sourceMesh);
+            redrawRef.current = true;
             void loadReferences();
-            if (renderGeometry !== geometry) {
-                geometry.dispose();
-            }
-            if (kernelGeometry !== geometry && kernelGeometry !== renderGeometry) {
-                kernelGeometry.dispose();
-            }
             const performanceInfo: CadPerformanceInfo = {
                 sourceTriangles,
                 renderTriangles,
@@ -1868,7 +1867,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         catch (caught) {
             if (sequence !== loadSequenceRef.current || sceneRef.current !== scene)
                 return;
-            devError(caught);sourceLoadingRef.current=false;
+            devError(caught);sourceLoadingRef.current=false;loadingRef.current=false;
             setLoading(false);
             setError(caught instanceof Error ? caught.message : "Kaynak model yüklenemedi.");
         }
@@ -2038,7 +2037,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 for(const line of sectionCache.lines){scene.remove(line);line.geometry.dispose();(line.material as THREE.Material).dispose();}
                 sectionCache.lines=[];const summary:CadSectionInspection={restoration:null,source:null};
                 for(const [role,target] of targets){
-                    const {segments,...report}=cadSectionContours(target.geometry,target.matrixWorld,plane);summary[role]=report;
+                    const scanBvh = role === 'source' ? sourceKernelIndexRef.current?.bvh : undefined;
+                    const {segments,...report}=cadSectionContours(target.geometry,target.matrixWorld,plane,{scanBvh});
+                    summary[role]=report;
                     const line=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(segments,3)),new THREE.LineBasicMaterial({color:role==='restoration'?0xffc35c:0x6be1ec,depthWrite:false,depthTest:false,transparent:true,opacity:.95,toneMapped:false}));
                     line.name='DentAYA '+role+' section contours';line.renderOrder=5;scene.add(line);sectionCache.lines.push(line);
                 }
@@ -2309,7 +2310,8 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             local.set(position.getX(i), position.getY(i), position.getZ(i));
             world.copy(local);
             designMesh.localToWorld(world);
-            const distance = nearestSourceDistance(world, sourceSpatialHashRef.current, sourceSpatialCellRef.current);
+            const index = sourceKernelIndexRef.current;
+            const distance = index ? nearestPointOnCadMesh(world, index.bvh)?.distance ?? Infinity : Infinity;
             const color = mode === "thickness"
                 ? clearanceColor(distance, settingsRef.current
                     .minimum_thickness_mm)
@@ -2471,40 +2473,10 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     </UiNode>);
 });
 export default DesignViewport;
-function geometryTriangleCount(geometry: THREE.BufferGeometry) {
-    if (geometry.index)
-        return Math.floor(geometry.index.count / 3);
-    const position = geometry.getAttribute("position") as THREE.BufferAttribute | undefined;
-    return position ? Math.floor(position.count / 3) : 0;
-}
-function createAdaptiveScanPreviewGeometry(source: THREE.BufferGeometry, maxTriangles: number) {
-    const nonIndexed = source.index ? source.toNonIndexed() : source;
-    const position = nonIndexed.getAttribute("position") as THREE.BufferAttribute;
-    const triangleCount = Math.floor(position.count / 3);
-    if (triangleCount <= maxTriangles) {
-        return nonIndexed;
-    }
-    const step = Math.max(1, Math.ceil(triangleCount / Math.max(maxTriangles, 1)));
-    const keptTriangles = Math.ceil(triangleCount / step);
-    const positions = new Float32Array(keptTriangles * 9);
-    let write = 0;
-    for (let triangle = 0; triangle < triangleCount; triangle += step) {
-        const vertexOffset = triangle * 3;
-        for (let corner = 0; corner < 3; corner += 1) {
-            const vertex = vertexOffset + corner;
-            positions[write++] = position.getX(vertex);
-            positions[write++] = position.getY(vertex);
-            positions[write++] = position.getZ(vertex);
-        }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions.subarray(0, write), 3));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    geometry.computeBoundingBox();
-    if (nonIndexed !== source)
-        nonIndexed.dispose();
-    return geometry;
+function disposeViewportMesh(mesh: THREE.Mesh | null) {
+    if (!mesh) return;
+    mesh.geometry.dispose();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
 }
 function cadToolInteractionLabel(tool: CadTool) {
     return ({
@@ -2525,75 +2497,6 @@ function insertionAxisVector(settings: CadSettings) {
         axis.set(0, 0, 1);
     }
     return axis.normalize();
-}
-function buildSpatialHash(geometry: THREE.BufferGeometry, requestedCellSize: number) {
-    const position = geometry.getAttribute("position") as THREE.BufferAttribute;
-    const cellSize = Math.max(requestedCellSize, 0.2);
-    const map = new Map<string, THREE.Vector3[]>();
-    const step = Math.max(1, Math.ceil(position.count /
-        35000));
-    for (let i = 0; i < position.count; i += step) {
-        const point = new THREE.Vector3(position.getX(i), position.getY(i), position.getZ(i));
-        const key = spatialKey(point, cellSize);
-        const bucket = map.get(key);
-        if (bucket) {
-            bucket.push(point);
-        }
-        else {
-            map.set(key, [point]);
-        }
-    }
-    return {
-        map,
-        cellSize,
-    };
-}
-function spatialKey(point: THREE.Vector3, cellSize: number) {
-    return [
-        Math.floor(point.x / cellSize),
-        Math.floor(point.y / cellSize),
-        Math.floor(point.z / cellSize),
-    ].join(":");
-}
-function nearestSourceDistance(point: THREE.Vector3, hash: Map<string, THREE.Vector3[]>, cellSize: number) {
-    if (!hash.size) {
-        return Infinity;
-    }
-    const cx = Math.floor(point.x / cellSize);
-    const cy = Math.floor(point.y / cellSize);
-    const cz = Math.floor(point.z / cellSize);
-    let best = Infinity;
-    for (let radius = 0; radius <= 5; radius++) {
-        let found = false;
-        for (let x = cx - radius; x <= cx + radius; x++) {
-            for (let y = cy - radius; y <= cy + radius; y++) {
-                for (let z = cz - radius; z <= cz + radius; z++) {
-                    if (radius > 0 &&
-                        x > cx - radius &&
-                        x < cx + radius &&
-                        y > cy - radius &&
-                        y < cy + radius &&
-                        z > cz - radius &&
-                        z < cz + radius) {
-                        continue;
-                    }
-                    const bucket = hash.get(`${x}:${y}:${z}`);
-                    if (!bucket) {
-                        continue;
-                    }
-                    found = true;
-                    for (const candidate of bucket) {
-                        best =
-                            Math.min(best, point.distanceTo(candidate));
-                    }
-                }
-            }
-        }
-        if (found) {
-            break;
-        }
-    }
-    return best;
 }
 function contactDistanceColor(distance: number) {
     const color = new THREE.Color();

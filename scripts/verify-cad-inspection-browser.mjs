@@ -180,12 +180,12 @@ try {
   await openAya();
   const sectionEvidence=aya.locator('[data-aya-section-evidence]');
   await sectionEvidence.waitFor({state:'attached'});const measuredSection=JSON.parse(await sectionEvidence.getAttribute('data-aya-section-evidence'));
-  assert.ok(measuredSection.restoration.areaMm2>0);assert.equal(measuredSection.sourceSimplified,true,'The actual 669k-triangle scan is disclosed as a displayed preview');
+  assert.ok(measuredSection.restoration.areaMm2>0);assert.equal(measuredSection.sourceSimplified,false,'All triangles of the actual 669k-triangle scan reach section analysis');
   assert.ok(Math.abs(measuredSection.restoration.areaMm2-(await state()).sectionContours.restoration.areaMm2)<1e-6,'The live AYA context receives the actual section result');
   await askTool('inspection');const sectionInput=await page.evaluate(()=>window.rc53InspectionModel.calls.at(-1).cadContext);assert.equal(sectionInput.section.key,measuredSection.key);assert.equal(sectionInput.section.restoration.areaMm2,measuredSection.restoration.areaMm2);
   await page.evaluate(()=>{window.rc53InspectionModel.mode='fail';});
   await aya.getByRole('textbox',{name:'AYA’ya mesajınız',exact:true}).fill('Bu kesitin gerçek alanını ve uzunluğunu yorumla.');await aya.getByRole('button',{name:'Gönder',exact:true}).click();await aya.getByRole('button',{name:'Gönder',exact:true}).waitFor();
-  const actualReply=aya.locator('.cad-aya-messages article').last();assert.ok((await actualReply.textContent()).includes(String(Number(measuredSection.restoration.areaMm2.toPrecision(6)))+' mm²'),'Core cites the actual measured closed area');assert.match(await actualReply.textContent(),/sadeleştirilmiş/);assert.match(await actualReply.textContent(),/duvar kalınlığı/);assert.equal(await actualReply.locator('[data-proposal-tool]').count(),0,'Interpreting existing contours never proposes or runs a geometry mutation');await assertInspectionPreservesMesh();
+  const actualReply=aya.locator('.cad-aya-messages article').last();assert.ok((await actualReply.textContent()).includes(String(Number(measuredSection.restoration.areaMm2.toPrecision(6)))+' mm²'),'Core cites the actual measured closed area');assert.doesNotMatch(await actualReply.textContent(),/sadeleştirilmiş/);assert.match(await actualReply.textContent(),/duvar kalınlığı/);assert.equal(await actualReply.locator('[data-proposal-tool]').count(),0,'Interpreting existing contours never proposes or runs a geometry mutation');await assertInspectionPreservesMesh();
   if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,'RC59_AYA_Section_Evidence.png'),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});
   await page.evaluate(()=>{window.rc53InspectionModel.mode='normal';});
 

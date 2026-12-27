@@ -7,7 +7,14 @@ import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { prepareScanSurface } from "@/lib/cad-scan-surface";
 import { analyzeMeshGeometry, type MeshIntakeStatus, type MeshTopologyMode } from "@/lib/mesh-quality";
+
+export type ScanDirection = 'iso' | 'top' | 'bottom' | 'front' | 'left' | 'right';
+const scanDirections: Record<ScanDirection, [number, number, number]> = {
+    iso: [.65, -.7, 1], top: [0, -1e-6, 1], bottom: [0, -1e-6, -1],
+    front: [0, -1, 0], left: [-1, 0, 0], right: [1, 0, 0],
+};
 
 export type LocalScanStats = {
     meshPoints: number;
@@ -28,13 +35,14 @@ export type LocalScanStats = {
 export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
     file: File;
     onStats: (stats: LocalScanStats | null, error?: string) => void;
-    frame: number;
+    frame: { view: ScanDirection };
     wireframe: boolean;
 }) {
     const { locale } = useTranslation();
     const { webglFailed, parseFailed } = scanStudioText(locale);
     const hostRef = useRef<HTMLDivElement>(null);
-    const fitRef = useRef<(() => void) | null>(null);
+    const fitRef = useRef<((view: ScanDirection) => void) | null>(null);
+    const viewRef = useRef<ScanDirection>('iso');
     const renderRef = useRef<(() => void) | null>(null);
     const materialRef = useRef<THREE.MeshStandardMaterial | null>(null);
     const wireframeRef = useRef(false);
@@ -49,8 +57,11 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
         const camera = new THREE.PerspectiveCamera(38, 1, .01, 3000);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         host.appendChild(renderer.domElement);
+        camera.up.set(0, 0, 1);
         const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
+        // A fixed view must settle immediately, even with a million-face scan.
+        controls.enableDamping = false;
+        controls.screenSpacePanning = true;
         scene.add(new THREE.HemisphereLight(0xffffff, 0x9f96a5, 2.1));
         const key = new THREE.DirectionalLight(0xffffff, 2.3);
         key.position.set(4, 6, 5);
@@ -104,7 +115,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
                     warnings: quality.warnings,
                 });
                 if (quality.intakeStatus === "reject") return;
-                geometry.computeVertexNormals();
+                prepareScanSurface(geometry);
                 geometry.center();
                 geometry.computeBoundingSphere();
                 const vertexColors = geometry.hasAttribute("color");
@@ -113,10 +124,10 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
                 materialRef.current = material;
                 scene.add(new THREE.Mesh(geometry, material));
                 const radius = geometry.boundingSphere?.radius || 10;
-                fitRef.current = () => {
+                fitRef.current = view => {
                     const ratio = Math.min(camera.aspect, 1);
                     const distance = radius * 1.1 / Math.sin(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * ratio));
-                    camera.position.set(.65, .45, 1).setLength(distance);
+                    camera.position.set(...scanDirections[view]).setLength(distance);
                     camera.near = Math.max(radius / 1000, .001);
                     camera.far = Math.max(distance * 12, 100);
                     camera.updateProjectionMatrix();
@@ -124,7 +135,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
                     controls.update();
                     requestRender();
                 };
-                fitRef.current();
+                fitRef.current(viewRef.current);
             } catch {
                 if (active) onStats(null, parseFailed);
             }
@@ -164,7 +175,10 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
             renderer.domElement.remove();
         };
     }, [file, onStats, parseFailed, webglFailed]);
-    useEffect(() => { fitRef.current?.(); }, [frame]);
+    useEffect(() => {
+        viewRef.current = frame.view;
+        fitRef.current?.(frame.view);
+    }, [frame]);
     useEffect(() => {
         wireframeRef.current = wireframe;
         if (materialRef.current) materialRef.current.wireframe = wireframe;

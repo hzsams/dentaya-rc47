@@ -95,3 +95,34 @@
     .cad-job-register { grid-template-columns: minmax(0,1fr); align-content: start; }
     .cad-job-info { border-inline-start: 0; border-top: 1px solid var(--dy-border); }
 }
+
+.cad-queue-count {
+    margin-inline-end: auto;
+    font-variant-numeric: tabular-nums;
+    color: var(--dy-muted);
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid var(--dy-border);
+}
+.cad-job-center .cad-overdue { margin-inline-start: 8px; border-inline-start-color: var(--dy-border); }
+.cad-job-table { min-width: 830px; font-variant-numeric: tabular-nums; }
+.cad-job-table th { position: sticky; inset-block-start: 0; z-index: 1; white-space: nowrap; }
+.cad-job-center .cad-sort { border: 0; background: transparent; padding: 0; min-height: 25px; font-weight: 600; }
+.cad-job-center .cad-sort span { color: var(--dy-muted); }
+.cad-job-center th:not([aria-sort=none]) .cad-sort span { color: var(--dy-accent); }
+.cad-job-table tbody tr { cursor: pointer; }
+.cad-job-table tbody tr:not([data-selected=true]):hover { background: color-mix(in srgb,var(--dy-accent-soft) 46%,var(--dy-surface)); }
+.cad-job-table td { border-block-end: 1px solid color-mix(in srgb,var(--dy-border) 63%,transparent); overflow-wrap: anywhere; }
+.cad-job-table tr[data-selected=true] td:first-child { box-shadow: inset 3px 0 var(--dy-accent); }
+.cad-job-table td:nth-last-child(-n+2) { white-space: nowrap; }
+.cad-job-table td[data-overdue=true] { color: color-mix(in srgb,#cb5724 77%,var(--dy-text)); font-weight: 650; }
+.cad-job-table td[data-project=working] { color: var(--dy-accent); font-weight: 600; }
+.cad-job-fdi { max-width: 145px; font-weight: 600; }
+.cad-job-info h3 { padding-top: 2px; }
+.cad-job-reference { margin: 14px 10px 0; color: var(--dy-accent); font-weight: 650; overflow-wrap: anywhere; }
+.cad-case-link { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; color: var(--dy-accent); }
+.cad-job-center :is(button,input,a):focus-visible { outline: 2px solid var(--dy-accent); outline-offset: 2px; }
+@media(min-width:901px) {
+    .cad-job-queue { display: flex; flex-direction: column; }
+    .cad-job-table-scroll { max-height: calc(100dvh - 230px); }
+    .cad-job-pages { margin-block-start: auto; }
+}

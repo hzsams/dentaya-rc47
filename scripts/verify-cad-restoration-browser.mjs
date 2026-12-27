@@ -249,7 +249,7 @@ try{
  const reopened=await save();for(const spec of specs)assert.deepEqual(reopened.units['unit-'+spec.code].geometry,saved.units['unit-'+spec.code].geometry,'Unit geometry survives save/reopen exactly');
  // Failed legacy upgrades must retain the previously placed surface and anchor.
  const legacy=structuredClone(reopened);delete legacy.sources;
- legacy.units['unit-16'].key=legacy.units['unit-16'].key.replace(':anatomy-rc55',':legacy-rc37');
+ legacy.units['unit-16'].key=legacy.units['unit-16'].key.replace(':'+cadDefaultAnatomyVersion('16','anatomic_crown'),':legacy-rc37');
  const legacyRecord=legacy.units['unit-16'];assert.deepEqual(legacyRecord.geometry.positions,legacyRecord.base);
  for(const badMargin of [
   [{x:0,y:0,z:0},{x:1,y:0,z:0},{x:2,y:0,z:0}],

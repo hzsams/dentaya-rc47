@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type {CadToothForm,CadMorphologyStyle,CadRestorationDesignType} from './cad-job-setup';
-import {hasRefinedMolarAnatomy} from './cad-restoration-version';
+import {usesPermanentAnatomy} from './cad-restoration-version';
+import {anteriorRelief,crownOutline,posteriorRelief} from './cad-permanent-anatomy';
 
 // The six existing technician forms remain; cancelled RC38 families are not used.
 export function toothProfileFromFdi(code: string | undefined) {
@@ -84,8 +85,8 @@ const molarGrooves=[
     {from:[-.66,.035],to:[-.26,-.013],width:.070,depth:.035},
     {from:[-.31,-.02],to:[.18,.016],width:.065,depth:.054},
     {from:[.13,.01],to:[.59,.075],width:.072,depth:.032},
-    {from:[-.24,-.026],to:[-.25,-.57],width:.057,depth:.044},
-    {from:[.17,.015],to:[.30,-.49],width:.055,depth:.039},
+    {from:[-.24,-.026],to:[-.25,-.57],width:.060,depth:.077},
+    {from:[.17,.015],to:[.30,-.49],width:.058,depth:.067},
     {from:[-.052,.015],to:[-.025,.60],width:.057,depth:.047},
 ] as const;
 
@@ -117,7 +118,7 @@ export function createRestorationGeometry(radius: number, anatomyCode: string | 
     const digit=Number(anatomyCode?.slice(-1))||6,quadrant=Number(anatomyCode?.[0])||4;
     const upper=quadrant===1||quadrant===2||quadrant===5||quadrant===6;
     const anterior=digit<=3,canine=digit===3,premolar=digit===4||digit===5;
-    const refinedMolar=hasRefinedMolarAnatomy(anatomyCode,designType);
+    const permanent=usesPermanentAnatomy(anatomyCode,designType);
     const mirror=quadrant===2||quadrant===3||quadrant===6||quadrant===7?-1:1;
     const baseSize=THREE.MathUtils.clamp((Number.isFinite(radius)?radius:6)*.48,3.2,6.4);
     const style=morphologyStyle==='soft'?.72:morphologyStyle==='strong'?1.22:1;
@@ -138,16 +139,20 @@ export function createRestorationGeometry(radius: number, anatomyCode: string | 
         const radial=Math.hypot(x,y);
         if(telescope)return .94+.035*(1-radial*radial);
         let z:number;
-        if(canine){
+        if(permanent) {
+            // The sixth-order falloff rounds the axial/occlusal transition
+            // while leaving the center of the table and the fissures intact.
+            const anatomy=anterior?anteriorRelief(x,y,upper,digit)
+                :!upper&&digit===6?mandibularMolarRelief(x,y)
+                :posteriorRelief(x,y,upper,digit);
+            z=(anterior?.646:.72)-.092*radial**6+relief*anatomy;
+        }else if(canine){
             z=.66+relief*(.31*gaussian(x,y,0,-.08,.43,.37)+.045*gaussian(x,y,0,.53,.33,.22));
         }else if(anterior){
             // An incisal edge spans mesial/distal; it is never a central cone.
             const edge=Math.exp(-.5*((y+.08)/.24)**2)*(1-.16*x*x);
             z=.65+relief*(.31*edge+.045*gaussian(x,y,0,.57,.36,.21));
             z+=.009*relief*Math.cos(x*Math.PI*3)*edge;
-        }else if(refinedMolar){
-            // A broad rounded shoulder supports a shallower, asymmetric occlusal table.
-            z=.72+.035*gaussian(radial,0,.82,0,.16)+relief*mandibularMolarRelief(x,y);
         }else{
             z=.72+.06*Math.exp(-.5*((radial-.84)/.14)**2);
             if(premolar){
@@ -177,12 +182,16 @@ export function createRestorationGeometry(radius: number, anatomyCode: string | 
     function addRing(radial:number,wallHeight:number|null,tableRadius:number){
         for(let j=0;j<segments;j++){
             const theta=j/segments*Math.PI*2,cos=Math.cos(theta),sin=Math.sin(theta);
-            const shapeBlend=refinedMolar?THREE.MathUtils.smoothstep(wallHeight??1,0,1):0;
-            const exponent=anterior?.94:.83-.075*shapeBlend;
+            const shapeBlend=permanent?THREE.MathUtils.smoothstep(wallHeight??1,0,1):0;
+            const exponent=anterior?.94-.20*shapeBlend:.83-(premolar?.018:.075)*shapeBlend;
             const mesiodistal=Math.sign(cos)*Math.abs(cos)**exponent;
             let x=mesiodistal*radial;
             let y=Math.sign(sin)*Math.abs(sin)**exponent*radial;
-            if(refinedMolar)y*=1-.14*mirror*mesiodistal*shapeBlend;
+            if(permanent) {
+                const mapped=crownOutline(mirror*x/radial,y/radial,upper,digit);
+                x=THREE.MathUtils.lerp(x,mirror*mapped.x*radial,shapeBlend);
+                y=THREE.MathUtils.lerp(y,mapped.y*radial,shapeBlend);
+            }
             if(!anterior&&upper&&!premolar)x+=.075*mirror*y;
             if(veneer)y*=sin>0?.52:.28;
             const z=(wallHeight===null?surface(cos*tableRadius,sin*tableRadius):wallHeight*surface(cos,sin))*height;
@@ -190,14 +199,15 @@ export function createRestorationGeometry(radius: number, anatomyCode: string | 
         }
     }
     const cervical=THREE.MathUtils.clamp(.79*form.cervical,.68,.87);
+    const shoulder=telescope?.94:permanent?.857:cervical+(.985-cervical)*Math.sin(Math.PI*.82);
     // One flat neck ring + a single center fan cap; no radial cap rows can be
     // collapsed onto the margin by cervical registration.
     for(let row=0;row<=wallRows;row++){
         const u=row/wallRows;
-        const r=telescope?THREE.MathUtils.lerp(.80,.94,u):cervical+(.985-cervical)*Math.sin(u*Math.PI*.82);
+        const t=1-u;
+        const r=permanent?cervical*t**3+3*(cervical+.196)*u*t*t+3*1.118*u*u*t+shoulder*u**3:telescope?THREE.MathUtils.lerp(.80,.94,u):cervical+(.985-cervical)*Math.sin(u*Math.PI*.82);
         addRing(r,u,1);
     }
-    const shoulder=telescope?.94:cervical+(.985-cervical)*Math.sin(Math.PI*.82);
     // Continue the same boundary rather than duplicating vertices at its seam.
     for(let row=1;row<tableRows;row++){
         const radius=1-row/tableRows;

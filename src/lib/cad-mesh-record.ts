@@ -26,6 +26,15 @@ export type HalfEdgeTopology = {
   eulerCharacteristic: number;
 };
 
+export type CadSurfaceRecord = {
+  vertexCount: number;
+  triangleCount: number;
+  positions: Float32Array | Float64Array;
+  normals: Float32Array | Float64Array;
+  triangles: Uint16Array | Uint32Array;
+  vertexSourceIndices?: Int32Array;
+};
+
 export type IndexedMeshRecord = {
   version: typeof CAD_MESH_RECORD_VERSION;
   sourceVertexCount: number;
@@ -250,7 +259,7 @@ export function meshFaceNeighbors(record: IndexedMeshRecord, face: number) {
 }
 
 export function readMeshVertex(
-  record: IndexedMeshRecord,
+  record: CadSurfaceRecord,
   vertex: number,
   target = new THREE.Vector3(),
 ) {
@@ -258,7 +267,7 @@ export function readMeshVertex(
 }
 
 export function readMeshNormal(
-  record: IndexedMeshRecord,
+  record: CadSurfaceRecord,
   vertex: number,
   target = new THREE.Vector3(),
 ) {
@@ -550,7 +559,7 @@ function labelFaceComponents(
 }
 
 function readPosition(
-  values: Float64Array,
+  values: Float32Array | Float64Array,
   vertex: number,
   target: THREE.Vector3,
 ) {

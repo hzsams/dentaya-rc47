@@ -3,7 +3,7 @@ import * as THREE from "three";
 import {
   readMeshNormal,
   readMeshVertex,
-  type IndexedMeshRecord,
+  type CadSurfaceRecord,
 } from "@/lib/cad-mesh-record";
 
 export type CadBvhNode = {
@@ -15,7 +15,7 @@ export type CadBvhNode = {
 };
 
 export type CadMeshBvh = {
-  record: IndexedMeshRecord;
+  record: CadSurfaceRecord;
   root: number;
   nodes: CadBvhNode[];
   triangleOrder: Uint32Array;
@@ -39,15 +39,17 @@ export type CadBvhNearestPoint = {
 export type CadBvhBuildOptions = {
   leafSize?: number;
   maxDepth?: number;
+  split?: "median" | "midpoint";
 };
 
 export function buildCadMeshBvh(
-  record: IndexedMeshRecord,
+  record: CadSurfaceRecord,
   options: CadBvhBuildOptions = {},
 ): CadMeshBvh {
   const leafSize = Math.max(2, Math.min(options.leafSize ?? 12, 64));
   const maxDepth = Math.max(4, Math.min(options.maxDepth ?? 48, 64));
-  const order = Array.from({ length: record.triangleCount }, (_, index) => index);
+  const order = new Uint32Array(record.triangleCount);
+  for (let i = 0; i < order.length; i++) order[i] = i;
   const nodes: CadBvhNode[] = [];
   const centroid = new THREE.Vector3();
 
@@ -68,18 +70,24 @@ export function buildCadMeshBvh(
     const axis = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
     if (size.getComponent(axis) <= 1e-12) return nodeIndex;
 
-    const sorted = order.slice(start, end).sort((first, second) => {
-      return (
-        triangleCentroidAxis(record, first, axis) -
-        triangleCentroidAxis(record, second, axis)
-      );
-    });
-    for (let index = 0; index < sorted.length; index += 1) {
-      order[start + index] = sorted[index];
+    let middle = start + Math.floor(count / 2);
+    if (options.split === "midpoint") {
+      // Partition a single array in place. A skewed scan can contain a remote
+      // island. Keep the depth bounded even for repeated centroids or outliers.
+      const pivot = (centroidBounds.min.getComponent(axis) + centroidBounds.max.getComponent(axis)) / 2;
+      let cursor = start;
+      for (let i = start; i < end; i++) {
+        if (triangleCentroidAxis(record, order[i], axis) < pivot) {
+          const tmp = order[i];
+          order[i] = order[cursor];
+          order[cursor++] = tmp;
+        }
+      }
+      if (cursor > start && cursor < end) middle = cursor;
+    } else {
+      order.subarray(start, end).sort((first, second) =>
+        triangleCentroidAxis(record, first, axis) - triangleCentroidAxis(record, second, axis));
     }
-
-    const middle = start + Math.floor(count / 2);
-    if (middle <= start || middle >= end) return nodeIndex;
 
     const left = buildNode(start, middle, depth + 1);
     const right = buildNode(middle, end, depth + 1);
@@ -92,7 +100,7 @@ export function buildCadMeshBvh(
     record,
     root,
     nodes,
-    triangleOrder: Uint32Array.from(order),
+    triangleOrder: order,
     leafSize,
     maxDepth,
   };
@@ -207,7 +215,7 @@ export function nearestPointOnCadMesh(
     barycentric: bestBarycentric,
     triangleIndex: bestTriangle,
     vertexIndex,
-    sourceIndex: bvh.record.vertexSourceIndices[vertexIndex] ?? vertexIndex,
+    sourceIndex: bvh.record.vertexSourceIndices?.[vertexIndex] ?? vertexIndex,
     distance: Math.sqrt(bestDistanceSq),
     signedDistance: delta.dot(normal),
     visitedNodes,
@@ -236,8 +244,8 @@ export function queryCadMeshBvhAabb(box: THREE.Box3, bvh: CadMeshBvh) {
 }
 
 function triangleRangeBounds(
-  record: IndexedMeshRecord,
-  order: number[],
+  record: CadSurfaceRecord,
+  order: Uint32Array,
   start: number,
   end: number,
 ) {
@@ -254,7 +262,7 @@ function triangleRangeBounds(
 }
 
 function triangleCentroid(
-  record: IndexedMeshRecord,
+  record: CadSurfaceRecord,
   triangle: number,
   target: THREE.Vector3,
 ) {
@@ -266,7 +274,7 @@ function triangleCentroid(
 }
 
 function triangleCentroidAxis(
-  record: IndexedMeshRecord,
+  record: CadSurfaceRecord,
   triangle: number,
   axis: number,
 ) {

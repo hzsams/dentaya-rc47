@@ -12,7 +12,7 @@ import { getActiveMembership } from "@/lib/workspace-membership";
 import { canAccessWorkspaceRoute } from "../../../electron/workspace-policy.cjs";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import ConnectionStatus from "@/app/ConnectionStatus";
-import LocalScanPreview, { type LocalScanStats } from "./LocalScanPreview";
+import LocalScanPreview, { type LocalScanStats, type ScanDirection } from "./LocalScanPreview";
 import CadIcon from "@/app/design/CadIcon";
 import { scanStudioText } from "@/lib/i18n/scan-studio";
 import "./scan-workspace.css";
@@ -70,7 +70,7 @@ export default function ScanStudioClient() {
     const [drafts, setDrafts] = useState<Partial<Record<ScanArch, ScanDraft>>>({});
     const [savedStages, setSavedStages] = useState<Partial<Record<ScanArch, boolean>>>({});
     const [dialog, setDialog] = useState<"record" | "mesh" | null>(null);
-    const [frame, setFrame] = useState(0);
+    const [frame, setFrame] = useState<{view: ScanDirection}>({view: 'iso'});
     const [wireframe, setWireframe] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -251,6 +251,7 @@ export default function ScanStudioClient() {
         setArch(next);
         setMessage("");
         setWireframe(false);
+        setFrame({view: "iso"});
     }
 
     function selectFile(next: File | undefined) {
@@ -267,6 +268,7 @@ export default function ScanStudioClient() {
         setDrafts(current => ({ ...current, [arch]: { file: next, stats: null, confirmed: false, error: "" } }));
         setSavedStages(current => ({ ...current, [arch]: false }));
         setWireframe(false);
+        setFrame({view: "iso"});
         setMessage("");
     }
 
@@ -498,6 +500,7 @@ export default function ScanStudioClient() {
                 setDrafts(current => ({ ...current, [arch]: undefined }));
                 setArch(pending);
                 setWireframe(false);
+        setFrame({view: "iso"});
                 return;
             }
             if (canDesign) {
@@ -526,6 +529,12 @@ export default function ScanStudioClient() {
     const readyToSave = Boolean(file && stats && stats.intakeStatus !== "reject" && unitsConfirmed && patientId && (!isLab || caseId));
     const subject = isLab ? selectedCase?.case_number : patients.find(patient => patient.id === patientId)?.external_ref;
     const register = () => setDialog("record");
+    const views: [ScanDirection, string][] = [
+        ['top','Üstten'], ['bottom','Alttan'], ['front','Önden'], ['left','Soldan'], ['right','Sağdan'],
+    ];
+    const pendingRecord = isLab && !caseId ? uiText("Vaka") : !patientId ? uiText("Hasta") : null;
+    const scanStatus = stats?.intakeStatus === "reject" ? copy.rejected : pendingRecord
+        ? copy.record + " · " + pendingRecord : unitsConfirmed ? copy.confirmed : copy.confirm;
 
     return <UiNode as="main" className="scan-studio">
         <ConnectionStatus />
@@ -576,6 +585,19 @@ export default function ScanStudioClient() {
                 <UiNode as="button" type="button" className="scan-tool" onClick={removeFile} disabled={!file || saving}>
                     <CadIcon name="close" size={19}/>{copy.remove}
                 </UiNode>
+                {file && stats && <UiNode as="section" className="scan-file-inspector">
+                    <UiNode as="h2">{copy.quality}</UiNode>
+                    <UiNode as="dl">
+                        <ScanMetric label="Üçgen" value={formatted(stats.triangleCount)}/>
+                        <ScanMetric label="STL / PLY" value={formatted(file.size / 1048576) + ' MiB'}/>
+                        <ScanMetric label={copy.dimensions} value={[stats.widthMm,stats.heightMm,stats.depthMm].map(formatted).join(' × ')}/>
+                        <ScanMetric label="Dejenere üçgen" value={formatted(stats.degenerateTriangleCount)}/>
+                    </UiNode>
+                    <UiNode as="button" type="button" className="scan-tool" data-ready={readyToSave}
+                        disabled={saving} onClick={stats.intakeStatus === 'reject' ? () => setDialog("mesh") : register}>
+                        <CadIcon name={readyToSave ? "check" : "review"} size={17}/>{scanStatus}
+                    </UiNode>
+                </UiNode>}
             </UiNode>
 
             <UiNode as="section" className="scan-workspace-viewer" aria-label={copy.preview}
@@ -593,9 +615,13 @@ export default function ScanStudioClient() {
                         </UiNode>}
                     {file && !stats && !draft?.error && <UiNode as="p" className="scan-view-status" role="status">{copy.parsing}</UiNode>}
                     {draft?.error && <UiNode as="p" className="scan-view-status" role="alert">{draft.error}</UiNode>}
-                    {stats && <UiNode as="div" className="scan-camera" role="group" aria-label={uiText("Model görünümü")}>
-                        <UiNode as="button" className="scan-icon-button" type="button" onClick={() => setFrame(value => value + 1)}
+                    {stats && stats.intakeStatus !== "reject" && <UiNode as="div" className="scan-camera" role="group" aria-label={uiText("Model görünümü")}>
+                        <UiNode as="button" className="scan-icon-button" type="button" onClick={() => setFrame({view: "iso"})}
                             aria-label={copy.fit} title={copy.fit}><CadIcon name="fit" size={19}/></UiNode>
+                        {views.map(([view,label]) => <UiNode as="button" className="scan-icon-button" type="button" key={view}
+                            data-scan-view={view} aria-label={uiText(label)} title={uiText(label)} onClick={() => setFrame({view})}>
+                            <CadIcon name={view} size={19}/>
+                        </UiNode>)}
                         <UiNode as="button" className="scan-icon-button" type="button" onClick={() => setWireframe(value => !value)}
                             aria-pressed={wireframe} aria-label={uiText("Tel kafes")} title={uiText("Tel kafes")}><CadIcon name="wireframe" size={19}/></UiNode>
                     </UiNode>}
@@ -604,10 +630,7 @@ export default function ScanStudioClient() {
         </UiNode>
 
         <UiNode as="footer" className="scan-footer">
-            <UiNode as="div" className="scan-footer-status" role="status">{message || (stats
-                ? stats.intakeStatus === "reject" ? copy.rejected
-                    : unitsConfirmed ? copy.confirmed : copy.confirm
-                : copy.waiting)}</UiNode>
+            <UiNode as="div" className="scan-footer-status" role="status">{message || (stats ? scanStatus : file ? draft?.error || copy.parsing : copy.waiting)}</UiNode>
             <UiNode as="div" className="scan-footer-actions">
                 {nextStage && <UiNode as="button" type="button" className="scan-secondary" disabled={saving} onClick={() => selectArch(nextStage.id)}>
                     İleri<CadIcon name="next" size={17}/>

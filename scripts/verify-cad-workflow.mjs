@@ -24,7 +24,7 @@ const checks = [
   ['Delete last measurement', files.viewport.includes('removeLastMeasurement')],
   ['Delete last connector', files.viewport.includes('removeLastConnector')],
   ['Cancel pending CAD action', files.viewport.includes('cancelPendingAction')],
-  ['Large scan adaptive mode', /sourceTriangles\s*>\s*520_?000/.test(files.viewport) && /sourceTriangles\s*>\s*220_?000/.test(files.viewport)],
+  ['Full-resolution scan and BVH', files.viewport.includes('buildScanSpatialIndex(geometry,') && files.viewport.includes('new THREE.Mesh(geometry, scanMaterial)') && !files.viewport.includes('createAdaptiveScanPreviewGeometry')],
   ['Performance telemetry badge', files.client.includes('performanceInfo.sourceTriangles')],
   ['Geometry commit tracking', files.viewport.includes('onGeometryCommit') && files.client.includes('setGeometryRevision')],
 ];
