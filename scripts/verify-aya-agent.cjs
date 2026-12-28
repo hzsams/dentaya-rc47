@@ -46,6 +46,27 @@ function rejects(change,input={}){assert.throws(()=>parse({...plan,...change},in
  assert.ok(formatted.at(-1).content.endsWith(latest.content));
  assert.doesNotMatch(formatted[0].content,/UNTRUSTED_NOTE|Fresh report|Old answer/);
  assert.equal(turns[4],latest);
+ assert.match(preparedCad.agent.schema.properties.answer.description,/failed project save.*preserved local recovery/);
+ assert.doesNotMatch(preparedCad.instructions,/üç kısa cümlede/,'The incident report cannot be crowded out by a geometry-only length instruction');
+ assert.ok(formatted.at(-1).content.indexOf('Son kayıt başarısız')>formatted.at(-1).content.indexOf('Kabuk ofseti'));
+ for(const state of [false,undefined]){
+  const unsafe=prepareContext({...inputCad,cadContext:{...freshQc,localRecoveryReady:state}});
+  const unverified=modelMessages([system,{role:'user',content:CONTEXT_MARKER+JSON.stringify(unsafe.context)},latest],unsafe.agent.schema);
+  assert.match(unsafe.agent.schema.properties.answer.description,/recovery is unverified/);
+  assert.match(unverified.at(-1).content,/Yerel kurtarma doğrulanamadı/);
+  assert.doesNotMatch(unverified.at(-1).content,/kopyası korunuyor/);
+ }
+ const saved=prepareContext({...inputCad,cadContext:{...freshQc,unsaved:false,saveFailed:false}});
+ assert.equal(saved.agent.schema.properties.answer.description,undefined);
+ assert.match(saved.instructions,/üç kısa cümlede/);
+ const recallPrompt={role:'user',content:'Hangi seçimleri yapmayı planlamıştık?'};
+ const recallContext=prepareContext({locale:'tr',prompt:recallPrompt.content,workingMemory:plan,options:{useKnowledge:false}});
+ const recall=modelMessages([{role:'system',content:'Türkçe yanıt ver. '+recallContext.instructions},{role:'user',content:CONTEXT_MARKER+JSON.stringify(recallContext.context)},recallPrompt]);
+ assert.equal(recall.length,2);
+ assert.match(recall[1].content,/hedefi ve ilgili kararları ayrı satırlarda/);
+ assert.ok([plan.goal,...plan.decisions,...plan.openQuestions].every(item=>recall[1].content.includes(item)));
+ assert.ok(recall[1].content.endsWith(recallPrompt.content));
+ assert.ok(!recall[0].content.includes(plan.goal));
  const receipt={...provenance,tool:'crown-shell',ok:true,result:'UNTRUSTED_RESULT'};
  const afterShell={...inputCad,cadContext:{...cad,recentActions:[receipt]}};
  assert.match(prepareContext(afterShell).instructions,/şimdi inspect öner/);

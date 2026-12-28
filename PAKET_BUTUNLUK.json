@@ -1171,8 +1171,8 @@
     },
     {
       "path": "electron/aya/agent.cjs",
-      "size": 25116,
-      "sha256": "eacfd8203cfb8fad369648978db68a1f253849af12f98fd6de189c95ebe1f170"
+      "size": 25986,
+      "sha256": "a2158c0a5811d9f8d2da3ce0736baae8db326ab0492e75e69e3e51e6ea78127f"
     },
     {
       "path": "electron/aya/agent.d.cts",
@@ -1231,8 +1231,8 @@
     },
     {
       "path": "electron/aya/core.cjs",
-      "size": 14320,
-      "sha256": "9b658b023ffe2086430102896c730862a237955359bc0dbd38e84420b5589bb2"
+      "size": 15939,
+      "sha256": "d77a1bae4e826ef3b013d2e1b3fd3809f4ea3b6f5bd18aea707d23fb4c4b7e2d"
     },
     {
       "path": "electron/aya/dialogue.cjs",
@@ -1301,8 +1301,8 @@
     },
     {
       "path": "electron/aya/model-messages.cjs",
-      "size": 5284,
-      "sha256": "b2584beb6d5726272afb118a879ef9cc440abbf96ecdf8ee92ca0b10c476daaf"
+      "size": 5556,
+      "sha256": "6ae9f6a1fe93519762b9c8799de399ea2dc6274b14e441afd779c9e1214264c2"
     },
     {
       "path": "electron/aya/module-actions.cjs",
@@ -8241,8 +8241,8 @@
     },
     {
       "path": "scripts/verify-aya-agent.cjs",
-      "size": 25752,
-      "sha256": "3b416f0ca9a1d97c8d6662df7246d965957840a9e4cefee0c06855e3f3c01ed7"
+      "size": 27642,
+      "sha256": "304c7d4b2d158fade97b09c5f5d8e424dfaf3a03c2d4dce92cc863b4c65ed7ba"
     },
     {
       "path": "scripts/verify-aya-cad-agent.ts",
@@ -8286,8 +8286,8 @@
     },
     {
       "path": "scripts/verify-aya-core.cjs",
-      "size": 11339,
-      "sha256": "ac6f0ae1b39a482dacfe6076fda66d7f1485f27589a910f31cdd8386596a86b3"
+      "size": 12431,
+      "sha256": "a8bed2fafc7be6d335bbd9567ebfe2b53a1399c4bc65c2565723d57e44fdd34f"
     },
     {
       "path": "scripts/verify-aya-dialogue.cjs",
@@ -8421,8 +8421,8 @@
     },
     {
       "path": "scripts/verify-cad-browser.mjs",
-      "size": 25755,
-      "sha256": "5616c9e4a800025ceae41f2f57447a0e54506e57e8780341477b601a81056f04"
+      "size": 27060,
+      "sha256": "48b68a1782002522dc32f1d4138d236ecca059ca0c286ce01877330394ca6c10"
     },
     {
       "path": "scripts/verify-cad-daily-browser.mjs",
@@ -8436,8 +8436,8 @@
     },
     {
       "path": "scripts/verify-cad-dense.ts",
-      "size": 8686,
-      "sha256": "5950904bc56a4a58aa6793bf58744b7171128de16a4c4930f66b758f72ec93ce"
+      "size": 9601,
+      "sha256": "4e41ce9d265f1712cd86c6be555db90757ea0337c38aaa070084c547d6a5d544"
     },
     {
       "path": "scripts/verify-cad-display.ts",
@@ -8461,8 +8461,8 @@
     },
     {
       "path": "scripts/verify-cad-inspection-browser.mjs",
-      "size": 35053,
-      "sha256": "5ae93038dbf233e843491b8b8f72736c8db4e8aca73a2ca8ed3e27bde4d83383"
+      "size": 35712,
+      "sha256": "69036a44f583e4b8550411caa59988fb54dafec366ca93bb14348bd5035292ae"
     },
     {
       "path": "scripts/verify-cad-inspection.ts",
@@ -8476,8 +8476,8 @@
     },
     {
       "path": "scripts/verify-cad-job-center-browser.mjs",
-      "size": 16429,
-      "sha256": "0a582b6e1a2791a0410940709c7a416344f266c3b30b386c992525e2ce676aca"
+      "size": 18591,
+      "sha256": "547d946decf57b519682f0635b0984aa5166b184783957e7abdec723d15a0105"
     },
     {
       "path": "scripts/verify-cad-job-setup.ts",
@@ -9391,8 +9391,8 @@
     },
     {
       "path": "src/app/design/DesignViewport.tsx",
-      "size": 150983,
-      "sha256": "8044f8c5f70c78b36ce62a6055424ae72187b9f1565c39b71ad047486538c42e"
+      "size": 151293,
+      "sha256": "486d7eb6385f6aaf00aca06350a286c5c1d9b8656852a303ffcd18850af7f738"
     },
     {
       "path": "src/app/design/cad-command-palette.css",
@@ -9481,8 +9481,8 @@
     },
     {
       "path": "src/app/labs/page.tsx",
-      "size": 17452,
-      "sha256": "81952cb8d5855c0e94e2a0c4d6ac7599d2955fd5655d569d29d680bc91561f66"
+      "size": 17564,
+      "sha256": "a3519585b97bc20338da575c40582a546ef3f91793b61f75a72c885371e6f952"
     },
     {
       "path": "src/app/layout.tsx",
@@ -10001,8 +10001,8 @@
     },
     {
       "path": "src/lib/cad-display.ts",
-      "size": 3285,
-      "sha256": "7ca02b060672fb2e91ab30cb62daada4f7485a93aa93b081624d71f280e049b9"
+      "size": 4981,
+      "sha256": "da15ff1d6118e89ba36de3292ca75526bc25232a1f61c3701c1aba972a72acc7"
     },
     {
       "path": "src/lib/cad-export.ts",

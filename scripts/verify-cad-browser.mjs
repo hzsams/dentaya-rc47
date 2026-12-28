@@ -10,7 +10,10 @@ const screenshotDir = process.env.DENTAYA_SCREENSHOT_DIR;
 const userId='11111111-1111-4111-8111-111111111111', orgId='22222222-2222-4222-8222-222222222222', caseId='33333333-3333-4333-8333-333333333333';
 const unit=(code,index)=>({id:`unit-${code}-${index}`,tooth_code:code,anatomy_code:code,role:'single',design_type:'anatomic_crown',tooth_form:code==='46'?'square':'slender',morphology_style:'balanced',material:'Zirkonya',attachment_type:'none',temporary:false,notes:''});
 const caseRow={id:caseId,case_number:'CAD-TEST-030',patient_id:'44444444-4444-4444-8444-444444444444',patient_reference:'TEST',title:'Manuel CAD kontrolü',case_type:'Kron',status:'designing',priority:'normal',due_date:null,tooth_codes:['46','47'],material:'Zirkonya',shade:'A2',clinical_notes:''};
-let savedProject={id:'55555555-5555-4555-8555-555555555555',case_id:caseId,lab_org_id:orgId,source_scan_id:'scan-upper',title:'CAD test',restoration_type:'Kron',tooth_codes:['46','47'],material:'Zirkonya',shade:'A2',workflow_stage:'design',status:'working',settings:{job_setup:{version:1,complete:true,active_unit_id:'unit-46-0',units:[unit('46',0),unit('47',1)],updated_at:null}},margin_points:[],measurements:[],updated_at:new Date().toISOString()};
+// The editor deliberately hides unplaced anatomy. Supply a synthetic margin
+// in scan coordinates so this test can exercise the real brush and history.
+const testMargin=Array.from({length:24},(_,i)=>({x:8+4*Math.cos(i*Math.PI/12),y:-5+3*Math.sin(i*Math.PI/12),z:0}));
+let savedProject={id:'55555555-5555-4555-8555-555555555555',case_id:caseId,lab_org_id:orgId,source_scan_id:'scan-upper',title:'CAD test',restoration_type:'Kron',tooth_codes:['46','47'],material:'Zirkonya',shade:'A2',workflow_stage:'design',status:'working',settings:{job_setup:{version:1,complete:true,active_unit_id:'unit-46-0',units:[unit('46',0),unit('47',1)],updated_at:null}},margin_points:testMargin,measurements:[],updated_at:new Date().toISOString()};
 const scan=(id,arch,file)=>({id,scan_ref:`TEST-${arch}`,patient_id:caseRow.patient_id,case_id:caseId,arch,captured_at:'2026-10-04T10:00:00Z',file_name:file,storage_bucket:'public-demo',storage_path:`/training-scans/${file}`,scanner_brand:'Test fixture',scanner_model:'Public scan',scan_origin:'laboratory',scan_purpose:'master_model'});
 let server,browser,logs='',exitCode=null;const errors=[],writes=[];
 try {
@@ -24,6 +27,10 @@ try {
   page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(/unique "key"|hydration|Maximum update depth|Removing a style property/i.test(message.text()))errors.push(message.text());});
   await page.route('http://127.0.0.1:54321/**',async route=>{
     const req=route.request(),url=new URL(req.url()),table=url.pathname.split('/').at(-1);let body=[];
+    if(req.method()==='OPTIONS'){
+      await route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
+      return;
+    }
     const user={id:userId,email:'cad-test@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'};
     if(url.pathname.startsWith('/auth/'))body={user};
     else if(table==='memberships')body=[{organization_id:orgId,user_id:userId,role:'owner',status:'active'}];
@@ -141,21 +148,30 @@ try {
   await page.evaluate(async()=>{for(let n=0;n<35;n++)await new Promise(requestAnimationFrame);});
   scene=await page.locator('canvas').boundingBox();
   await page.locator('.cad-tool-palette--compact [data-cad-tool=add]').click();
+  const inspection=()=>page.locator('[data-cad-inspection-state]').evaluate(node=>JSON.parse(node.dataset.cadInspectionState));
+  const beforeEdit=await inspection();
+  assert.equal(beforeEdit.placement.placed,true,'Manual edit must target the placed crown');
+  assert.ok(beforeEdit.geometry.hash);
+  const frames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   let hit=false;
   for(const [dx,dy] of [[0,0],[0,-30],[-25,0],[25,0],[0,30]]){
     await page.mouse.move(scene.x+scene.width/2+dx,scene.y+scene.height/2+dy);
     await page.mouse.down();await page.mouse.move(scene.x+scene.width/2+dx+8,scene.y+scene.height/2+dy+5,{steps:5});await page.mouse.up();
-    if(await page.locator('.cad-history-actions button[aria-label="Geri al"]').isEnabled()){hit=true;break;}
+    await frames();
+    if((await inspection()).geometry.hash!==beforeEdit.geometry.hash){hit=true;break;}
   }
   assert.ok(hit,'A manual stroke must modify the visible restoration');
   const counts=()=>page.locator('.cad-history-count').textContent();
   const afterStroke=await counts();
+  const afterHash=(await inspection()).geometry.hash;
   await page.locator('.cad-history-actions button[aria-label="Geri al"]').click();
+  await frames();assert.equal((await inspection()).geometry.hash,beforeEdit.geometry.hash,'Undo restores the complete restoration');
   assert.notEqual(await counts(),afterStroke);assert.ok(await page.locator('.cad-history-actions button[aria-label="Yinele"]').isEnabled());
   await page.locator('.cad-history-actions button[aria-label="Yinele"]').click();assert.equal(await counts(),afterStroke);
+  await frames();assert.equal((await inspection()).geometry.hash,afterHash,'Redo restores the stroke');
   console.log('PASS: manual morphology edit and undo/redo.');
   await page.getByLabel('Restorasyon görünür',{exact:true}).uncheck();
-  const hiddenHistory=await counts();await page.mouse.click(scene.x+scene.width/2,scene.y+scene.height/2);assert.equal(await counts(),hiddenHistory);
+  const hiddenHistory=await counts();await page.mouse.click(scene.x+scene.width/2,scene.y+scene.height/2);assert.equal(await counts(),hiddenHistory);await frames();assert.equal((await inspection()).geometry.hash,afterHash,'A hidden target cannot be sculpted');
   await page.getByLabel('Restorasyon görünür',{exact:true}).check();await page.getByRole('button',{name:'Tümünü göster',exact:true}).click();
   await page.getByRole('button',{name:'Diş 47',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Diş 47',exact:true}).getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:'Diş 46',exact:true}).click();
@@ -228,11 +244,11 @@ try {
       await page.keyboard.press('Numpad5');
       await page.evaluate(async()=>{for(let n=0;n<35;n++)await new Promise(requestAnimationFrame);});
       await page.waitForFunction(()=>{const r=document.querySelector('.cad-floating-panel')?.getBoundingClientRect();return r&&r.right<=innerWidth&&r.bottom<=innerHeight;},{},{timeout:5000});
-      await page.screenshot({path:path.join(screenshotDir,'DentAYA_RC52_CAD_Expert.png'),timeout:15000,animations:'disabled',caret:'initial',style:'nextjs-portal{visibility:hidden!important}'});
+      await page.screenshot({path:path.join(screenshotDir,'DentAYA_RC65_CAD_Expert.png'),timeout:75000,animations:'disabled',caret:'initial',style:'nextjs-portal{visibility:hidden!important}'});
     } catch(error) { console.warn('Optional CAD screenshot unavailable:',error.message); }
   }
 
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({pass:true,realEditor:true,realWebGL:true,legacyCadPresets:6,cancelledFamiliesAbsent:true,perUnitMorphology:true,morphologyReloadPreserved:true,defaultGuided:true,expertRequiresExplicitSelection:true,onePrimaryToolSelector:true,localeChangesPreserveScene:true,paletteChangesPreserveScene:true,paletteChangesPreserveUndoHistory:true,actualCadBackgroundFollowsPalette:true,publicScanModels:2,backend:'intercepted fixture, no production data',expertTabs:8,manualTools:8,objectControls:true,numericBrush:true,sculptUndoRedo:true,hiddenTargetProtection:true,panelDragKeyboardBounds:true,positionSaved:true,modelLoadingGuard:true,allToolSelections:true,tabKeyboard:true,mobilePanels:true,preferencesDialog:true,rightClickAndOrbit:true,activeUnit:true,save:true},null,2));
-} catch(error){console.error(logs);if(browser&&screenshotDir){const pages=browser.contexts().flatMap(c=>c.pages());for(const page of pages)await page.screenshot({path:path.join(screenshotDir,'RC36-expert-failure.png'),timeout:5000}).catch(()=>{});}throw error;}
+} catch(error){console.error(logs);if(browser&&screenshotDir){const pages=browser.contexts().flatMap(c=>c.pages());for(const page of pages)await page.screenshot({path:path.join(screenshotDir,'RC65-expert-failure.png'),timeout:5000}).catch(()=>{});}throw error;}
 finally {await browser?.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(resolve,3000);});}}

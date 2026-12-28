@@ -162,7 +162,7 @@ function Directory({ workspace }: { workspace: Workspace }) {
         try {
             const { data: auth } = await supabase.auth.getSession();
             if (signal.aborted) return;
-            if (auth.session?.user.id !== workspace.userId) throw new Error("session");
+            if (auth.session?.user.id !== workspace.userId) throw new Error("Oturum bilgisi yenilenemedi. Sayfayı yenileyip tekrar giriş yapman gerekebilir.");
             const { data: active } = await getActiveMembership(workspace.userId);
             if (signal.aborted) return;
             if (!active || active.organization_id !== workspace.id ||
@@ -185,7 +185,7 @@ function Directory({ workspace }: { workspace: Workspace }) {
             if (signal.aborted) return;
             const { data, error } = result;
             if (error || !data || !isOrganizationId(data.id) ||
-                data.clinic_org_id !== workspace.id || data.lab_org_id !== lab.id) throw new Error("thread");
+                data.clinic_org_id !== workspace.id || data.lab_org_id !== lab.id) throw new Error("İşlem tamamlanamadı. Lütfen tekrar dene.");
             router.push('/messages?conversation=' + encodeURIComponent(data.id));
         } catch {
             if (!signal.aborted) setMessage("İşlem tamamlanamadı. Lütfen tekrar dene.");

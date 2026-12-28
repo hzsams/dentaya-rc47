@@ -31,6 +31,19 @@ for(const input of [{...moduleInput,moduleId:'__proto__'},{...moduleInput,module
  assert.equal(prepareContext(input).context.workspaceModule,undefined,'Only a known module on the normal local chat receives workflow context');
 }
 const trustedProfile=profileInstructions();
+const trBrief=prompt=>prepareContext({locale:'tr',prompt,options:{useKnowledge:false}});
+const introduction=trBrief('Sana hangi isimle hitap edebilirim? UNTRUSTED_TEXT');
+assert.match(introduction.instructions,/Asistanın adı AYA.*Uygulamanın adı DentAYA/);
+assert.doesNotMatch(introduction.instructions,/UNTRUSTED_TEXT/);
+assert.equal(introduction.agent,null);
+assert.deepEqual(introduction.references,[]);
+const writing=trBrief('Bir kedinin gözünden özgün bir hikâye anlat. UNTRUSTED_TEXT konusundan bahsetme.');
+assert.match(writing.instructions,/birinci tekil kişiyle/);
+assert.match(writing.instructions,/kapsam dışıdır/);
+assert.doesNotMatch(writing.instructions,/UNTRUSTED_TEXT/);
+assert.doesNotMatch(trBrief('Hasta dosyası için adını söyledim. İşlem neden olmuyor?').instructions,/Asistanın adı/);
+assert.doesNotMatch(trBrief('Köprü gövdesini nasıl hizalarım?').instructions,/birinci tekil kişiyle|kapsam dışıdır/);
+assert.doesNotMatch(trBrief('Hastanın ağzından alınan ölçü hangi ekrana aktarılmalı?').instructions,/Anlatıcı rolüne gir/);
 assert.equal(assistantProfile.name,'AYA');assert.equal(assistantProfile.product,'DentAYA');
 assert.match(trustedProfile,/AYA/);assert.match(trustedProfile,/DentAYA/);
 for(const useKnowledge of [true,false])for(const agent of [true,false])for(const prompt of ['Adın ne?','Amacın ne?','Bana bu işte nasıl yardımcı olabilirsin?']){

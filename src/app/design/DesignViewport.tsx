@@ -16,7 +16,8 @@ import {normalizeCadInspection, cadSectionPlane, createCadNormalLines, cadCamera
 import { playExperienceCue } from '@/lib/experience-audio';
 import * as THREE from "three";
 import {workingJaw,oppositeJaw,cadScanColor,jawOpening,antagonistAutoHidden,unitDisplayState,EMPTY_CAD_SCENE,type CadSceneState} from '@/lib/cad-view-state';
-import { applyMeshDisplay, createCadLighting, layerState, visibleCadTarget, isContextClick } from "@/lib/cad-display";
+import { frameScanCamera } from "@/lib/scan-camera";
+import { applyScanColors, applyMeshDisplay, createCadLighting, layerState, visibleCadTarget, isContextClick } from "@/lib/cad-display";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
@@ -2220,6 +2221,18 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const sourceMaterial = sourceMesh?.material;
         const axis = insertionAxisVector(settingsRef.current);
         const mode = viewModeRef.current;
+        const active = settingsRef.current, working = currentWorkingJaw();
+        function colorScan(mesh: THREE.Mesh, arch: string | undefined, analysis?:THREE.Vector3) {
+            if (!(mesh.material instanceof THREE.MeshStandardMaterial)) return;
+            const role = arch === oppositeJaw(working) ? 'antagonist' : 'working';
+            const useScanColor = mode === 'natural' && active.render_palette === 'natural'
+                && !active.render_colors?.[role];
+            applyScanColors(mesh.geometry,mesh.material,cadScanColor(active,arch,working),useScanColor,analysis);
+        }
+        for (const arch of ['upper','lower'] as const) {
+            const reference = referenceMeshesRef.current[arch];
+            if (reference) colorScan(reference,arch);
+        }
         // Reset all temporary analysis rendering.
         designGeometry.deleteAttribute("color");
         designMaterial.vertexColors =
@@ -2244,14 +2257,11 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         if (sourceMesh &&
             sourceMaterial instanceof
                 THREE.MeshStandardMaterial) {
-            sourceMesh.geometry.deleteAttribute("color");
-            sourceMaterial.vertexColors =
-                false;
+            colorScan(sourceMesh,sourceArchRef.current,mode === "undercut" ? axis : undefined);
             sourceMaterial.wireframe =
                 false;
             sourceMaterial.clippingPlanes =
                 [];
-            sourceMaterial.color.set(cadScanColor(settingsRef.current,sourceArchRef.current,currentWorkingJaw()));
             sourceMaterial.opacity =
                 settingsRef.current.show_scan
                     ? 0.64
@@ -2305,23 +2315,6 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             sourceMesh &&
             sourceMaterial instanceof
                 THREE.MeshStandardMaterial) {
-            const sourceGeometry = sourceMesh.geometry;
-            const normal = sourceGeometry.getAttribute("normal") as THREE.BufferAttribute;
-            const position = sourceGeometry.getAttribute("position") as THREE.BufferAttribute;
-            const colors = new Float32Array(position.count * 3);
-            for (let i = 0; i < position.count; i++) {
-                const n = new THREE.Vector3(normal.getX(i), normal.getY(i), normal.getZ(i)).normalize();
-                const facing = n.dot(axis);
-                const color = undercutColor(facing);
-                colors[i * 3] =
-                    color.r;
-                colors[i * 3 + 1] = color.g;
-                colors[i * 3 + 2] = color.b;
-            }
-            sourceGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-            sourceMaterial.vertexColors =
-                true;
-            sourceMaterial.color.setHex(0xffffff);
             sourceMaterial.opacity =
                 0.94;
             sourceMaterial.needsUpdate =
@@ -2501,6 +2494,21 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const center = bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
         const radius = Math.max(bounds.isEmpty() ? radiusRef.current : bounds.getSize(new THREE.Vector3()).length() / 2, 4);
         const preview = !anchorRef.current.placed && sourceMeshRef.current?.visible ? scanViewRef.current : null;
+        if (preview && sourceMeshRef.current) {
+            // Leave room for the floating object panel and the camera controls.
+            // Preserve the current pose until moveCamera starts the transition.
+            const framed = camera.clone();
+            const visible = [sourceMeshRef.current, ...Object.values(referenceMeshesRef.current)]
+                .filter((mesh): mesh is THREE.Mesh => Boolean(mesh?.visible));
+            if (frameScanCamera(framed,center,preview,visible,camera.aspect < 1.25 ? .68 : .79)) {
+                camera.near = framed.near;
+                camera.far = framed.far;
+                camera.updateProjectionMatrix();
+                moveCamera(framed.position,center,animated);
+                if (animated) playExperienceCue("view");
+                return;
+            }
+        }
         const destination = preview
             ? center.clone().addScaledVector(preview, radius * 3.2)
             : new THREE.Vector3(center.x + radius * 1.9, center.y + radius * 1.45, center.z + radius * 2.15);
@@ -2583,19 +2591,6 @@ function clearanceColor(distance: number, target: number) {
     }
     else {
         color.setRGB(0.18, 0.8, 0.58);
-    }
-    return color;
-}
-function undercutColor(facing: number) {
-    const color = new THREE.Color();
-    if (facing < -0.15) {
-        color.setRGB(0.93, 0.2, 0.24);
-    }
-    else if (facing < 0.18) {
-        color.setRGB(0.98, 0.69, 0.18);
-    }
-    else {
-        color.setRGB(0.2, 0.73, 0.5);
     }
     return color;
 }

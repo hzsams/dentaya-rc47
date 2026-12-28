@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = await import(process.env.DENTAYA_PLAYWRIGHT_MODULE ? pathToFileURL(process.env.DENTAYA_PLAYWRIGHT_MODULE).href : 'playwright');
 const screenshotDir = process.env.DENTAYA_SCREENSHOT_DIR;
+// Software WebGL must flush both full-resolution arches before capture.
+const captureTimeout = 75_000;
 const userId='11111111-1111-4111-8111-111111111111', orgId='22222222-2222-4222-8222-222222222222', caseId='33333333-3333-4333-8333-333333333333';
 const unit=(code,index)=>({id:`unit-${code}-${index}`,tooth_code:code,anatomy_code:code,role:'single',design_type:'anatomic_crown',tooth_form:code==='46'?'square':'slender',morphology_style:'balanced',material:'Zirkonya',attachment_type:'none',temporary:false,notes:''});
 const caseRow={id:caseId,case_number:'CAD-TEST-030',patient_id:'44444444-4444-4444-8444-444444444444',patient_reference:'TEST',title:'Manuel CAD kontrolü',case_type:'Kron',status:'designing',priority:'normal',due_date:null,tooth_codes:['46','47'],material:'Zirkonya',shade:'A2',clinical_notes:''};
@@ -91,9 +93,11 @@ try {
   const aya=page.getByRole('dialog',{name:'AYA çalışma asistanı',exact:true});
   const openAya=async()=>{if(!await aya.count())await page.locator('.cad-main-header').getByRole('button',{name:'AYA',exact:true}).click();await aya.getByRole('combobox',{name:'Kurulu yerel model',exact:true}).waitFor();};
   const askTool=async(tool,scopeMode='current')=>{
+    const currentCallCount=await page.evaluate(()=>window.rc53InspectionModel.calls.length);
     await page.evaluate(({tool,scopeMode})=>{window.rc53InspectionModel.tool=tool;window.rc53InspectionModel.scopeMode=scopeMode;},{tool,scopeMode});
     await aya.getByRole('textbox',{name:'AYA’ya mesajınız',exact:true}).fill('Bu çalışma için '+tool+' önerisini hazırla.');
     await aya.getByRole('button',{name:'Gönder',exact:true}).click();await aya.getByRole('button',{name:'Gönder',exact:true}).waitFor();
+    await page.waitForFunction(previous=>window.rc53InspectionModel.calls.length===previous+1,currentCallCount);
     const proposal=aya.locator(`[data-proposal-tool="${tool}"]`).last();await proposal.waitFor();
     return proposal;
   };
@@ -171,7 +175,7 @@ try {
   const firstAim=(await state()).flashlight.target;
   await page.mouse.move(canvas.x+canvas.width*.6,canvas.y+canvas.height*.7);
   await page.waitForFunction(first=>JSON.parse(document.querySelector('[data-cad-inspection-state]').dataset.cadInspectionState).flashlight.target.some((v,i)=>Math.abs(v-first[i])>.01),firstAim);
-  if(screenshotDir){await fs.mkdir(screenshotDir,{recursive:true});await page.screenshot({path:path.join(screenshotDir,'CAD_Inspection_Desktop.png'),timeout:15000,animations:'disabled',caret:'initial',style:'nextjs-portal{visibility:hidden!important}'});}
+  if(screenshotDir){await fs.mkdir(screenshotDir,{recursive:true});await page.screenshot({timeout:captureTimeout,path:path.join(screenshotDir,'CAD_Inspection_Desktop.png'),animations:'disabled',caret:'initial',style:'nextjs-portal{visibility:hidden!important}'});}
   await tab('surface').click();
   for(const name of ['edges','normals','faceted','interior'])await control(name).check();
   await waitState(()=>{const s=JSON.parse(document.querySelector('[data-cad-inspection-state]').dataset.cadInspectionState);return s.edges>0&&s.normals>0&&s.faceted&&s.side===2;});
@@ -183,7 +187,7 @@ try {
   await panel.locator('[data-cad-section-readout]').filter({hasText:/mm²/}).waitFor({timeout:15000});
   assert.match(await panel.locator('[data-cad-section-readout]').textContent(),/mm²/,'Actual closed section measurements reach the visible inspection panel');
   assert.equal((await state()).geometry.hash,baseline.geometry.hash,'Section computation cannot modify the crown');
-  if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,'CAD_Section_Measurements.png'),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});
+  if(screenshotDir)await page.screenshot({timeout:captureTimeout,path:path.join(screenshotDir,'CAD_Section_Measurements.png'),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});
   await openAya();
   const sectionEvidence=aya.locator('[data-aya-section-evidence]');
   await sectionEvidence.waitFor({state:'attached'});const measuredSection=JSON.parse(await sectionEvidence.getAttribute('data-aya-section-evidence'));
@@ -209,8 +213,12 @@ try {
   await send.click();
   await replies.nth(countBeforeFailure+1).waitFor();
   const actualReply=aya.locator('.cad-aya-messages article').last();assert.ok((await actualReply.textContent()).includes(String(Number(measuredSection.restoration.areaMm2.toPrecision(6)))+' mm²'),'The explicitly selected guide cites the measured closed area');assert.doesNotMatch(await actualReply.textContent(),/sadeleştirilmiş/);assert.match(await actualReply.textContent(),/duvar kalınlığı/);assert.equal(await actualReply.locator('[data-proposal-tool]').count(),0,'Interpreting existing contours never proposes or runs a geometry mutation');await assertInspectionPreservesMesh();
-  if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,'RC59_AYA_Section_Evidence.png'),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});
+  if(screenshotDir)await page.screenshot({timeout:captureTimeout,path:path.join(screenshotDir,'RC65_AYA_Section_Evidence.png'),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});
   await page.evaluate(()=>{window.rc53InspectionModel.mode='normal';});
+  // The guide is explicitly selected above. Switch back before requesting
+  // fresh model evidence for the inverted section rather than reading an old call.
+  await source.selectOption('conversation');
+  assert.equal(await source.inputValue(),'conversation');
 
   for(const [axis,expected] of [['x',[1,0,0]],['y',[0,1,0]],['z',[0,0,1]],['insertion',[0,0,1]]]){
     await control('section-axis').selectOption(axis);
@@ -260,7 +268,7 @@ try {
   await page.setViewportSize({width:390,height:844});
   const bounds=await panel.boundingBox(),rail=await page.locator('.cad-main-header').boundingBox();
   assert.ok(bounds.x>=0&&bounds.x+bounds.width<=rail.x-3&&bounds.y+bounds.height<=844-23,'Narrow inspection window stays within the canvas controls area');
-  if(screenshotDir){await fs.mkdir(screenshotDir,{recursive:true});await page.screenshot({path:path.join(screenshotDir,'CAD_Inspection_Mobile.png'),timeout:15000,animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});}
+  if(screenshotDir){await fs.mkdir(screenshotDir,{recursive:true});await page.screenshot({timeout:captureTimeout,path:path.join(screenshotDir,'CAD_Inspection_Mobile.png'),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});}
   await page.setViewportSize({width:1600,height:1000});
   await tab('light').click();await control('flashlight').check();await control('flashlight-target').selectOption('pointer');await control('flashlight-intensity').fill('3.2');
   await page.locator('.cad-main-header').getByRole('button',{name:'Kaydet',exact:true}).click();
@@ -274,8 +282,8 @@ try {
   const appearanceSelect=page.locator('dialog[open] .appearance-palette select');await appearanceSelect.waitFor();
   const originalAppearance=await appearanceSelect.inputValue();assert.notEqual(originalAppearance,'custom','The fixture starts from a restorable named appearance');
   for(const [id,bg,screenshot] of [
-    ['reference-midnight','#121747','RC59_Background_CAD_Midnight.png'],
-    ['reference-graphite','#0c0d0e','RC59_Background_CAD_Graphite.png'],
+    ['reference-midnight','#121747','RC65_Background_CAD_Midnight.png'],
+    ['reference-graphite','#0c0d0e','RC65_Background_CAD_Graphite.png'],
     ['reference-turquoise','#082a30',null],
     ['reference-coral','#2b1621',null],
   ]){
@@ -286,7 +294,7 @@ try {
     const current=await state();assert.deepEqual(current.geometry,beforePaletteState.geometry,'Reference palettes cannot modify source or restoration geometry');assert.deepEqual(current.history,beforePaletteState.history,'Reference palettes cannot create or clear undo entries');
     assert.deepEqual(await page.locator('.cad-unit-selector button[aria-pressed=true]').evaluateAll(nodes=>nodes.map(node=>node.querySelector('b')?.textContent)),beforePaletteUnits);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('dentaya:cad-workspace:v1')).background),'theme');
-    if(screenshotDir&&screenshot){await page.getByRole('button',{name:'Ayarları kapat',exact:true}).click();await fs.mkdir(screenshotDir,{recursive:true});await page.screenshot({path:path.join(screenshotDir,screenshot),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});await appAction('Görünüm ve ses ayarları');await appearanceSelect.waitFor();}
+    if(screenshotDir&&screenshot){await page.getByRole('button',{name:'Ayarları kapat',exact:true}).click();await fs.mkdir(screenshotDir,{recursive:true});await page.screenshot({timeout:captureTimeout,path:path.join(screenshotDir,screenshot),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});await appAction('Görünüm ve ses ayarları');await appearanceSelect.waitFor();}
   }
   await appearanceSelect.selectOption(originalAppearance);await page.getByRole('button',{name:'Ayarları kapat',exact:true}).click();
   console.log('PASS: four application reference palettes update the actual WebGL background while preserving canvas, source/restoration geometry, undo history and active unit.');

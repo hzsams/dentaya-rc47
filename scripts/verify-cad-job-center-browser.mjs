@@ -5,8 +5,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const base = process.env.DENTAYA_DESKTOP_BASE_URL ?? 'http://127.0.0.1:3078';
-const dense = process.env.DENTAYA_SMALL_SCAN !== '1';
-const scanFile = dense ? '608.stl' : 'DentAYA_DemoScan_New.stl';
+const colored = process.argv.includes('--ply');
+const dense = !colored && process.env.DENTAYA_SMALL_SCAN !== '1';
+const scanFile = colored ? 'color-check.ply' : dense ? '608.stl' : 'DentAYA_DemoScan_New.stl';
 const scanPath = (dense ? '/training-scans/' : '/demo-scans/') + scanFile;
 const faceCount = dense ? (await readFile(path.resolve('public' + scanPath))).readUInt32LE(80) : null;
 const evidence = process.env.DENTAYA_SCREENSHOT_DIR;
@@ -103,9 +104,18 @@ const browser = await chromium.launch({
     ...(process.env.DENTAYA_CHROMIUM_PATH ? { executablePath: process.env.DENTAYA_CHROMIUM_PATH } : {}),
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-try {
+async function run() {
     const lab = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     await seed(lab, 'laboratory');
+    if (colored) await lab.route(base + scanPath, route => route.fulfill({
+        contentType:'application/octet-stream', body:[
+            'ply','format ascii 1.0','element vertex 5','property float x','property float y','property float z',
+            'property uchar red','property uchar green','property uchar blue','element face 6',
+            'property list uchar int vertex_indices','end_header',
+            '-14 -14 0 160 40 30','14 -14 0 180 120 60','14 14 0 55 160 70','-14 14 0 40 75 160','0 0 12 230 190 130',
+            '3 0 1 4','3 1 2 4','3 2 3 4','3 3 0 4','3 0 2 1','3 0 3 2','',
+        ].join('\n'),
+    }));
     const page = await lab.newPage();
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.goto(base + '/design', { timeout: 120000 });
@@ -170,6 +180,33 @@ try {
         }
         await page.waitForFunction(count=>window.__scanDraws.has(count*3),faceCount,{timeout:75000});
     }
+    if (colored) {
+        const palette=page.locator('.cad-render-palette select');
+        const expectColors = async enabled => {
+            await page.waitForFunction(enabled => {
+                const render=JSON.parse(document.querySelector('[data-cad-render-state]').dataset.cadRenderState);
+                return render.lower?.visible && render.lower?.vertexColors === enabled;
+            }, enabled,{timeout:12000});
+        };
+        await expectColors(false);
+        await palette.selectOption('natural');
+        await expectColors(true);
+        await page.locator('[data-cad-menu=app]>summary').click();
+        await page.getByRole('button',{name:'Uzman',exact:true}).click();
+        await page.getByRole('tab',{name:'İç yüzey',exact:true}).click();
+        await page.getByRole('button',{name:'Undercut haritası',exact:true}).click();
+        await expectColors(true);
+        await page.getByRole('button',{name:'Doğal görünüm',exact:true}).click();
+        await expectColors(true);
+        await screenshot(page,'DentAYA-PLY-restore-1920');
+        await palette.selectOption('technical');
+        await expectColors(false);
+        await palette.selectOption('natural');
+        await expectColors(true);
+        assert.deepEqual(pageErrors,[]);
+        console.log('PASS: PLY vertex colors, undercut, technical / natural palette and restore');
+        return;
+    }
     const cameraButtons = page.locator('.cad-camera-direct button');
     assert.equal(await cameraButtons.count(),6);
     for (const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]) {
@@ -228,6 +265,7 @@ try {
     assert.equal(await denied.locator('.cad-professional').count(), 0);
     assert.deepEqual(pageErrors, []);
     console.log('PASS: scoped case register, saved/new modes, explicit project creation, missed-save guard, return to work list, loaded WebGL model at 1080p/1440p/4K, F8, sort/filter and keyboard selection, invalid case and clinic access. Backend intercepted.');
-} finally {
+}
+try { await run(); } finally {
     await browser.close();
 }

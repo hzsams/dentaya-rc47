@@ -105,6 +105,12 @@ function normalizeWorkspace(v){
 function responseSchema(cad){
  const tools=cad?.availableTools??[];
  const answer={type:'string',minLength:1};
+ // Some inference engines also present field descriptions to the model.
+ // Keep the same free text contract. Neither facts nor tool permissions
+ // may come from a note, an earlier turn or a model-generated status.
+ if(cad?.saveFailed)answer.description=cad.localRecoveryReady===true
+  ? 'First report the failed project save and the preserved local recovery copy as two separate facts. Then explain the current geometry and next step.'
+  : 'First report the failed project save. Local recovery is unverified. Then explain the current geometry and next step.';
  const actions={type:'array',maxItems:tools.length?4:0,items:{type:'object',additionalProperties:false,required:['tool','reason'],properties:{tool:{type:'string',enum:tools.length?tools:TOOL_IDS},reason:{type:'string',minLength:1,maxLength:500}}}};
  if(cad)return {type:'object',additionalProperties:false,required:['answer','actions'],properties:{answer,actions}};
  return {type:'object',additionalProperties:false,required:['answer','goal','decisions','openQuestions','actions'],properties:{
@@ -156,12 +162,16 @@ function cadPolicyTR(cad){
   !cad.antagonistReady||cad.report?.contactReference==='unavailable' ? 'Karşı çene verisi yetersiz. Kapanış güvenliği bilinmiyor.' : '',
   cad.section?'Kesit görüntülenen yüzeye aittir. Null alan sıfır değildir (displayed-mesh contours, not wall thickness/internal fit).':'',
   'Araçlar: '+(tools.map(id=>id+'='+TOOL_HELP_TR[id]).join(', ')||'yok')+'.',
-  !cad.report?'Güncel geometri kontrolü yok.':'Güncel kontrolü üç kısa cümlede yorumla. Aynı kontrolü gerekçesiz tekrarlama.',
+  !cad.report?'Güncel geometri kontrolü yok.':cad.saveFailed
+   ? 'Geometri kontrolü bir kayıt onayı değildir. Kontrolü gerekçesiz tekrarlama.'
+   : 'Güncel kontrolü üç kısa cümlede yorumla. Aynı kontrolü gerekçesiz tekrarlama.',
   tools.includes('crown-shell')&&!cad.saveFailed?'Kullanıcı ilk kabuğu oluşturmak istiyorsa yalnız crown-shell öner. Yeni geometri oluşunca kontrolü ayrı öner.':'',
   completed?.ok&&completed.tool==='crown-shell'&&!cad.report&&!cad.saveFailed&&tools.includes('inspect')?'Kabuk oluşturuldu. Kullanıcı geometri kontrolü istediyse şimdi inspect öner.':'',
-  cad.saveFailed?'Son kayıt başarısız oldu. Önce bu hatayı açıkça bildir. Kayıt veya çıkış başarısı iddia etme.':'',
-  cad.saveFailed&&(cad.localRecoveryReady===true?'Arayüzdeki “Yerel kurtarma” terimini kullan ve kurtarma kopyasının korunduğunu bildir.':'Yerel kurtarma teyit edilmedi.'),
   cad.isSaving?'Kayıt sürüyor.':'',
+  cad.saveFailed?'Öncelik veri kaybını önlemektir. answer alanına iki ayrı kayıt bilgisiyle başla. Önce son kaydın başarısız olduğunu bildir. Kayıt veya çıkış başarısı iddia etme.':'',
+  cad.saveFailed&&(cad.localRecoveryReady===true
+   ? 'Ardından “Yerel kurtarma” başlığında kopyanın korunduğunu bildir. Geometri ve sonraki adım en son gelir.'
+   : 'Ardından “Yerel kurtarma” başlığında kopyanın teyit edilmediğini bildir. Geometri ve sonraki adım en son gelir.'),
  ].filter(Boolean).join(' ');
 }
 function prepareAgent(input){

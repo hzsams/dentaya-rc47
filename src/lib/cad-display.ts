@@ -58,3 +58,40 @@ export function createCadLighting(scene: THREE.Scene) {
   return studio ? 'studio' : 'technical';
  };
 }
+
+// Keep both attributes on the geometry so WebGL can dispose of either buffer
+// even when the other one is currently bound to the material's color slot.
+export function applyScanColors(geometry:THREE.BufferGeometry, material:THREE.MeshStandardMaterial,
+    flatColor:string, useScanColor:boolean, undercutAxis?:THREE.Vector3) {
+ const current = geometry.getAttribute('color');
+ let original = geometry.getAttribute('cadScanRGB');
+ let analysis = geometry.getAttribute('cadUndercutRGB');
+ if (!original && current && current !== analysis) {
+  original = current;
+  geometry.setAttribute('cadScanRGB',original);
+ }
+ let vertexColors = Boolean(original && useScanColor);
+ if (undercutAxis) {
+  const normals = geometry.getAttribute('normal');
+  if (!analysis || analysis.count !== normals.count) {
+   analysis = new THREE.BufferAttribute(new Float32Array(normals.count*3),3);
+   geometry.setAttribute('cadUndercutRGB',analysis);
+  }
+  const n = new THREE.Vector3();
+  for (let i=0;i<normals.count;i++) {
+   const facing = n.fromBufferAttribute(normals,i).normalize().dot(undercutAxis);
+   if(facing < -.15) analysis.setXYZ(i,.93,.2,.24);
+   else if(facing < .18) analysis.setXYZ(i,.98,.69,.18);
+   else analysis.setXYZ(i,.2,.73,.5);
+  }
+  analysis.needsUpdate = true;
+  geometry.setAttribute('color',analysis);
+  vertexColors = true;
+ } else if(original) geometry.setAttribute('color',original);
+ else if(current) geometry.deleteAttribute('color');
+ material.color.set(vertexColors ? '#ffffff' : flatColor);
+ if (material.vertexColors !== vertexColors || current?.itemSize !== geometry.getAttribute('color')?.itemSize) {
+  material.vertexColors = vertexColors;
+  material.needsUpdate = true;
+ }
+}
