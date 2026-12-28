@@ -191,7 +191,6 @@
 .cad-professional .cad-analysis-key{position:absolute;z-index:3;left:calc(var(--cad-left-width) + 12px);bottom:58px;display:grid;gap:6px;max-width:230px;padding:6px 8px;border:1px solid #b4a6ca44;border-radius:4px;background:#282b33de;color:#e2d9ec;font-size:12px;pointer-events:none}
 .cad-professional .cad-analysis-key>div{width:180px;height:5px;background:linear-gradient(90deg,#ec3434,#fabc39,#32b677)}
 .cad-professional .cad-analysis-key strong{color:#f6efff;font-weight:600}
-.cad-professional .cad-scene-viewport>div:last-child:has(>span[style]){right:18px!important;bottom:60px!important;padding:0!important;border-radius:0!important;background:transparent!important;font-size:12px!important;font-weight:600!important}
 .cad-professional .cad-status-bar{z-index:12;display:flex;align-items:center;gap:18px;height:var(--cad-status-height);flex:none;padding:0 10px;border-top:1px solid #ffffff15;background:var(--cad-chrome);color:var(--cad-chrome-muted);font-size:11px;white-space:nowrap;padding-right:calc(var(--cad-command-width) + 10px)}
 .cad-professional .cad-status-bar>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .cad-professional .cad-status-bar>span:first-child::before{content:'';display:inline-block;width:5px;height:5px;margin-right:8px;background:#d6c099;vertical-align:1px}

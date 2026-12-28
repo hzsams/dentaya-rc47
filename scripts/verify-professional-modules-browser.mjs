@@ -27,6 +27,7 @@ const todayAppointment = {
   scheduled_at: today.toISOString(), duration_minutes: 30, status: 'confirmed', notes: null, created_at: version, updated_at: version,
 };
 const labProduction = { ...cases[0], case_number: 'CASE-PRODUCTION', title: 'Üretimde restorasyon', status: 'production' };
+const labIntake = { ...cases[0], id: id(111), case_number: 'CASE-INTAKE', title: 'Yeni kabul', status: 'accepted' };
 const labDispatch = { ...cases[0], id: id(13), case_number: 'CASE-DISPATCH', title: 'Teslime hazır kron', status: 'ready' };
 const threadB = [message(ids.conversationB, 200, 'B_CURRENT')];
 let finance = { id: id(10), case_id: ids.caseA, patient_price: 1000.50, discount_amount: 0, paid_amount: 0, currency: 'EUR', payment_status: 'pending', overhead_pct: 20, target_margin_pct: 35, notes: null, updated_at: version };
@@ -43,7 +44,7 @@ async function installBackend(page, organization = ids.clinic) {
     else if (table === 'memberships') result = [{ organization_id: organization, user_id: ids.user, role: fixture.role, status: 'active' }];
     else if (table === 'profiles') result = [{ id: ids.user, full_name: 'Synthetic Dentist' }];
     else if (table === 'organizations') result = organizations.filter(row => !url.searchParams.get('id')?.startsWith('eq.') || url.searchParams.get('id') === `eq.${row.id}`);
-    else if (table === 'cases') { if (fixture.holdFinance) await fixture.holdFinance; result = (organization === ids.labA ? [labProduction, labDispatch] : cases)
+    else if (table === 'cases') { if (fixture.holdFinance) await fixture.holdFinance; result = (organization === ids.labA ? [labIntake, labProduction, labDispatch] : cases)
       .filter(row => !url.searchParams.get('id') || url.searchParams.get('id') === `eq.${row.id}`)
       .filter(row => !url.searchParams.get('lab_org_id') || url.searchParams.get('lab_org_id') === `eq.${row.lab_org_id}`)
       .filter(row => {
@@ -266,7 +267,7 @@ try {
   if (process.env.DENTAYA_SCREENSHOT_DIR) {
     await appointmentPage.setViewportSize({ width: 1920, height: 1080 });
     await settleRenderer(appointmentPage);
-    await appointmentPage.screenshot({ path: path.join(process.env.DENTAYA_SCREENSHOT_DIR, 'rc64-clinic-appointments-1080p.png'), animations: 'disabled' });
+    await appointmentPage.screenshot({ path: path.join(process.env.DENTAYA_SCREENSHOT_DIR, 'rc65-clinic-appointments-1080p.png'), animations: 'disabled' });
   }
   const addAppointment = appointmentPage.getByRole('button', { name: '+ Randevu Ekle', exact: true }).first();
   await addAppointment.click();
@@ -350,9 +351,17 @@ try {
     const screen = home.locator(route === '/lab-home' ? '.lab-production' : '.workspace-home-rc64');
     await screen.getByRole('heading', { level: 1, name: title, exact: true }).waitFor();
     await screen.getByText(sample, { exact: true }).waitFor();
-    assert.equal(await screen.locator('table').count(), 2);
+    assert.equal(await screen.locator('table').count(), organization === ids.labA ? 3 : 2);
     assert.equal(await screen.getByRole('link', { name: 'DentAYA Design', exact: true }).count(), 0);
     if (organization === ids.labA) {
+      for (const [id, record] of [['lab-design-queue', labIntake], ['rc64-lab-production', labProduction], ['rc64-lab-dispatch', labDispatch]]) {
+        const queue = screen.locator('[aria-labelledby="'+id+'"]');
+        const link = queue.getByRole('link',{name:record.case_number,exact:true});
+        await link.waitFor();
+        assert.equal(await link.getAttribute('href'), '/cases/' + record.id);
+        assert.equal(await queue.locator('tbody tr').count(), 1, 'Records must stay in the queue for their status');
+      }
+      assert.equal(await screen.getByRole('link',{name:'CAD İş Merkezi',exact:true}).getAttribute('href'),'/design');
       await screen.getByText('Teslime hazır kron', { exact: true }).waitFor();
       assert.equal(await screen.getByRole('link', { name: 'İş Yöneticisi', exact: true }).getAttribute('href'), '/lab');
     }
@@ -361,7 +370,7 @@ try {
         await home.setViewportSize({ width, height });
         await settleRenderer(home);
         assert.equal(await home.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Workspace fits ${width}×${height}`);
-        await home.screenshot({ path: path.join(process.env.DENTAYA_SCREENSHOT_DIR, `rc64${route}-${height}p.png`.replace('/', '-')), animations: 'disabled' });
+        await home.screenshot({ path: path.join(process.env.DENTAYA_SCREENSHOT_DIR, `rc65${route}-${height}p.png`.replace('/', '-')), animations: 'disabled' });
       }
     }
     await home.close();

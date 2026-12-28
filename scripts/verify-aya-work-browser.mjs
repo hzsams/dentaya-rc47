@@ -1,4 +1,3 @@
-import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {existsSync,rmSync} from 'node:fs';
@@ -33,7 +32,7 @@ try{
  routeOwned=true;
  await fs.mkdir(route,{recursive:true});
  await fs.copyFile(path.join(root,'scripts/fixtures/rc50-aya-work.tsx'),path.join(route,'page.tsx'));
- server=spawn(process.execPath,browserServerArgs(port),{
+ server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{
   cwd:root,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',NEXT_PUBLIC_SUPABASE_ANON_KEY:'dentaya-test-placeholder'},stdio:['ignore','pipe','pipe'],
  });
  for(const stream of [server.stdout,server.stderr])stream.on('data',data=>{logs=(logs+data).slice(-24000);});

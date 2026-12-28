@@ -139,8 +139,8 @@ try {
  const navigateModule=async href=>{
   await page.locator('.cad-main-header').getByRole('button',{name:'Modüller',exact:true}).click();
   const modules=page.locator('.desktop-module-menu');await modules.waitFor({state:'visible'});
-  await modules.locator('input[type="search"]').fill(href==='/design'?'CAD çalışma alanı':href==='/ai'?'AYA çalışma asistanı':'Çalışma alanı');
-  await modules.locator(`a[href="${href}"]`).click();await modules.waitFor({state:'hidden'});
+  await modules.locator('input[type="search"]').fill(href==='/design'?'DentAYA CAD':href==='/ai'?'AYA':'Çalışma alanı');
+  await modules.locator(`a[href="${href}"], a[href^="${href}?"]`).click();await modules.waitFor({state:'hidden'});
  };
  const selectStage=async stage=>{
   const workflow=page.locator('[data-cad-menu=workflow]');
@@ -489,7 +489,7 @@ try {
  const navigationRequest=page.waitForRequest(request=>request.method()==='PATCH'&&new URL(request.url()).pathname.endsWith('/design_projects'));
  await modal.getByRole('button',{name:'Kaydet ve çık',exact:true}).click();
  await navigationRequest;assert.ok(page.url().includes('/design'),'Module navigation keeps CAD open while the retry is pending');
- releaseNavigation();holdWrite=null;await page.waitForURL('**/ai');
+ releaseNavigation();holdWrite=null;await page.waitForURL(url=>url.pathname==='/ai');
  assert.deepEqual(unitMesh(await decodeCadWorkspace(savedProject.settings.cad_workspace)),offlineMesh,'Module navigation retains the complete edited scene');
  console.log('PASS: desktop module navigation rejects conflicting saves, waits for retry acknowledgment and retains the requested destination and edited scene.');
 

@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { mountViewportAxes } from "@/lib/viewport-axes";
 import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { analyzeMeshGeometry, type MeshIntakeStatus, type MeshTopologyMode } from "@/lib/mesh-quality";
 
@@ -57,6 +58,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
         const camera = new THREE.PerspectiveCamera(38, 1, .01, 3000);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         host.appendChild(renderer.domElement);
+        const axes = mountViewportAxes(host);
         camera.up.set(0, 0, 1);
         const controls = new OrbitControls(camera, renderer.domElement);
         // A fixed view must settle immediately, even with a million-face scan.
@@ -149,6 +151,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
             if (!active || document.hidden) return;
             controls.update();
             renderer.render(scene, camera);
+            axes.update(camera);
             renderer.domElement.dataset.renderedFaces = String(renderer.info.render.triangles);
             renderer.domElement.dataset.view = viewRef.current;
             renderer.domElement.dataset.wireframe = String(wireframeRef.current);
@@ -176,6 +179,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
             materialRef.current = null;
             fitRef.current = null;
             renderRef.current = null;
+            axes.dispose();
             renderer.dispose();
             renderer.forceContextLoss();
             renderer.domElement.remove();

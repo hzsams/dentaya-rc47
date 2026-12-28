@@ -23,7 +23,13 @@ const finance = { id: id(7), case_id: ids.case, patient_price: 1250.5, discount_
 const conversation = { id: ids.conversation, clinic_org_id: ids.clinic, lab_org_id: ids.lab, status: 'active', last_message_at: timestamp, clinic_last_read_at: timestamp, lab_last_read_at: timestamp, created_at: timestamp };
 const messages = Array.from({ length: 36 }, (_, index) => ({ id: id(100 + index), conversation_id: ids.conversation, sender_user_id: ids.user, sender_org_id: ids.lab, sender_name: 'Sentetik Teknisyen', sender_role: 'technician', body: `Sentetik çalışma mesajı ${String(index + 1).padStart(2, '0')}`, context_case_id: null, demo_mode: false, created_at: new Date(Date.parse(timestamp) + index * 1000).toISOString() }));
 const errors = [], interceptedWrites = [], checks = [], layoutSamples = [];
-const moduleDestinations = ['/workspace', '/cases', '/patients', '/appointments', '/ai', '/scans', '/scan-studio', '/design', '/cad-library', '/training', '/operations', '/logistics', '/community', '/messages', '/notifications', '/clinic', '/labs', '/finance', '/team', '/settings', '/pilot-flow', '/pilot-check', '/ops-health', '/release-check'];
+// A clinic owner can navigate to these routes. CAD and training belong to other workspaces.
+const clinicDestinations = [
+  '/clinic','/workspace','/patients','/appointments','/cases','/scans','/scan-studio','/twin','/labs','/finance',
+  '/operations','/logistics','/messages','/notifications','/community','/ai','/settings',
+  '/team','/ops-health','/pilot-flow','/pilot-check','/release-check',
+];
+const searchToggle = '.workspace-navigation-controls button[aria-controls="desktop-module-menu"]';
 let browser, server, serverExit = null, logs = '', debugPage;
 
 async function installFixture(context, authenticated = true, { locale = 'tr', theme = 'midnight', organizationType = 'clinic', emptyCases = false, role = () => 'owner' } = {}) {
@@ -109,7 +115,7 @@ async function layout(page, route, viewport, { mobile = false } = {}) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.equal(await page.locator('.desktop-titlebar').count(), 1, `${route}: one shared application titlebar`);
   assert.equal(await page.locator('.desktop-statusbar').count(), 1, `${route}: one shared statusbar`);
-  assert.equal(await page.locator('.desktop-document-tabs').count(), 1, `${route}: one document tab strip`);
+  assert.equal(await page.locator('.desktop-document').count(), 1, `${route}: one workspace document`);
   assert.equal(await page.locator('h1').count(), 1, `${route}: one page heading`);
   const brand = await page.locator('.desktop-brand img:visible').first().boundingBox();
   assert.ok(brand && brand.width > 20 && brand.height > 10, `${route}: the selected DentAYA brand remains visible`);
@@ -120,7 +126,7 @@ async function layout(page, route, viewport, { mobile = false } = {}) {
       const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
       return { left, top, right, bottom, width, height };
     };
-    return { width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth, documentHeight: document.documentElement.scrollHeight, titlebar: rect('.desktop-titlebar'), tabs: rect('.desktop-document-tabs'), statusbar: rect('.desktop-statusbar'), content: rect('.desktop-content'), navigation: rect('.module-navigation'), module: rect('.module-content') };
+    return { width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth, documentHeight: document.documentElement.scrollHeight, titlebar: rect('.desktop-titlebar'), document: rect('.desktop-document'), statusbar: rect('.desktop-statusbar'), content: rect('.desktop-content'), navigation: rect('.module-navigation'), module: rect('.module-content') };
   });
   const description = `${route} ${viewport.width}×${viewport.height}: ${JSON.stringify(bounds)}`;
   assert.ok(bounds.documentWidth <= bounds.width + 1, `No horizontal document overflow: ${description}`);
@@ -133,82 +139,68 @@ async function layout(page, route, viewport, { mobile = false } = {}) {
     assert.ok(bounds.documentHeight <= bounds.height + 1, `Desktop work scrolls inside its panels: ${description}`);
     assert.ok(bounds.content.top >= bounds.titlebar.bottom - 1 && bounds.content.bottom <= bounds.statusbar.top + 1, `Content stays between application chrome: ${description}`);
     assert.ok(bounds.statusbar.bottom <= bounds.height + 1, `Status remains on screen: ${description}`);
-    assert.ok(bounds.navigation && Math.abs(bounds.navigation.width - 80) <= 1, `Desktop module activity dock is 80px: ${description}`);
+    assert.ok(bounds.navigation && Math.abs(bounds.navigation.width - Math.min(242,Math.max(202,viewport.width*.112))) <= 1, `Expanded module rail fits the viewport: ${description}`);
   }
   if (bounds.module) assert.ok(bounds.module.left >= -1 && bounds.module.right <= bounds.width + 1, `Real module fits horizontally: ${description}`);
   layoutSamples.push({ route, viewport, ...bounds });
-  await page.screenshot({ path: path.join(screenshotDirectory, `RC58_Desktop_${route.slice(1)}_${viewport.width}.png`), animations: 'disabled', caret: 'initial', style: 'nextjs-portal{visibility:hidden!important}' });
+  await page.screenshot({ path: path.join(screenshotDirectory, `RC65_Desktop_${route.slice(1)}_${viewport.width}.png`), animations: 'disabled', caret: 'initial', style: 'nextjs-portal{visibility:hidden!important}' });
 }
 
 async function screenshot(page, name) {
-  await page.screenshot({ path: path.join(screenshotDirectory, `RC58_${name}.png`), animations: 'disabled', caret: 'initial', style: 'nextjs-portal{visibility:hidden!important}' });
+  await page.screenshot({ path: path.join(screenshotDirectory, `RC65_${name}.png`), animations: 'disabled', caret: 'initial', style: 'nextjs-portal{visibility:hidden!important}' });
 }
 
 async function folderNavigation(page) {
-  const modules = page.locator('.desktop-modules-button');
-  assert.equal(await modules.count(), 1, 'One upper-left module button opens the folder menu');
-  const triggerBounds = await modules.boundingBox();
-  assert.ok(triggerBounds && triggerBounds.x < 180 && triggerBounds.y < 45, 'The module button is reachable at the upper left');
+  const modules = page.locator(searchToggle);
+  assert.equal(await modules.count(), 1);
+  const trigger = await modules.boundingBox();
+  assert.ok(trigger && trigger.x < 180 && trigger.y < 80, 'The module command is at the start of the rail');
+  const links = page.locator('#workspace-module-links a');
+  await links.first().focus();
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await links.nth(1).evaluate(link => link === document.activeElement));
+  await page.keyboard.press('End');
+  assert.ok(await links.last().evaluate(link => link === document.activeElement));
+  await page.keyboard.press('Home');
+  assert.ok(await links.first().evaluate(link => link === document.activeElement));
   await modules.click();
   const menu = page.locator('.desktop-module-menu');
-  await menu.waitFor({ state: 'visible' });
-  const search = menu.locator('input[type="search"]');
+  const search = menu.getByRole('searchbox');
   await search.fill('');
-  const folder = id => menu.locator(`button[data-folder-id="${id}"]`);
-  const clinic = folder('clinic'), records = folder('clinic/records');
-  assert.equal(await clinic.getAttribute('aria-expanded'), 'true', 'Opening Patients reveals its active parent folder');
-  assert.equal(await records.getAttribute('aria-expanded'), 'true', 'Opening Patients reveals its nested active folder');
-  assert.equal(await menu.locator('a[href="/patients"][aria-current="page"]').isVisible(), true, 'The active patient destination remains visible');
-  assert.equal(await menu.locator('.desktop-module-tree').first().evaluate(node => node.tagName), 'UL', 'The module hierarchy uses an actual list');
-  assert.equal(await records.evaluate(node => Boolean(node.closest('li')?.querySelector(':scope > ul'))), true, 'Nested module folders contain child lists');
-
-  await clinic.focus();
-  await page.keyboard.press('ArrowLeft');
-  assert.equal(await clinic.getAttribute('aria-expanded'), 'false', 'Left arrow collapses a folder');
-  assert.equal(await menu.locator('a[href="/patients"]').isVisible(), false, 'Collapsed folders hide their destination rows');
+  const system = menu.locator('button[data-folder-id="workspace/tools/system"]');
+  const patient = menu.locator('a[href="/patients"][aria-current="page"]');
+  await patient.waitFor();
+  assert.equal(await menu.locator('.desktop-module-tree').evaluate(node => node.tagName), 'UL');
+  await system.focus();
+  if (await system.getAttribute('aria-expanded') === 'true') await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowRight');
-  assert.equal(await clinic.getAttribute('aria-expanded'), 'true', 'Right arrow expands a folder');
+  assert.equal(await system.getAttribute('aria-expanded'), 'true');
   await page.keyboard.press('ArrowRight');
-  assert.equal(await clinic.evaluate(node => node !== document.activeElement && Boolean(node.closest('li')?.contains(document.activeElement))), true, 'Right arrow enters the first child of an open folder');
-  if (await page.evaluate(() => document.activeElement?.getAttribute('aria-expanded') === 'true')) await page.keyboard.press('ArrowLeft');
+  assert.ok(await system.evaluate(node => node !== document.activeElement && node.closest('li').contains(document.activeElement)));
   await page.keyboard.press('ArrowLeft');
-  assert.equal(await clinic.evaluate(node => node === document.activeElement), true, 'Left arrow from a child returns to its parent');
-  const controls = menu.locator('.desktop-module-tree').first().locator('button:visible,a:visible');
+  assert.ok(await system.evaluate(node => node === document.activeElement));
+  const controls = menu.locator('[data-module-control]:visible');
   await page.keyboard.press('End');
-  assert.equal(await controls.last().evaluate(node => node === document.activeElement), true, 'End reaches the final visible module row');
+  assert.ok(await controls.last().evaluate(node => node === document.activeElement));
   await page.keyboard.press('Home');
-  assert.equal(await controls.first().evaluate(node => node === document.activeElement), true, 'Home reaches the first visible module row');
-
-  // Expand every branch through its visible folder controls before checking the
-  // inventory. This checks the complete real route set without relying on
-  // whether collapsed child lists remain mounted.
-  for (let remaining = 40; remaining > 0; remaining--) {
-    const closed = menu.locator('.desktop-module-folder[aria-expanded="false"]:visible').first();
-    if (!await closed.count()) break;
-    await closed.click();
-  }
+  assert.ok(await controls.first().evaluate(node => node === document.activeElement));
   const destinations = await menu.locator('a.desktop-module-leaf').evaluateAll(nodes => nodes.map(node => node.pathname).sort());
-  assert.deepEqual(destinations, [...moduleDestinations].sort(), 'Folder navigation retains every existing module destination exactly once');
-  assert.equal(await menu.locator('a[href="/ai?module=patients"]').count(), 1, 'The AYA folder entry carries the active module');
-  const workTracking = menu.locator('a[href="/operations"]');
-  assert.match(await workTracking.textContent(), /İş takibi/);
-  assert.equal(await workTracking.evaluate(node => Boolean(node.closest('li')?.parentElement?.closest('li')?.querySelector('button[data-folder-id="management/work"]'))), true, 'Work tracking belongs inside the management work folder');
-
-  await records.click();
-  await clinic.click();
+  assert.deepEqual(destinations, [...clinicDestinations].sort(), 'All clinic owner routes appear exactly once');
+  assert.equal(await menu.locator('a[href="/ai?module=patients"]').count(), 1);
+  assert.match(await menu.locator('a[href="/operations"]').textContent(), /İş takibi/);
+  await system.click();
+  assert.equal(await system.getAttribute('aria-expanded'), 'false');
   await search.fill('RC Kontrolü');
-  await menu.locator('a[href="/release-check"]').waitFor({ state: 'visible' });
-  for (const id of ['workspace', 'workspace/tools', 'workspace/tools/system']) assert.equal(await folder(id).getAttribute('aria-expanded'), 'true', `Search opens matching parent ${id}`);
-  assert.equal(await menu.locator('a.desktop-module-leaf:visible').count(), 1, 'Deep search shows only the matching destination');
-  assert.equal(await menu.locator('a[href="/patients"]').isVisible(), false, 'Nested search filters unrelated destinations');
+  await menu.locator('a[href="/release-check"]').waitFor();
+  assert.equal(await system.getAttribute('aria-expanded'), 'true', 'Search exposes authorized system destinations');
+  assert.equal(await menu.locator('a.desktop-module-leaf:visible').count(), 1);
+  assert.equal(await patient.isVisible(), false);
   await screenshot(page, 'Module_Folders_Nested_Search');
-  await search.fill('Hastalar');
-  await menu.locator('a[href="/patients"]').waitFor({ state: 'visible' });
-  assert.equal(await clinic.getAttribute('aria-expanded'), 'true', 'Search reopens a collapsed matching parent');
-  assert.equal(await records.getAttribute('aria-expanded'), 'true', 'Search reopens a collapsed matching child folder');
   await search.fill('');
-  assert.equal(await clinic.getAttribute('aria-expanded'), 'false', 'Clearing search restores the user-collapsed parent');
-  assert.equal(await records.getAttribute('aria-expanded'), 'false', 'Clearing search restores the user-collapsed child');
+  assert.equal(await system.getAttribute('aria-expanded'), 'false', 'Clearing search restores the fold');
+  await search.fill('DentAYA CAD');
+  await menu.locator('.module-no-results').waitFor();
+  assert.equal(await menu.locator('a[href="/design"]').count(), 0, 'Search cannot expose lab CAD to clinics');
   await search.fill('Randevular');
   await menu.locator('a[href="/appointments"]').click();
   await page.waitForURL('**/appointments');
@@ -218,7 +210,6 @@ async function folderNavigation(page) {
   await modules.click();
   await menu.waitFor({ state: 'visible' });
   assert.equal(await search.inputValue(), '', 'An actual pathname change clears the previous module search');
-  assert.equal(await folder('clinic/planning').getAttribute('aria-expanded'), 'true', 'The newly active destination opens its own folder path');
   assert.equal(await menu.locator('a[href="/appointments"][aria-current="page"]').isVisible(), true, 'The newly active appointment leaf is visible after reopening');
   await screenshot(page, 'Module_Folders_Desktop');
   await search.fill('Mesajlar');
@@ -229,10 +220,7 @@ async function folderNavigation(page) {
   await modules.click();
   await menu.waitFor({ state: 'visible' });
   assert.equal(await search.inputValue(), '', 'Cross-folder leaf navigation clears the old search without manual clearing');
-  for (const id of ['workspace', 'workspace/communication']) assert.equal(await folder(id).getAttribute('aria-expanded'), 'true', `Cross-folder navigation opens the new active parent ${id}`);
   assert.equal(await menu.locator('a[href="/messages"][aria-current="page"]').isVisible(), true, 'The actual new destination remains visible and current after reopening');
-  assert.equal(await folder('clinic/planning').getAttribute('aria-expanded'), 'true', 'Moving to another folder preserves previously opened branches');
-  await folder('workspace').click();
   await search.fill('RC Kontrolü');
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'hidden' });
@@ -240,17 +228,15 @@ async function folderNavigation(page) {
   await menu.waitFor({ state: 'visible' });
   assert.equal(await search.inputValue(), 'RC Kontrolü', 'Reopening on the same pathname preserves the current search');
   await search.fill('');
-  assert.equal(await folder('workspace').getAttribute('aria-expanded'), 'false', 'Reopening on the same pathname preserves an explicit folder collapse');
-  assert.equal(await menu.locator('a[href="/messages"]').isVisible(), false, 'Collapsed child ULs remain hidden after clearing and reopening');
+  assert.equal(await system.getAttribute('aria-expanded'), 'false');
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'hidden' });
-  checks.push('single upper-left module button; nested UL/LI folders; preserved 24 destinations; active ancestry; keyboard collapse/expand/parent/Home/End; nested search and restored folds; real appointments and cross-folder Messages navigation reset old search and reveal new active paths; same-path reopening preserves search and user collapse');
+  checks.push('Clinic owner route inventory, permission boundaries, rail and tree keyboard navigation, nested search and preserved folds');
 }
 
 async function mobileFolderNavigation(page) {
   await page.setViewportSize({ width: 390, height: 844 });
-  const modules = page.locator('.desktop-modules-button');
-  await modules.click();
+  await page.locator('.workspace-mobile-search').click();
   const menu = page.locator('.desktop-module-menu');
   await menu.waitFor({ state: 'visible' });
   assert.equal(await menu.evaluate(node => node.matches(':modal')), true, 'Mobile opens the same native folder dialog');
@@ -258,19 +244,21 @@ async function mobileFolderNavigation(page) {
   assert.ok(bounds && bounds.x >= -1 && bounds.y >= -1 && bounds.x + bounds.width <= 391 && bounds.y + bounds.height <= 845, 'Mobile folder menu stays within the viewport');
   await menu.locator('input[type="search"]').fill('Mesajlar');
   await menu.locator('a[href="/messages"]').waitFor({ state: 'visible' });
-  assert.equal(await menu.locator('button[data-folder-id="workspace/communication"]').getAttribute('aria-expanded'), 'true', 'Mobile search opens the nested communication folder');
   await screenshot(page, 'Module_Folders_Mobile');
   await menu.locator('a[href="/messages"]').click();
   await page.waitForURL('**/messages');
   await page.locator('.message-composer textarea').waitFor();
   await menu.waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('.desktop-modules-button').isVisible(), true, 'The mobile module button remains available after leaf navigation');
+  assert.equal(await page.locator('.workspace-mobile-search').isVisible(), true, 'The mobile module button remains available after leaf navigation');
   checks.push('390px mobile native folder menu fits viewport, nested search and real Messages leaf navigation');
 }
 
 async function cadFolderNavigation(context) {
   const page = await context.newPage(); debugPage = page;
   await page.goto(`${base}/design`);
+  await page.locator('.cad-job-center').waitFor();
+  assert.equal(await page.locator('.desktop-titlebar').count(), 1, 'The job center keeps the laboratory navigation');
+  await page.goto(`${base}/design?case=${ids.case}`);
   const trigger = page.locator('.cad-main-header .cad-module-command');
   await trigger.waitFor({ state: 'visible' });
   assert.equal(await page.locator('.desktop-titlebar').count(), 0, 'CAD retains its existing header without shared application chrome');
@@ -279,8 +267,8 @@ async function cadFolderNavigation(context) {
   const menu = page.locator('.desktop-module-menu');
   await menu.waitFor({ state: 'visible' });
   assert.equal(await menu.evaluate(node => node.matches(':modal')), true, 'The existing CAD module command opens the shared native folder dialog');
-  await menu.locator('input[type="search"]').fill('CAD çalışma alanı');
-  assert.equal(await menu.locator('button[data-folder-id="lab/design"]').getAttribute('aria-expanded'), 'true', 'CAD search reveals the design folder');
+  await menu.locator('input[type="search"]').fill('DentAYA CAD');
+  assert.equal(await menu.locator('a[href="/patients"]').count(), 0);
   await menu.locator('a[href="/design"]').waitFor({ state: 'visible' });
   await screenshot(page, 'Module_Folders_CAD');
   await page.keyboard.press('Escape');
@@ -288,12 +276,12 @@ async function cadFolderNavigation(context) {
   await page.waitForFunction(() => document.activeElement?.matches('.cad-module-command'));
   await page.keyboard.press('Alt+m');
   await menu.waitFor({ state: 'visible' });
-  await menu.locator('input[type="search"]').fill('Genel bakış');
-  await menu.locator('a[href="/workspace"]').click();
-  await page.waitForURL('**/workspace');
+  await menu.locator('input[type="search"]').fill('İş Yöneticisi');
+  await menu.locator('a[href="/lab"]').click();
+  await page.waitForURL('**/lab');
   await page.locator('.desktop-titlebar').waitFor();
   await menu.waitFor({ state: 'hidden' });
-  checks.push('existing CAD module command shares folder menu; CAD retains its own header and no sidebar; CAD Escape focus and Alt+M; real Workspace leaf navigation');
+  checks.push('existing CAD module command shares folder menu; CAD retains its own header and no sidebar; CAD Escape focus and Alt+M; real lab work manager navigation');
 }
 
 async function contextualAyaNavigation() {
@@ -320,18 +308,18 @@ async function contextualAyaNavigation() {
     const page = await context.newPage(); debugPage = page;
     await page.goto(`${base}/cases/${ids.case}?private=PRIVATE_QUERY`);
     const caseAya = 'a[href="/ai?module=cases"]';
-    await page.locator(`.desktop-document-tabs ${caseAya}`).waitFor();
-    assert.equal(await page.locator(`.studio-activity-dock ${caseAya}`).count(),1);
-    await page.locator('.desktop-modules-button').click();
+    await page.locator(`#workspace-module-links ${caseAya}`).waitFor();
+    assert.equal(await page.locator(`#workspace-module-links ${caseAya}`).count(),1);
+    await page.locator(searchToggle).click();
     const menu = page.locator('.desktop-module-menu');
-    await menu.locator('input[type="search"]').fill('AYA çalışma asistanı');
+    await menu.locator('input[type="search"]').fill('AYA AI');
     await menu.locator(caseAya).click();
     await page.waitForURL('**/ai?module=cases');
 
     const chat = page.locator('.aya-conversation-shell');
     const send = chat.locator('.aya-chat-composer button[type="submit"]');
     await chat.locator('.aya-status--model').waitFor();
-    assert.match(await chat.locator('.aya-title-row p').textContent(), /Modül bağlamı.*Vakalar/);
+    assert.match(await chat.locator('.aya-module-context').textContent(), /Vakalar/);
     assert.equal(await chat.locator('.aya-chat-header a').first().getAttribute('href'),'/cases');
     await chat.locator('#aya-local-message').fill('Bu modülde yeni bir iş kaydını nasıl açarım?');
     await send.click();
@@ -353,14 +341,13 @@ async function contextualAyaNavigation() {
     assert.equal(await page.evaluate(() => window.ayaModuleFixtureCalls.at(-1).allowModuleActions),undefined,'Model diagnostics cannot propose module actions');
     await chat.getByRole('link',{name:'Genel AYA',exact:true}).click();
     await page.waitForURL('**/ai');
-    await chat.locator('.aya-chat-header a[href="/workspace"]').waitFor();
+    await chat.locator('.aya-chat-header a[href="/clinic"]').waitFor();
 
     await ready(page, '/patients');
-    await page.locator('[data-dentaya-launcher]').waitFor();
+    await page.locator(searchToggle).waitFor();
     await page.keyboard.press('Control+k');
-    const launcher = page.getByRole('dialog',{name:'DentAYA hızlı navigasyon',exact:true});
-    await launcher.getByRole('combobox').fill('AYA Copilot');
-    await launcher.getByRole('option',{name:/AYA Copilot/}).click();
+    await menu.getByRole('searchbox').fill('AYA AI');
+    await menu.locator('a[href="/ai?module=patients"]').click();
     await page.waitForURL('**/ai?module=patients');
     await chat.locator('.aya-chat-header a[href="/patients"]').waitFor();
 
@@ -375,7 +362,7 @@ async function contextualAyaNavigation() {
     assert.equal(new URL(page.url()).search,'?module=patients','AYA module actions respect the navigation guard');
     await openAppointments.click();
     await page.waitForURL('**/appointments');
-    await page.locator('.desktop-document-tabs a[href="/ai?module=appointments"]').click();
+    await page.locator('#workspace-module-links a[href="/ai?module=appointments"]').click();
     await page.waitForURL('**/ai?module=appointments');
     await chat.locator('.aya-message--assistant').filter({hasText:'Randevular ekranına geçebilirsin.'}).waitFor();
     assert.equal(await chat.locator('.aya-module-action').count(),0,'An approved or restored reply has no stale action');
@@ -414,7 +401,7 @@ async function contextualAyaNavigation() {
     assert.equal(await draft.count(),0,'Read-only members cannot open a draft through AYA or a direct URL');
 
     await page.goto(`${base}/ai?module=patients&module=appointments`);
-    await chat.locator('.aya-chat-header a[href="/workspace"]').waitFor();
+    await chat.locator('.aya-chat-header a[href="/clinic"]').waitFor();
     assert.equal(await chat.getByRole('link',{name:'Genel AYA',exact:true}).count(),0,'An ambiguous module URL opens the general chat');
     checks.push('contextual AYA navigation, canonical module only at synthetic IPC, diagnostic and memory isolation, guarded navigation, explicit appointment draft with empty patient and no submission, URL replay protection');
   } finally {
@@ -423,7 +410,7 @@ async function contextualAyaNavigation() {
 }
 
 async function keyboardAndPreferences(page) {
-  const modules = page.locator('.desktop-modules-button');
+  const modules = page.locator(searchToggle);
   await modules.focus();
   await page.keyboard.press('Alt+m');
   const moduleMenu = page.locator('.desktop-module-menu');
@@ -435,35 +422,33 @@ async function keyboardAndPreferences(page) {
   await moduleMenu.locator('a[href="/patients"]').waitFor({ state: 'visible' });
   await page.keyboard.press('Escape');
   await moduleMenu.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement?.matches('.desktop-modules-button'));
+  await page.waitForFunction(selector => document.activeElement?.matches(selector), searchToggle);
   assert.equal(await modules.evaluate(node => node === document.activeElement), true, 'Module menu Escape restores its trigger');
-  const launcher = page.locator('[data-dentaya-launcher="true"]');
-  assert.equal(await launcher.count(), 1, 'Exactly one keyboard navigation owner is exposed');
+  const launcher = page.locator('.desktop-preferences');
+  assert.equal(await launcher.count(), 1, 'One preference command is visible');
   await page.keyboard.press('Alt+m');
   await moduleMenu.waitFor({ state: 'visible' });
   await page.evaluate(() => new Promise(resolve => {
     const menu = document.querySelector('.desktop-module-menu');
     menu.addEventListener('close', () => requestAnimationFrame(() => requestAnimationFrame(() => resolve())), { once: true });
     menu.close();
-    document.querySelector('[data-dentaya-launcher="true"]').focus();
+    document.querySelector('.desktop-preferences').focus();
   }));
   assert.equal(await launcher.evaluate(node => node === document.activeElement), true, 'A queued module-menu close preserves focus moved to the launcher in the same task');
   await launcher.focus();
   await page.keyboard.press('Control+k');
-  const palette = page.getByRole('dialog', { name: 'DentAYA hızlı navigasyon', exact: true });
-  await palette.waitFor();
-  assert.equal(await palette.evaluate(node => node.matches(':modal')), true, 'Navigation uses native modal focus containment');
-  const input = palette.getByRole('combobox');
-  await input.fill('Hastalar');
+  await moduleMenu.waitFor();
+  assert.equal(await page.locator('dialog:modal').count(), 1, 'Ctrl+K has a single navigation owner');
+  assert.ok(await moduleSearch.evaluate(input => input === document.activeElement));
+  await moduleSearch.fill('Hastalar');
   await page.keyboard.press('ArrowDown');
-  const selected = palette.locator('[role="option"][aria-selected="true"]');
-  assert.equal(await input.getAttribute('aria-activedescendant'), await selected.getAttribute('id'));
+  assert.ok(await moduleMenu.locator('a[href="/patients"]').evaluate(link => link === document.activeElement));
   await page.keyboard.press('Escape');
-  await palette.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement?.matches('[data-dentaya-launcher="true"]'));
-  assert.equal(await launcher.evaluate(node => node === document.activeElement), true, 'Escape restores launcher focus');
+  await moduleMenu.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.matches('.desktop-preferences'));
+  assert.ok(await launcher.evaluate(node => node === document.activeElement), 'Escape restores the original trigger');
   await page.keyboard.press('Control+,');
-  const preferences = page.getByRole('dialog', { name: 'Sana göre DentAYA', exact: true });
+  const preferences = page.getByRole('dialog', { name: 'Görünüm ve tercihler', exact: true });
   await preferences.waitFor();
   assert.equal(await preferences.evaluate(node => node.matches(':modal')), true, 'Preferences use the native modal layer');
   const preferenceTabs=preferences.getByRole('tab');
@@ -485,12 +470,14 @@ async function keyboardAndPreferences(page) {
   await navigation.uncheck();
   await page.keyboard.press('Escape');
   await preferences.waitFor({ state: 'hidden' });
-  await page.waitForFunction(()=>document.activeElement?.matches('[data-dentaya-launcher="true"]'));
+  await page.waitForFunction(()=>document.activeElement?.matches('.desktop-preferences'));
   assert.equal(await launcher.evaluate(node=>node===document.activeElement),true,'Preferences opened by keyboard restore their original focus trigger');
-  assert.equal(await page.locator('.desktop-module-navigation:visible').count(), 0, 'The optional activity rail can be hidden in preferences');
+  const rail = await page.locator('.desktop-module-navigation:visible').boundingBox();
+  assert.ok(rail && rail.width <= 46, 'Icon-only navigation uses a compact rail');
+  assert.ok(await page.locator('.workspace-module-links a').evaluateAll(links => links.length > 0 && links.every(link => link.ariaLabel)), 'Every collapsed icon keeps its name');
   await modules.click();
   await moduleMenu.waitFor({ state: 'visible' });
-  assert.equal(await moduleMenu.evaluate(node => node.matches(':modal')), true, 'Hiding the optional rail preserves the upper-left folder menu');
+  assert.equal(await moduleMenu.evaluate(node => node.matches(':modal')), true, 'Collapsing the rail preserves the upper-left folder menu');
   await page.keyboard.press('Escape');
   await moduleMenu.waitFor({ state: 'hidden' });
   await page.keyboard.press('Control+,');
@@ -498,7 +485,7 @@ async function keyboardAndPreferences(page) {
   await navigation.check();
   await page.keyboard.press('Escape');
   await preferences.waitFor({ state: 'hidden' });
-  checks.push('Alt+M module menu and search; queued close preserves newer focus; single navigation owner; Ctrl+K search and active descendant; modal Escape/focus restoration; Ctrl+, local preferences; folder menu remains available with activity rail hidden');
+  checks.push('Alt+M module menu and search; queued close preserves newer focus; single navigation owner; Ctrl+K search and keyboard focus; modal Escape/focus restoration; Ctrl+, local preferences; folder menu remains available with activity rail hidden');
 }
 
 async function mobileActionReachable(page, route) {
@@ -581,17 +568,19 @@ try {
   const guestContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   await installFixture(guestContext, false);
   const guest = await guestContext.newPage(); debugPage = guest;
-  await ready(guest, '/workspace');
-  assert.equal(await guest.locator('.desktop-content a[href="/design"]').count() > 0, true, 'CAD entry remains available without account authentication');
-  assert.equal(await guest.locator('.desktop-content a[href="/ai"]').count() > 0, true, 'AYA entry remains available without account authentication');
-  await layout(guest, '/workspace-guest', { width: 1440, height: 1000 });
-  await guest.locator('.desktop-content a[href="/ai"]').first().click();
-  await guest.waitForURL('**/ai');
+  for(const protectedRoute of ['/workspace','/design','/patients']) {
+    await guest.goto(base + protectedRoute);
+    await guest.waitForURL('**/login');
+    assert.equal(await guest.locator('.cad-professional,.patient-table').count(),0);
+  }
+  await guest.goto(base + '/demo');
+  await guest.locator('.demo-launcher a[href="/local-aya"]').click();
+  await guest.waitForURL('**/local-aya');
   await guest.locator('#aya-local-message').waitFor();
-  assert.equal(new URL(guest.url()).pathname, '/ai', 'Guest AYA entry reaches the real local assistant');
+  assert.equal(await guest.locator('a[href="/design"]').count(),0,'A local assistant cannot grant access to a CAD workspace');
   const guestWriteCount=interceptedWrites.length;
-  await guest.locator('.studio-dock-bottom a[href="/settings"]').click();
-  await guest.waitForURL('**/settings');await guest.locator('.guest-local-settings').waitFor();
+  await guest.goto(base + '/settings');
+  await guest.locator('.guest-local-settings').waitFor();
   assert.equal(new URL(guest.url()).pathname,'/settings','Guest Settings stays on the settings route');
   assert.equal(await guest.getByRole('button',{name:'Tümünü Kaydet',exact:true}).count(),0,'Local settings expose no account or organization submission');
   const guestSettings=guest.locator('.guest-local-settings');
@@ -611,7 +600,7 @@ try {
   assert.equal(await guest.evaluate(()=>localStorage.getItem('dentaya:customization-v1')),originalAppearance,'Opening local settings preserves the chosen appearance');
   assert.equal(interceptedWrites.length,guestWriteCount,'Guest appearance, workspace, language and AYA preferences never submit account or organization writes');
   await layout(guest,'/settings-guest',{width:1366,height:768});await layout(guest,'/settings-guest',{width:390,height:844},{mobile:true});
-  checks.push('unauthenticated workspace exposes local CAD and opens local AYA');
+  checks.push('guest cannot access protected records or CAD and can open the local assistant from demo');
   checks.push('guest local Settings stays accessible with persisted workspace/AYA preferences and no account or organization writes');
   await guestContext.close();
 
@@ -649,7 +638,7 @@ try {
   // Exercise the real settings controls so the shell cannot hard-code a dark
   // background or physical left/right positioning independently of preferences.
   await page.locator('.desktop-titlebar-actions').getByRole('button', { name: 'Görünüm ve tercihler', exact: true }).click();
-  const preferences = page.getByRole('dialog', { name: 'Sana göre DentAYA', exact: true });
+  const preferences = page.getByRole('dialog', { name: 'Görünüm ve tercihler', exact: true });
   await preferences.waitFor();
   await preferences.getByRole('tab', { name: 'Renk ve görünüm', exact: true }).click();
   const appearance = preferences.locator('.appearance-palette select');
@@ -671,7 +660,7 @@ try {
   checks.push('persisted reduced motion; light and dark presets; Arabic RTL desktop and mobile');
 
   const cadContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
-  await installFixture(cadContext, true, { organizationType: 'laboratory', emptyCases: true });
+  await installFixture(cadContext, true, { organizationType: 'laboratory', emptyCases: false });
   await cadFolderNavigation(cadContext);
   await cadContext.close();
   await contextualAyaNavigation();
@@ -683,12 +672,12 @@ try {
   ));
   assert.deepEqual(submissions, [], 'Visual and navigation verification never submits case, patient, finance or message records');
   assert.deepEqual(errors, [], 'No runtime, hydration or React lifecycle errors');
-  const report = { pass: true, release: 'RC58', routes, folderDestinations: moduleDestinations.length, cadNavigationRoute: '/design', desktopViewports: ['1366×768', '1440×1000'], mobileViewport: '390×844', checks, samples: layoutSamples.length, screenshots: screenshotDirectory, backend: 'synthetic intercepted HTTP only; no live clinic/backend verification', automaticReadReceiptsIntercepted: interceptedWrites.filter(write => write.table === 'organization_conversations').length, automaticOnboardingSyncIntercepted: interceptedWrites.filter(write => write.table === 'user_onboarding').length, cadGeometryLifecycle: 'separate verify-cad-daily-browser test', pageErrors: 0 };
+  const report = { pass: true, release: 'RC65', routes, clinicOwnerDestinations: clinicDestinations.length, cadNavigationRoute: '/design', desktopViewports: ['1366×768', '1440×1000'], mobileViewport: '390×844', checks, samples: layoutSamples.length, screenshots: screenshotDirectory, backend: 'synthetic intercepted HTTP only; no live clinic/backend verification', automaticReadReceiptsIntercepted: interceptedWrites.filter(write => write.table === 'organization_conversations').length, automaticOnboardingSyncIntercepted: interceptedWrites.filter(write => write.table === 'user_onboarding').length, cadGeometryLifecycle: 'separate verify-cad-daily-browser test', pageErrors: 0 };
   await fs.writeFile(path.join(screenshotDirectory, 'desktop-shell-browser-report.json'), JSON.stringify({ ...report, layoutSamples }, null, 2));
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {
   if (debugPage && !debugPage.isClosed()) {
-    await debugPage.screenshot({ path: path.join(screenshotDirectory, 'RC58_Desktop_Shell_Failure.png'), animations: 'disabled', timeout: 15_000 }).catch(() => {});
+    await debugPage.screenshot({ path: path.join(screenshotDirectory, 'RC65_Desktop_Shell_Failure.png'), animations: 'disabled', timeout: 15_000 }).catch(() => {});
     console.error(JSON.stringify(await debugPage.evaluate(() => ({ url: location.href, heading: [...document.querySelectorAll('h1')].map(node => node.textContent), width: innerWidth, documentWidth: document.documentElement.scrollWidth, activeElement: document.activeElement?.outerHTML, openDialogs: [...document.querySelectorAll('dialog[open]')].map(node => node.outerHTML.slice(0, 400)), titlebar: document.querySelector('.desktop-titlebar')?.textContent, statusbar: document.querySelector('.desktop-statusbar')?.textContent })).catch(() => null), null, 2));
   }
   console.error(logs);

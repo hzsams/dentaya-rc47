@@ -25,6 +25,12 @@ CAD İş Merkezi, kurum kapsamında vaka aramayı, teslim tarihi ve durum filtre
 
 Anatomik başlangıç formlarında tüberkül, sırt, omuz ve kesici kenarlar diş grubuna göre düzenlendi. Önceden işlenmiş geometri otomatik olarak yeniden üretilmez. `npm run verify:cad-restoration` 72 ağı, 144 varyantı, 16 ayna çiftini ve 36 yerleştirmeyi sınadı. İç uyum, gerçek kapanış, hasta güvenliği ve imalat onayı bu geometri testlerinin kapsamı dışındadır. Diş Tanımı yalnız `/tooth-setup-preview` adresinde ayrı prototiptir. Onay alınmadan iş akışına bağlanmamalıdır.
 
+## Tarama karşılaştırması ve görüntüleyici
+
+- `src/lib/scan-registration.ts` sabit taramanın bütün üçgenleri üzerinde BVH ile en yakın yüzey noktasını arar. Rijit hizalama için örneklem, son fark haritası için hareketli taramanın tüm köşeleri kullanılır. Görüntüleyici yüz atlamaz. Farklar işaretsiz yüzey uzaklığıdır. Tek yönlü ölçüm, eksik yüzeyleri ve biyolojik değişimi tek başına göstermez.
+- Karşılaştırma işi ayrı bir Web Worker içinde yürür. Kapatılan penceredeki sonuç yeni taramaya uygulanmaz. Arşivde karşılaştırma aynı hastanın ve aynı çenenin kayıtları arasında yapılır. Demo ve kurum kayıtları birleştirilmez. Not kaydında yinelenen tıklamalar engellenir. Silme yetkisi ve dönen satır kontrol edilir.
+- CAD, tarama ve karşılaştırma yüzeylerinde köşe eksenleri gerçek kamera yönüne bağlıdır. CAD çalışma alanında hareketsiz yüzeyin sürekli yeniden çizilmesi önlenir. Kamera, ışık, fırça, malzeme ve geometri güncellemeleri çizimi yeniler.
+
 ## Çalışma alanları
 
 - Klinik gün seçimi randevu takvimine aktarılır. Hasta arama, tarama filtresi, sıralama, kayıt pencerelerinde odak ve tekrar deneme, vaka yetkisi ve seçilen vakaya bağlı finans düzenlendi. Ayrı para birimleri karıştırılmaz.

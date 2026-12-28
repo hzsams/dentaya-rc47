@@ -113,7 +113,7 @@ export function scanPreviewDirection(geometry: THREE.BufferGeometry): THREE.Vect
 
 // Read-only, centered scan. The BVH consumes the render buffers directly.
 // Editable restorations continue to use their independent half-edge topology.
-export function scanSurfaceRecord(geometry: THREE.BufferGeometry): CadSurfaceRecord {
+export function scanSurfaceRecord(geometry: THREE.BufferGeometry) {
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
   if (!(position instanceof THREE.BufferAttribute) || !(normal instanceof THREE.BufferAttribute) ||
@@ -126,5 +126,5 @@ export function scanSurfaceRecord(geometry: THREE.BufferGeometry): CadSurfaceRec
   return {
     positions: position.array, normals: normal.array, triangles,
     vertexCount: position.count, triangleCount: triangles.length / 3,
-  };
+  } satisfies CadSurfaceRecord;
 }

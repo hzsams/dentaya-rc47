@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {normalizeMemory,normalizeWorkspace,responseSchema,prepareAgent,readAgentReply,normalizeHistory,fitMessagesToBudget,CONTEXT_MARKER}=require('../electron/aya/agent.cjs');
+const {modelMessages}=require('../electron/aya/model-messages.cjs');
 const {prepareContext}=require('../electron/aya/core.cjs');
 const plan={answer:'Güncel kontrolü çalıştırabiliriz.',goal:'46 numaralı kronu kontrol et',decisions:['Kole korunacak'],openQuestions:['Antagonist var mı?'],actions:[]};
 const provenance={scope:'project:source:46',snapshot:'snap-1',dataToken:'data-1'};
@@ -27,6 +28,30 @@ function rejects(change,input={}){assert.throws(()=>parse({...plan,...change},in
  assert.match(prepareAgent({cadContext:freshQc}).instructions,/Inspect already succeeded on this geometry/);
  assert.match(prepareAgent({cadContext:freshQc}).instructions,/Repeat inspect only if requested or if it can resolve a specific gap/);
  assert.doesNotMatch(prepareAgent({cadContext:{...freshQc,snapshot:'different'}}).instructions,/Inspect already succeeded/);
+ // Deliver a new host snapshot and its question as one turn without giving
+ // note contents, CAD labels or earlier answers system authority.
+ const legacy={role:'assistant',content:'Old answer about a different save'};
+ const latest={role:'user',content:'Şimdi kayıt durumu nedir?'};
+ const inputCad={locale:'tr',agent:true,prompt:latest.content,cadContext:freshQc,options:{useKnowledge:false,useNote:true,note:'UNTRUSTED_NOTE'}};
+ const preparedCad=prepareContext(inputCad);
+ const packet={role:'user',content:CONTEXT_MARKER+JSON.stringify(preparedCad.context)};
+ const system={role:'system',content:'Türkçe yanıt ver. '+preparedCad.instructions};
+ const turns=[system,packet,{role:'user',content:'First'},legacy,latest];
+ const formatted=modelMessages(turns,preparedCad.agent.schema);
+ assert.deepEqual(formatted.slice(0,-1),[system,turns[2],legacy]);
+ assert.equal(formatted.at(-1).role,'user');
+ assert.ok(formatted.at(-1).content.startsWith(packet.content));
+ assert.match(formatted.at(-1).content,/Son kayıt başarısız oldu.*Yerel kurtarma kopyası korunuyor/);
+ assert.ok(formatted.at(-1).content.endsWith(latest.content));
+ assert.doesNotMatch(formatted[0].content,/UNTRUSTED_NOTE|Fresh report|Old answer/);
+ assert.equal(turns[4],latest);
+ const receipt={...provenance,tool:'crown-shell',ok:true,result:'UNTRUSTED_RESULT'};
+ const afterShell={...inputCad,cadContext:{...cad,recentActions:[receipt]}};
+ assert.match(prepareContext(afterShell).instructions,/şimdi inspect öner/);
+ for (const patch of [{snapshot:'other'},{dataToken:'other'},{saveFailed:true},{availableTools:[]}]){
+  const next=prepareContext({...afterShell,cadContext:{...afterShell.cadContext,...patch}});
+  assert.doesNotMatch(next.instructions,/şimdi inspect öner|UNTRUSTED_RESULT/);
+ }
  assert.equal(parse(plan).output,plan.answer);
  const input={cadContext:cad};
  const result=parse({...plan,actions:[{tool:'inspect',reason:'Ölçüm uydurmadan güncel rapor al.'},{tool:'inspect',reason:'Tekrar'}]},input);

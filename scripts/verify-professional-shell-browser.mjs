@@ -1,4 +1,3 @@
-import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +19,7 @@ try{
  await fs.writeFile(path.join(route,'layout.tsx'),`// ${marker}\nimport ProfessionalShellFixture from '../../../../scripts/fixtures/professional-shell';\nimport type {ReactNode} from 'react';\nexport default function Layout({children}:{children:ReactNode}){return <ProfessionalShellFixture>{children}</ProfessionalShellFixture>;}\n`);
  await fs.writeFile(path.join(route,'page.tsx'),`// ${marker}\nexport default function Page(){return <p data-fixture-route="first">First route</p>;}\n`);
  await fs.writeFile(path.join(route,'next/page.tsx'),`// ${marker}\nexport default function Page(){return <p data-fixture-route="next">Next route</p>;}\n`);
- server=spawn(process.execPath,browserServerArgs('3055'),{cwd:project,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',NEXT_PUBLIC_SUPABASE_ANON_KEY:'professional-shell-test-placeholder'},stdio:['ignore','pipe','pipe']});
+ server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3055'],{cwd:project,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',NEXT_PUBLIC_SUPABASE_ANON_KEY:'professional-shell-test-placeholder'},stdio:['ignore','pipe','pipe']});
  for(const stream of [server.stdout,server.stderr])stream.on('data',data=>{logs=(logs+data).slice(-20000);});server.on('exit',code=>{exitCode=code;});
  const deadline=Date.now()+65_000;
  while(Date.now()<deadline){if(exitCode!==null)throw Error(logs);try{if((await fetch(base+fixturePath)).ok)break;}catch{}await new Promise(resolve=>setTimeout(resolve,200));}

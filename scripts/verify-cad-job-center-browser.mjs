@@ -188,9 +188,13 @@ try {
         });
         assert.ok(idle.before > 0);
         assert.equal(idle.after, idle.before, 'The idle workbench must not continually redraw a dense scan');
+        const surface = await page.locator('[data-cad-render-state] canvas').first().boundingBox();
+        await page.mouse.move(surface.x + surface.width / 2, surface.y + surface.height / 2, {steps: 6});
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.equal(await page.evaluate(()=>window.__scanPasses),idle.after,'Passive orbit hover must not draw a dense scan');
         await cameraButtons.first().click();
         await page.waitForFunction(value=>window.__scanPasses>value,idle.after);
-        console.log('PASS: zero idle dense draws over 1550 ms, camera control resumed rendering.');
+        console.log('PASS: zero idle dense draws over 1550 ms and passive hover, camera control resumed rendering.');
     }
     await page.keyboard.press('F8');
     await page.waitForSelector('main[data-focus-view="true"]');

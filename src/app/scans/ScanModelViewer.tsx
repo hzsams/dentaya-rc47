@@ -46,6 +46,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
     const { userId } = useWorkspaceSession();
     useDentayaThemeRuntime();
     const containerRef = useRef<HTMLDivElement | null>(null);
+    const fitRef = useRef<((side?: boolean) => void) | null>(null);
     const renderRef = useRef<ReturnType<typeof mountScanRenderer> | null>(null);
     const meshRef = useRef<THREE.Mesh | null>(null);
     const markerGroupRef = useRef<THREE.Group | null>(null);
@@ -169,7 +170,6 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
         const containerElement: HTMLDivElement = container;
         let cancelled = false;
         const download = new AbortController();
-        let grid: THREE.GridHelper | null = null;
         let renderer: THREE.WebGLRenderer | null = null;
         let geometry: THREE.BufferGeometry | null = null;
         let material: THREE.MeshStandardMaterial | null = null;
@@ -216,7 +216,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 geometry.computeBoundingSphere();
                 const radius = geometry.boundingSphere?.radius || 50;
                 const scene = new THREE.Scene();
-                scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-bg").trim() || "#07111d");
+                scene.background = new THREE.Color("#4c5865");
                 const camera = new THREE.PerspectiveCamera(42, 1, Math.max(radius / 100, 0.01), Math.max(radius * 100, 1000));
                 renderer = new THREE.WebGLRenderer({
                     antialias: true,
@@ -224,7 +224,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 });
                 renderer.outputColorSpace = THREE.SRGBColorSpace;
                 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-                renderer.toneMappingExposure = 1.1;
+                renderer.toneMappingExposure = 1.0;
                 containerElement.innerHTML = "";
                 containerElement.appendChild(renderer.domElement);
                 renderer.domElement.dataset.scanTriangles = String(faces);
@@ -254,12 +254,9 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 const fill = new THREE.DirectionalLight(0x9bb7ff, 1.2);
                 fill.position.set(0, -4, 2);
                 scene.add(fill);
-                grid = new THREE.GridHelper(radius * 5, 24, new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-border").trim() || "#285465"), new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-surface2").trim() || "#142936"));
-                grid.position.y = -radius * 1.2;
-                scene.add(grid);
-                const preview = scanPreviewDirection(geometry);
-                if (preview) camera.position.copy(preview).multiplyScalar(radius * 3.1);
-                else camera.position.set(radius * 1.9, radius * 1.25, radius * 1.9);
+                const preview = scanPreviewDirection(geometry) ?? new THREE.Vector3(1.9, 1.25, 1.9);
+                camera.position.copy(preview.normalize()).multiplyScalar(radius * 3.1);
+                fitRef.current = () => renderRef.current?.fit(preview, radius);
                 controls = new OrbitControls(camera, renderer.domElement);
                 controls.enableDamping = true;
                 controls.dampingFactor = 0.08;
@@ -293,10 +290,11 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 };
                 renderer.domElement.addEventListener("pointerdown", pointerHandler);
                 const handleThemeChange = () => {
-                    scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-bg").trim() || "#07111d");
+                    scene.background = new THREE.Color("#4c5865");
                     rim.color = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-accent").trim() || "#6de2cf");
                 };
                 renderRef.current = mountScanRenderer(containerElement, renderer, controls, scene, camera, handleThemeChange);
+                fitRef.current();
                 setLoading(false);
             }
             catch (err) {
@@ -312,7 +310,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
             download.abort();
             renderRef.current?.dispose();
             renderRef.current = null;
-            grid?.dispose();
+            fitRef.current = null;
             if (renderer && pointerHandler) {
                 renderer.domElement.removeEventListener("pointerdown", pointerHandler);
             }
@@ -418,6 +416,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
           }
           .scan-model-body{
             grid-template-columns:1fr!important;
+            grid-template-rows:minmax(280px,1fr) auto;
             overflow-y:auto!important;
           }
           .scan-model-notes{
@@ -442,19 +441,22 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
           </UiNode>
 
           <UiNode as="div" style={headerActions}>
-            <UiNode as="button" type="button" style={toolButton} onClick={() => setWireframe((value) => !value)}>
+            <UiNode as="button" type="button" disabled={loading || Boolean(error)} onClick={() => fitRef.current?.()} style={toolButton}>
+              {uiText("Ekrana sığdır")}
+            </UiNode>
+            <UiNode as="button" type="button" aria-pressed={wireframe} style={wireframe ? activeButton : toolButton} onClick={() => setWireframe((value) => !value)}>
               {wireframe ? "Katı" : uiText("Tel Kafes")}
             </UiNode>
 
-            <UiNode as="button" type="button" style={toolButton} onClick={() => setAutoRotate((value) => !value)}>
+            <UiNode as="button" type="button" aria-pressed={autoRotate} style={autoRotate ? activeButton : toolButton} onClick={() => setAutoRotate((value) => !value)}>
               {autoRotate ? "Dönüşü Durdur" : "Otomatik Döndür"}
             </UiNode>
 
-            <UiNode as="button" type="button" style={showAnnotations ? activeButton : toolButton} onClick={() => setShowAnnotations((value) => !value)}>
+            <UiNode as="button" type="button" aria-pressed={showAnnotations} style={showAnnotations ? activeButton : toolButton} onClick={() => setShowAnnotations((value) => !value)}>
               {showAnnotations ? "İşaretler Açık" : "İşaretleri Göster"}
             </UiNode>
 
-            <UiNode as="button" type="button" style={annotateMode ? annotateButtonActive : toolButton} disabled={loading || Boolean(error) || savingAnnotation || !userId} onClick={() => {
+            <UiNode as="button" type="button" aria-pressed={annotateMode} style={annotateMode ? annotateButtonActive : toolButton} disabled={loading || Boolean(error) || savingAnnotation || !userId} onClick={() => {
             setPendingPoint(null);
             setAnnotateMode((value) => !value);
         }}>
@@ -582,37 +584,23 @@ function severityPill(value: AnnotationSeverity): CSSProperties {
         border: `1px solid ${color}`,
         color,
         background: "rgba(255,255,255,.03)",
-        borderRadius: 999,
+        borderRadius: 3,
         padding: "3px 7px",
         fontSize: 13,
-        fontWeight: 850,
+        fontWeight: 650,
         letterSpacing: ".06em",
     };
 }
 const overlay: CSSProperties = {
-    position: "fixed",
-    inset: 0,
-    zIndex: 9999,
-    background: "rgba(2,7,12,.90)",
-    backdropFilter: "blur(10px)",
-    display: "grid",
-    placeItems: "center",
-    padding: 18,
+    position: "fixed", inset: 0, zIndex: 10000, background: dy.bg,
 };
 const modal: CSSProperties = {
-    width: "min(1420px,98vw)",
-    height: "min(900px,96vh)",
-    background: dy.bg,
-    color: dy.text,
-    border: `1px solid ${dy.border}`,
-    borderRadius: 24,
-    boxShadow: "0 35px 120px rgba(0,0,0,.70)",
-    overflow: "hidden",
-    display: "grid",
+    width: "100%", height: "100%", display: "grid", minWidth: 0, minHeight: 0,
+    overflow: "hidden", background: dy.bg, color: dy.text,
     gridTemplateRows: "auto 1fr auto",
 };
 const header: CSSProperties = {
-    padding: "16px 18px",
+    padding: "8px 12px",
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
@@ -628,26 +616,26 @@ const headerActions: CSSProperties = {
 const eyebrow: CSSProperties = {
     color: dy.accent,
     fontSize: 13,
-    fontWeight: 850,
-    letterSpacing: ".16em",
+    fontWeight: 650,
+    letterSpacing: ".03em",
     margin: "0 0 6px",
 };
 const title: CSSProperties = {
     margin: 0,
-    fontSize: 23,
+    fontSize: 16,
 };
 const muted: CSSProperties = {
     color: dy.muted,
 };
 const toolButton: CSSProperties = {
-    minHeight: 38,
-    borderRadius: 11,
+    minHeight: 31,
+    borderRadius: 3,
     border: `1px solid ${dy.border}`,
     background: dy.surface2,
     color: dy.text,
     padding: "0 11px",
     cursor: "pointer",
-    fontWeight: 750,
+    fontWeight: 600,
 };
 const activeButton: CSSProperties = {
     ...toolButton,
@@ -657,14 +645,14 @@ const activeButton: CSSProperties = {
 };
 const annotateButtonActive: CSSProperties = {
     ...toolButton,
-    background: "rgba(246,207,103,.12)",
-    color: "#f6cf67",
-    borderColor: "#f6cf67",
+    background: dy.accentSoft,
+    color: dy.accent,
+    borderColor: dy.accent,
 };
 const closeButton: CSSProperties = {
     ...toolButton,
-    background: "rgba(239,91,109,.12)",
-    color: "#ff9baa",
+    background: dy.surface,
+    color: dy.text,
 };
 const bodyGrid: CSSProperties = {
     display: "grid",
@@ -679,7 +667,7 @@ const viewerShell: CSSProperties = {
 const viewer: CSSProperties = {
     width: "100%",
     height: "100%",
-    minHeight: 420,
+    minHeight: 0,
 };
 const loadingLayer: CSSProperties = {
     position: "absolute",
@@ -706,12 +694,12 @@ const badge: CSSProperties = {
     left: 14,
     bottom: 14,
     padding: "6px 9px",
-    borderRadius: 999,
+    borderRadius: 3,
     background: dy.surface,
     border: `1px solid ${dy.border}`,
     color: dy.accent,
     fontSize: 13,
-    fontWeight: 850,
+    fontWeight: 650,
     letterSpacing: ".08em",
 };
 const annotationModeBadge: CSSProperties = {
@@ -720,12 +708,12 @@ const annotationModeBadge: CSSProperties = {
     left: "50%",
     transform: "translateX(-50%)",
     padding: "8px 11px",
-    borderRadius: 999,
+    borderRadius: 3,
     background: "rgba(31,26,10,.92)",
     border: "1px solid #f6cf67",
     color: "#f6cf67",
     fontSize: 13,
-    fontWeight: 850,
+    fontWeight: 650,
     pointerEvents: "none",
 };
 const annotationPanel: CSSProperties = {

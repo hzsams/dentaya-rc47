@@ -1,7 +1,7 @@
 {
   "release": "1.0.0-rc.65",
   "status": "development-candidate-desktop-cad",
-  "date": "2026-12-27",
+  "date": "2026-12-28",
   "baseRelease": "1.0.0-rc.64",
   "baseCommit": "4519eea682cdaacf66ae632e66ea039ccede5585",
   "branch": "codex/rc65-masaustu-cad",
@@ -226,8 +226,8 @@
     },
     {
       "path": "HANDOFF_RC65.md",
-      "size": 7355,
-      "sha256": "6a8a6786fcbce79b390721a5bc9f3b0d4e7ffba0c22b6ad05f093501aaf2e454"
+      "size": 8417,
+      "sha256": "3eba6b40b26efea5fc9ce7192a3763816e7f5b8b4921c2dcab20d47932cd44ce"
     },
     {
       "path": "KURULUM.txt",
@@ -1171,8 +1171,8 @@
     },
     {
       "path": "electron/aya/agent.cjs",
-      "size": 21909,
-      "sha256": "e7fd8870a52d0742956ed213dd6d89e7222c0eabd972b65ee7e2002164b0128f"
+      "size": 21913,
+      "sha256": "12896e550f126e7ea04e652003e651a4c312d4858675056307d80627b7c9ed7d"
     },
     {
       "path": "electron/aya/agent.d.cts",
@@ -1231,8 +1231,8 @@
     },
     {
       "path": "electron/aya/core.cjs",
-      "size": 14103,
-      "sha256": "7be8af4019ecfc432f2fdfccd1bb3a4f3d64ce7ce0e69bd3db9a47a76d629257"
+      "size": 14667,
+      "sha256": "b15f276c6ab51e680e7aa6c46581b45c6fa2a9baf424506e67fc18f8def20297"
     },
     {
       "path": "electron/aya/dialogue.cjs",
@@ -1301,8 +1301,8 @@
     },
     {
       "path": "electron/aya/model-messages.cjs",
-      "size": 4800,
-      "sha256": "cec394d9c79ad0fac17b187525d72f28a2e7d378ef676154f32021ba8501c7e4"
+      "size": 5181,
+      "sha256": "372018faaed30c07d109cd5731f1de463cef1bbe1d94c58deeffcf0421a73566"
     },
     {
       "path": "electron/aya/module-actions.cjs",
@@ -2281,8 +2281,8 @@
     },
     {
       "path": "package.json",
-      "size": 11713,
-      "sha256": "80b5c9fb9fd1a53318366b5749ae9a82729bcbdce8bb59c03b8f9fb6ba23d0c6"
+      "size": 11832,
+      "sha256": "0a8f53ebcf8b2c254e6ff785b59d902dae50804a5f9462f209632edf6d39c4f3"
     },
     {
       "path": "public/brand/DentAYA_Premium_Atelier.svg",
@@ -8180,6 +8180,11 @@
       "sha256": "dda8a3f44d23658480d008a05a6bc3282bb65a2891c3eb08537dbb0e8c5d9c6d"
     },
     {
+      "path": "scripts/support/scan-history-fixture.mjs",
+      "size": 6187,
+      "sha256": "613629f0c5b8b68dcb5c6708ea56b0733f028158b2968608bb3f8acf20e51e5c"
+    },
+    {
       "path": "scripts/ui-visible-keys.mjs",
       "size": 3999,
       "sha256": "d37518545bd13b2b1fb1918ec358d3a7de1bb19be9832383ee260f3f3f8841be"
@@ -8211,8 +8216,8 @@
     },
     {
       "path": "scripts/verify-aya-acceptance-browser.mjs",
-      "size": 9346,
-      "sha256": "0df7fdc33a3bd9c9a7c1826f22c2c9ccb1a8630faa02281ec1d0a883b229d7d3"
+      "size": 9337,
+      "sha256": "a91be4c9d60bb3f4f78e5e357618e625779575f3edf8fa61a90adf0f147b9e91"
     },
     {
       "path": "scripts/verify-aya-acceptance.cjs",
@@ -8221,8 +8226,8 @@
     },
     {
       "path": "scripts/verify-aya-agent.cjs",
-      "size": 23069,
-      "sha256": "84a13b74d94f3385266c04cdb356859fd84c2012fef82f9aacd9a7a80cdfe5a4"
+      "size": 24917,
+      "sha256": "cf1136d85aa9c68064529e4bcd3520660dc76242713e08907b9be0929c5910cb"
     },
     {
       "path": "scripts/verify-aya-cad-agent.ts",
@@ -8241,8 +8246,8 @@
     },
     {
       "path": "scripts/verify-aya-chat-workspace-browser.mjs",
-      "size": 21368,
-      "sha256": "7f935a697998fcf1ff255451ac3fd9e8277a1b3e611c1371bb11249d5d992427"
+      "size": 21359,
+      "sha256": "9e8b1b503bc38baf5ec7eebed010f806b350361262c1fc6b0f4bdd5de6591718"
     },
     {
       "path": "scripts/verify-aya-chat-workspace.ts",
@@ -8256,8 +8261,8 @@
     },
     {
       "path": "scripts/verify-aya-conversation-browser.mjs",
-      "size": 33953,
-      "sha256": "ff5e99e997575c51588f1eb963e4fba38eb82918a325476b887ac752362a81c4"
+      "size": 33944,
+      "sha256": "f537450f6cfaf30d6f0cc23bcecb347bf916f60735f40be8987e22a4944ae7da"
     },
     {
       "path": "scripts/verify-aya-conversation.ts",
@@ -8306,8 +8311,8 @@
     },
     {
       "path": "scripts/verify-aya-native.cjs",
-      "size": 18941,
-      "sha256": "8b3405118dca9fd63bd5e5f30a95d5158e203cbe50bdd401f11e95b362407038"
+      "size": 19324,
+      "sha256": "9ef172c90c29ce83b0612c47f3d746b466553b0657fdda8d11783ae404e8fb9d"
     },
     {
       "path": "scripts/verify-aya-natural-stream.cjs",
@@ -8346,8 +8351,8 @@
     },
     {
       "path": "scripts/verify-aya-setup-browser.mjs",
-      "size": 19644,
-      "sha256": "5495534a4d38227dfdae4e32aa4ee0814440d48d0d04f012e2b5fd4ace863fd5"
+      "size": 19635,
+      "sha256": "62006f03d4700170c285c4d11df61e7a357a6de002db2ba9680f982a234c4f04"
     },
     {
       "path": "scripts/verify-aya-setup.ts",
@@ -8356,8 +8361,8 @@
     },
     {
       "path": "scripts/verify-aya-state-browser.mjs",
-      "size": 36416,
-      "sha256": "b7b0b497dc96e6dae50fce496a8cd9d0d9124706b0f4709f495ec7d54ce00664"
+      "size": 36407,
+      "sha256": "9191ed79cd0ebc7bb32cfb4878fc731a6661e3707861496768938bff0127e545"
     },
     {
       "path": "scripts/verify-aya-tasks.cjs",
@@ -8371,8 +8376,8 @@
     },
     {
       "path": "scripts/verify-aya-work-browser.mjs",
-      "size": 20064,
-      "sha256": "5ffed706638f9541608610a23d71181167387166af372e0935d7594740ff5211"
+      "size": 20063,
+      "sha256": "7d3101fff437fb50923969107202662492b811d837c66ed5bb105c9f3fcb25ee"
     },
     {
       "path": "scripts/verify-aya-work.ts",
@@ -8406,8 +8411,8 @@
     },
     {
       "path": "scripts/verify-cad-daily-browser.mjs",
-      "size": 66151,
-      "sha256": "20e2c2766c537bec9659394e8414b56435ee2faccbffbf45add57c387d0f556f"
+      "size": 66159,
+      "sha256": "ec6dcebe04d254622b60dbe94ccc70c4f0037d0b7ab5bb4f3bedaedc238428ff"
     },
     {
       "path": "scripts/verify-cad-daily.ts",
@@ -8431,8 +8436,8 @@
     },
     {
       "path": "scripts/verify-cad-guided-browser.mjs",
-      "size": 35198,
-      "sha256": "3044b13ce645f8188b4712daa74b08733f7c16fe6fd3c61d88b8a215f2798702"
+      "size": 35612,
+      "sha256": "629f0b491a630e71f08d3b954887b9f834712ff06865fd11ad310ee03b6f4228"
     },
     {
       "path": "scripts/verify-cad-guided.ts",
@@ -8441,8 +8446,8 @@
     },
     {
       "path": "scripts/verify-cad-inspection-browser.mjs",
-      "size": 33899,
-      "sha256": "ecd4b52aa9baf4105c8bdcb0372e17260f5cd4f7fc7a1aa907b1bc6d01a1113f"
+      "size": 35053,
+      "sha256": "5ae93038dbf233e843491b8b8f72736c8db4e8aca73a2ca8ed3e27bde4d83383"
     },
     {
       "path": "scripts/verify-cad-inspection.ts",
@@ -8456,8 +8461,8 @@
     },
     {
       "path": "scripts/verify-cad-job-center-browser.mjs",
-      "size": 15848,
-      "sha256": "fe4fff41fc4b4f5fed9ba1fdaa7db003ebc1cd6b619b76c5d4eaab50c9aac37f"
+      "size": 16320,
+      "sha256": "418ec6252de6247b35ce31c3665275df5a79f97af8b7311d6bbf84aca2ef0071"
     },
     {
       "path": "scripts/verify-cad-job-setup.ts",
@@ -8566,13 +8571,13 @@
     },
     {
       "path": "scripts/verify-desktop-shell-browser.mjs",
-      "size": 55481,
-      "sha256": "7e228a82669f243a6aee376b03ac8f8b186fc96ee06c9e678c8b898053155f7e"
+      "size": 52202,
+      "sha256": "7f395303b49735de04d7d6f344b6fd4ab524448d19b2749389b619c32c104be3"
     },
     {
       "path": "scripts/verify-desktop-surfaces.mjs",
-      "size": 26520,
-      "sha256": "fa75d81cdcd5b4147194a4f81d5cc888b8c44da63486041c585aec518df9cd5e"
+      "size": 26714,
+      "sha256": "2579256f61528138c6f16277c7ebf2303491720eab9c0d87c0a799b5be7782f0"
     },
     {
       "path": "scripts/verify-e2e-workflow.ts",
@@ -8691,13 +8696,13 @@
     },
     {
       "path": "scripts/verify-professional-modules-browser.mjs",
-      "size": 41530,
-      "sha256": "8c1ec2ed38aca80c5177e24f815861cc091ebb32ee84bf5fca3930525f5d0052"
+      "size": 42340,
+      "sha256": "5a35b8214ace92e14ff463c40daa3be9857e91a083e4d03d72ae24f3012d08ba"
     },
     {
       "path": "scripts/verify-professional-shell-browser.mjs",
-      "size": 14826,
-      "sha256": "611eb58cbac715a6d10cc673ea072bd350e2bd700350c666749d3d48ede75f46"
+      "size": 14817,
+      "sha256": "b6603077a73eff92109b2329a7b408ba9a1146d2a4f84565c7b6701669654866"
     },
     {
       "path": "scripts/verify-professional-shell.ts",
@@ -8735,9 +8740,14 @@
       "sha256": "2b3f97ce10fc8370e248470d9a5310d968c02b4ffa60e180df7a2c68adbb52d0"
     },
     {
+      "path": "scripts/verify-scan-comparison.ts",
+      "size": 2643,
+      "sha256": "66bf271271ab92c1676fd658086bdfbd7272b6c692bd3541f22200912d1b0906"
+    },
+    {
       "path": "scripts/verify-scan-studio-browser.mjs",
-      "size": 15512,
-      "sha256": "eb41a60ff7d88f2381873bb8251534a2ba0e60f0b9f2b1f9455c7f432d623fab"
+      "size": 16108,
+      "sha256": "a1e2e3059808fd1976a5a37f3417d62720de305a91e55b5aa20056086e2093b0"
     },
     {
       "path": "scripts/verify-sculpt-integrity.ts",
@@ -8761,8 +8771,8 @@
     },
     {
       "path": "scripts/verify-tooth-appearance-browser.mjs",
-      "size": 10005,
-      "sha256": "ac48d68dcd4199ba6eeb6cd293a95f10fac019c0924f9fa87d00886c83e8fc60"
+      "size": 9996,
+      "sha256": "7f01456786e57a9c94b3dc91fa3c0abaf7c4411ef014c10f3519c68d71d0781c"
     },
     {
       "path": "scripts/verify-tooth-appearance.ts",
@@ -8786,8 +8796,8 @@
     },
     {
       "path": "scripts/verify-ui-browser.mjs",
-      "size": 33474,
-      "sha256": "22057d63e9d2c8b4882a5b0f34418cb17ac4a28ee52823425576e3dd9bde3155"
+      "size": 33465,
+      "sha256": "cabe26d82c05b66ce78981f9ce09bb1133ffbed3db13a766457773b2cc1343cb"
     },
     {
       "path": "scripts/verify-validation-browser.mjs",
@@ -9361,8 +9371,8 @@
     },
     {
       "path": "src/app/design/DesignViewport.tsx",
-      "size": 149342,
-      "sha256": "e6ee960741e450700227543aa5429d738092c130b27934c2a5ad9a8cf13bacb5"
+      "size": 150274,
+      "sha256": "4526c372bd04acd1a40ecfa14d26f95f55d7d4df4766a294471694279dea7771"
     },
     {
       "path": "src/app/design/cad-command-palette.css",
@@ -9381,8 +9391,8 @@
     },
     {
       "path": "src/app/design/cad-workspace.css",
-      "size": 58500,
-      "sha256": "6aca4e03c0e4f2bd478f18707e20036c297ebc59065b82c89ead5f6db6c8315e"
+      "size": 58255,
+      "sha256": "70d590da3965961e0e7fe1c3b5184e0c8752646374530296ea95c33b2a6db151"
     },
     {
       "path": "src/app/design/page.tsx",
@@ -9686,8 +9696,8 @@
     },
     {
       "path": "src/app/scan-studio/LocalScanPreview.tsx",
-      "size": 9098,
-      "sha256": "1df98920922cbce9ea268545646ab3ec9303cbd6a359383c6128053d21364ac8"
+      "size": 9262,
+      "sha256": "6ec7fb747b2973a91a3c1484dd45619137fc09de763b89abf77ace801a09999d"
     },
     {
       "path": "src/app/scan-studio/ScanStudioClient.tsx",
@@ -9706,18 +9716,23 @@
     },
     {
       "path": "src/app/scans/ScanCompareViewer.tsx",
-      "size": 26699,
-      "sha256": "68bb1d01cb6f45d9c53902f30336ab0030d597488dc0f449b6c0232b3d3cc870"
+      "size": 26123,
+      "sha256": "4cbb0606bd3f463f365cb6b2c2e7a47e7054d7998db02627658bab5eb7c07c7a"
     },
     {
       "path": "src/app/scans/ScanModelViewer.tsx",
-      "size": 33809,
-      "sha256": "5147797161810ffd0806304ededd5a365ae909ad558082b83ee212e7715154b9"
+      "size": 33513,
+      "sha256": "d3e8bf688e5f5a0d3d26ec8475b04c9719d99721d4096964f21a4dd1be7bc1c1"
     },
     {
       "path": "src/app/scans/page.tsx",
-      "size": 20600,
-      "sha256": "a16facb948055d69121667db52b209bc798bedeaca90f02174a13aba490789ab"
+      "size": 21162,
+      "sha256": "fc538686b9c1d9327494cbc031984f8a469300eb53f55a52083b49ba533bf13b"
+    },
+    {
+      "path": "src/app/scans/scan-comparison.worker.ts",
+      "size": 432,
+      "sha256": "c01262fcbdcf23df6b98975aa560345055817409371232b35a77276514a59fc4"
     },
     {
       "path": "src/app/scans/scan-history.css",
@@ -9726,8 +9741,8 @@
     },
     {
       "path": "src/app/scans/scan-renderer.ts",
-      "size": 2421,
-      "sha256": "a459cd9ddcc691df7dfc726f86feed5d17f0dad3e90e22a3ec1be3f766867846"
+      "size": 3269,
+      "sha256": "de8ee512a5e5f512cb3927c12ccdaee0080fc94e3c28e259fb92e3b5bf2c810f"
     },
     {
       "path": "src/app/settings/GuestLocalSettings.tsx",
@@ -10006,8 +10021,8 @@
     },
     {
       "path": "src/lib/cad-mesh-bvh.ts",
-      "size": 11212,
-      "sha256": "b8edfd4699b5cc0d6d7f9f0d555a797aa14c730dbc6174a0924184512f2f1bfb"
+      "size": 12490,
+      "sha256": "0142a9e7dffa400b76aabb16f7f84d2808e7fccf239357f256f2a6050a954cde"
     },
     {
       "path": "src/lib/cad-mesh-qc.ts",
@@ -10066,8 +10081,8 @@
     },
     {
       "path": "src/lib/cad-scan-surface.ts",
-      "size": 6166,
-      "sha256": "27217e40192880c64d23c926578aa2e7a3e367f40480f1768d7ba969ace755b8"
+      "size": 6175,
+      "sha256": "b562c7d969a12582ee7c5ece72bc439b16e3b65969abb9e7b1b3fd46146044a3"
     },
     {
       "path": "src/lib/cad-sculpt-brush.ts",
@@ -10870,9 +10885,14 @@
       "sha256": "9de822e641128bccb10ca1546f79bbab5618f9acb316c20d73d768a128fb6636"
     },
     {
+      "path": "src/lib/scan-comparison.ts",
+      "size": 2127,
+      "sha256": "d1633dcdff8229a4fd4bdedbce0265969f62e42920a4be0966381145ae314433"
+    },
+    {
       "path": "src/lib/scan-registration.ts",
-      "size": 8935,
-      "sha256": "4ef03bd606960f03996245aa2c08d24c501c00b28fc4dbd4da6ce22643cb405a"
+      "size": 6204,
+      "sha256": "85408a759508000844d272ccb4ed8b8568703eaa9ab00e51f9e4b82c3d61ca50"
     },
     {
       "path": "src/lib/server/aya-cad-guidance.ts",
@@ -10958,6 +10978,11 @@
       "path": "src/lib/validation-center.ts",
       "size": 7386,
       "sha256": "ab618c5fd25230f9912e7ec2e8fbd3545acff6e08671f4c3e406f01ce5defff8"
+    },
+    {
+      "path": "src/lib/viewport-axes.ts",
+      "size": 2789,
+      "sha256": "10b154f6141c79bf9d89b12f4d61cb382e1ad3f1b4054a353d96b09a7c08f272"
     },
     {
       "path": "src/lib/workflow-safety.ts",

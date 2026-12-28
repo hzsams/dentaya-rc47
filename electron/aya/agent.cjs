@@ -119,7 +119,7 @@ function responseSchema(cad){
  }};
 }
 const TOOL_HELP={
- inspect:'Current kernel QC.',
+ inspect:'Run geometry QC on the current mesh.',
  setup:'Job setup.',library:'Form library.',place:'Current valid margin.',
  save:'Save and stay.', 'save-exit':'Save before exit.',
  undo:'Undo mesh.',redo:'Redo mesh.','fit-camera':'Frame scene.',
@@ -128,7 +128,7 @@ const TOOL_HELP={
  'view-undercut':'Insertion-axis undercut.','view-section':'Section.',
  'tool-margin':'Manual margin.','tool-measure':'Two-point distance.','tool-add':'Add brush.','tool-reduce':'Reduce brush.','tool-smooth':'Smooth brush.',
  'internal-fit':'Current fit settings; undoable.',
- 'crown-shell':'Create first crown-shell draft (ilk kron kabuğunu oluştur) from placed anatomy and fit settings. Approximate intaglio.',
+ 'crown-shell':'Create the first crown shell from placed anatomy and fit settings. Reversible draft, approximate intaglio.',
  inspection:'Expert visuals; no new QC.',
  'flashlight-on':'Enable light only.',
  'flashlight-off':'Disable light only.',

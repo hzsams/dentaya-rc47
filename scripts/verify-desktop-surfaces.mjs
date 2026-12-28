@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkScanHistory } from './support/scan-history-fixture.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -290,6 +291,7 @@ try {
           await calendar.click();
           await page.waitForFunction(selected=>document.querySelector('input[type=date]')?.value===selected,selected);
         }
+        if (root==='/scans') await checkScanHistory({page,base,backend,evidence,record:tables.scan_sessions[0],id,actor});
         if (root==='/academic') {
           const options=page.locator('.academic-select'), count = await options.count();
           assert.ok(count>=2);

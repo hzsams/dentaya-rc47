@@ -159,6 +159,7 @@ export default function ScansPage() {
     const subject = subjects.find(x => x.id === selectedPatient) ?? null;
     useEffect(() => {
         setScans([]);
+        setSelectedScanId("");
         setViewerScan(null);
         setCompareOpen(false);
         if (!subject) return;
@@ -173,16 +174,23 @@ export default function ScansPage() {
         });
         return () => controller.abort();
     }, [subject]);
-    const filtered = useMemo(() => scans.filter(x => (arch === "all" || x.arch === arch) && (origin === "all" || x.scan_origin === origin)), [scans, arch, origin]);
-    const comparison = useMemo(() => {
-        if (filtered.length < 2)
-            return null;
-        const newest = filtered[0];
-        const older = filtered.find(x => x.arch === newest.arch && x.id !== newest.id) ?? filtered[1];
-        return { newest, older };
-    }, [filtered]);
-    if (loading) return <LoadingExperience title="Tarama verileri yükleniyor…"/>;
+    const filtered = useMemo(() => scans.filter(x => x.patient_id === selectedPatient &&
+        (arch === "all" || x.arch === arch) && (origin === "all" || x.scan_origin === origin)),
+        [scans, selectedPatient, arch, origin]);
     const selectedScan = filtered.find(scan => scan.id === selectedScanId) ?? filtered[0];
+    const comparison = useMemo(() => {
+        if (!selectedScan?.arch || selectedScan.arch === "other") return null;
+        // The query is ordered by capture time descending. Use the preceding
+        // visit for the selected scan, or the following visit for the oldest.
+        const series = filtered.filter(x => x.arch === selectedScan.arch && x.demo_mode === selectedScan.demo_mode);
+        const index = series.indexOf(selectedScan);
+        if (index < 0 || series.length < 2) return null;
+        const newest = series[index + 1] ? selectedScan : series[index - 1];
+        const older = series[index + 1] ?? selectedScan;
+        if (older.id === newest.id) return null;
+        return { newest, older };
+    }, [filtered, selectedScan]);
+    if (loading) return <LoadingExperience title="Tarama verileri yükleniyor…"/>;
     const scanStudioHref = `/scan-studio${selectedPatient ? `?patient=${encodeURIComponent(selectedPatient)}` : ""}`;
     return <UiNode as="main" className="scan-history">
         <WorkspaceLauncher />

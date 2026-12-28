@@ -50,8 +50,12 @@ try {
     });
     // This bridge returns scoped model proposals to the real AYA UI and CAD host.
     // It tests clicked renderer integration; it is not native model inference.
-    const model=window.rc53InspectionModel={calls:[],tool:'inspection',scopeMode:'current',cancels:0,mode:'normal'};
+    const model=window.rc53InspectionModel={calls:[],memoryCalls:[],tool:'inspection',scopeMode:'current',cancels:0,mode:'normal'};
     window.dentayaDesktop={onOpenPreferences:()=>()=>{},localAyaStatus:async()=>({ok:true,models:[{name:'inspection-model-fixture',size:1000}],progress:{running:false,status:'ready',completed:0,total:0}}),localAyaChat:async input=>{
+      if(input.task==='memory'){
+        model.memoryCalls.push(input);
+        return {ok:true,output:'Memory updated',workingMemory:input.workingMemory};
+      }
       model.calls.push(input);
       if(model.mode==='fail')return {ok:false,error:'LOCAL_TIMEOUT'};
       return {ok:true,output:'İnceleme önerisi hazır; işlem yalnız Uygula ile çalışır.',workingMemory:{goal:'Aktif restorasyonu geometriyi değiştirmeden incele',decisions:['Görünüm işlemleri kullanıcı tıklamasıyla çalışır'],openQuestions:[]},proposals:[{tool:model.tool,reason:'Mevcut görünüm için inceleme kontrolü',scope:model.scopeMode==='foreign'?'foreign-project:source:unit':input.cadContext.scope,snapshot:input.cadContext.snapshot}]};
@@ -111,6 +115,8 @@ try {
   };
   await openAya();
   const guidedProposal=await askTool('inspection');
+  await page.waitForFunction(()=>window.rc53InspectionModel.memoryCalls.length>0);
+  assert.ok(await page.evaluate(()=>window.rc53InspectionModel.memoryCalls.every(x=>!x.cadContext&&!x.history?.length)), 'Memory is isolated from live CAD tools and prior turns');
   const guidedContext=await page.evaluate(()=>window.rc53InspectionModel.calls.at(-1).cadContext);
   for(const tool of ['inspection','flashlight-on','flashlight-off'])assert.ok(!guidedContext.availableTools.includes(tool),'The host withholds expert capabilities in guided mode');
   assert.ok(await guidedProposal.getByRole('button').isDisabled());
@@ -185,8 +191,24 @@ try {
   assert.ok(Math.abs(measuredSection.restoration.areaMm2-(await state()).sectionContours.restoration.areaMm2)<1e-6,'The live AYA context receives the actual section result');
   await askTool('inspection');const sectionInput=await page.evaluate(()=>window.rc53InspectionModel.calls.at(-1).cadContext);assert.equal(sectionInput.section.key,measuredSection.key);assert.equal(sectionInput.section.restoration.areaMm2,measuredSection.restoration.areaMm2);
   await page.evaluate(()=>{window.rc53InspectionModel.mode='fail';});
-  await aya.getByRole('textbox',{name:'AYA’ya mesajınız',exact:true}).fill('Bu kesitin gerçek alanını ve uzunluğunu yorumla.');await aya.getByRole('button',{name:'Gönder',exact:true}).click();await aya.getByRole('button',{name:'Gönder',exact:true}).waitFor();
-  const actualReply=aya.locator('.cad-aya-messages article').last();assert.ok((await actualReply.textContent()).includes(String(Number(measuredSection.restoration.areaMm2.toPrecision(6)))+' mm²'),'Core cites the actual measured closed area');assert.doesNotMatch(await actualReply.textContent(),/sadeleştirilmiş/);assert.match(await actualReply.textContent(),/duvar kalınlığı/);assert.equal(await actualReply.locator('[data-proposal-tool]').count(),0,'Interpreting existing contours never proposes or runs a geometry mutation');await assertInspectionPreservesMesh();
+  const query='Bu kesitin gerçek alanını ve uzunluğunu yorumla.';
+  const composer=aya.getByRole('textbox',{name:'AYA’ya mesajınız',exact:true});
+  const send=aya.getByRole('button',{name:'Gönder',exact:true});
+  const source=aya.getByRole('combobox',{name:'Yanıt kaynağı',exact:true});
+  const replies=aya.locator('.cad-aya-messages article');
+  const countBeforeFailure=await replies.count();
+  await composer.fill(query);
+  await send.click();
+  await aya.getByRole('alert').first().waitFor();
+  await send.waitFor();
+  assert.equal(await composer.inputValue(),query,'Model timeout retains the draft');
+  assert.equal(await source.inputValue(),'conversation');
+  assert.equal(await replies.count(),countBeforeFailure+1,'A model error cannot inject a fallback answer');
+  assert.ok((await replies.last().textContent()).includes(query));
+  await source.selectOption('guide');
+  await send.click();
+  await replies.nth(countBeforeFailure+1).waitFor();
+  const actualReply=aya.locator('.cad-aya-messages article').last();assert.ok((await actualReply.textContent()).includes(String(Number(measuredSection.restoration.areaMm2.toPrecision(6)))+' mm²'),'The explicitly selected guide cites the measured closed area');assert.doesNotMatch(await actualReply.textContent(),/sadeleştirilmiş/);assert.match(await actualReply.textContent(),/duvar kalınlığı/);assert.equal(await actualReply.locator('[data-proposal-tool]').count(),0,'Interpreting existing contours never proposes or runs a geometry mutation');await assertInspectionPreservesMesh();
   if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,'RC59_AYA_Section_Evidence.png'),animations:'disabled',style:'nextjs-portal{visibility:hidden!important}'});
   await page.evaluate(()=>{window.rc53InspectionModel.mode='normal';});
 

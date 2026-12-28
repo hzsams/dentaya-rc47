@@ -32,17 +32,26 @@ function modelMessages(messages, structured) {
         // question, after any history from a different snapshot. All fields
         // stay untrusted and token accounting uses this same representation.
         const cad = context?.liveCad;
-        if (!cad || !messages[0].content.startsWith('Türkçe')) return messages;
-        const status = [
+        if (!cad) return messages;
+        const tr = messages[0].content.startsWith('Türkçe');
+        const status = tr ? [
             cad.saveFailed && 'Son kayıt başarısız oldu.',
             cad.saveFailed && cad.localRecoveryReady === true && 'Yerel kurtarma kopyası korunuyor.',
             cad.saveFailed && cad.localRecoveryReady === false && 'Yerel kurtarma doğrulanamadı.',
             cad.isSaving && 'Kayıt sürüyor.',
             !cad.antagonistReady && 'Antagonist yok, kapanış güvenliği belirsiz.',
             cad.report?.wallMethod === 'shell-offset-estimate' && 'Kabuk ofseti bir tahmindir.',
-        ].filter(Boolean).join(' ');
-        const current = {role:'user',content:CONTEXT_MARKER+JSON.stringify({...context, currentStatus:status})};
-        return [messages[0], ...messages.slice(2, -1), current, latest];
+        ].filter(Boolean).join(' ') : '';
+        // The template must end with a single user turn. Two consecutive
+        // turns can cause a small model to echo a stale assistant answer
+        // instead of accounting for the newly committed tool result.
+        const current = [
+            packet.content,
+            status && 'Güncel CAD durumu: ' + status,
+            tr ? 'Şimdiki isteğim:' : 'Current request:',
+            latest.content,
+        ].filter(Boolean).join('\n');
+        return [messages[0], ...messages.slice(2, -1), {role:'user', content:current}];
     }
     if (!context || context.workspaceModule || context.liveCad || context.assistantReply ||
         context.documents?.length || context.catalog?.length || context.dentalFacts?.length ||

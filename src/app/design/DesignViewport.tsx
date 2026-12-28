@@ -24,6 +24,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { devError } from "@/lib/dev-log";
 import { supabase } from "@/lib/supabase";
 import { dy } from "@/app/dentaya-theme";
+import { mountViewportAxes } from "@/lib/viewport-axes";
 import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { nearestPointOnCadMesh } from "@/lib/cad-mesh-bvh";
 import { buildScanSpatialIndex, projectPointToSpatialSurface, type CadSpatialIndex, } from "@/lib/cad-spatial-engine";
@@ -285,7 +286,8 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     const referenceIndexesRef=useRef<Partial<Record<'upper'|'lower',CadSpatialIndex>>>({});
     const frozenUnitsRef=useRef(new Map<string,{mesh:THREE.Mesh;record:CadUnitGeometryState}>());
     const redrawRef = useRef(true);
-    useEffect(() => { redrawRef.current = true; });
+    // UI-only state such as the message composer and save indicator should not
+    // submit every dense layer again. Scene mutators invalidate their own work.
     const peekAllRef=useRef(false),sceneStateKeyRef=useRef(''),sceneCallbackRef=useRef(onSceneStateChange);
     useEffect(()=>{sceneCallbackRef.current=onSceneStateChange;},[onSceneStateChange]);
     const contactColorsRef=useRef<{key:string;index:CadSpatialIndex;colors:Float32Array}|null>(null);
@@ -396,6 +398,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const isSculpt = ["add", "reduce", "smooth", "flatten"].includes(tool);
         if (canvas) {
             canvas.style.cursor = isSculpt ? "none" : tool === "orbit" ? "grab" : "crosshair";
+        }
+        if (!isSculpt && (brushCursorRef.current?.visible || mirrorBrushCursorRef.current?.visible)) {
+            redrawRef.current = true;
         }
         if (brushCursorRef.current && !isSculpt) {
             brushCursorRef.current.visible = false;
@@ -616,6 +621,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             return report;
         },
         toggleBlockoutPreview() {
+            redrawRef.current = true;
             const sourceMesh = sourceMeshRef.current;
             const scene = sceneRef.current;
             if (!sourceMesh || !scene)
@@ -740,6 +746,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             onGeometryCommit?.('Crown Shell temizle');
         },
         repairCrownShell() {
+            redrawRef.current = true;
             const shell = shellMeshRef.current;
             if (!shell) {
                 onStatus?.("Önce Crown Shell oluştur.");
@@ -883,6 +890,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
 
         hostElement.innerHTML = "";
         hostElement.appendChild(renderer.domElement);
+        const orientation = mountViewportAxes(hostElement, 56);
         const controls = new OrbitControls(camera, renderer.domElement);
         controlsRef.current = controls;
         controls.enableDamping = true;
@@ -1036,14 +1044,18 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             hasHoverPoint = true;
             const activeTool = activeStrokeTool ?? toolRef.current;
             const design = designMeshRef.current;
+            if (brushCursor.visible || mirrorBrushCursor.visible) redrawRef.current = true;
             if (!design || !sculptTools.has(activeTool)) {
                 brushCursor.visible = false;
                 mirrorBrushCursor.visible = false;
                 return;
             }
             updateRay(clientX, clientY);
-            if (!design.visible || !layerState(settingsRef.current, "design").visible)
+            if (!design.visible || !layerState(settingsRef.current, "design").visible) {
+                brushCursor.visible = false;
+                mirrorBrushCursor.visible = false;
                 return;
+            }
             const hit = raycaster.intersectObject(design, false)[0];
             if (!hit) {
                 brushCursor.visible = false;
@@ -1058,6 +1070,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             brushCursor.quaternion.setFromUnitVectors(brushCursorZ, brushCursorNormal);
             brushCursor.scale.setScalar(radius);
             brushCursorMaterial.color.setHex(cursorColorForTool(activeTool));
+            redrawRef.current = true;
             brushCursor.visible = true;
             if (!settingsRef.current.symmetry_enabled) {
                 mirrorBrushCursor.visible = false;
@@ -1346,7 +1359,12 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 onStatus?.(`Connector eklendi · ${quality.areaMm2.toFixed(2)} mm² · ${quality.passes ? "QC uygun" : "QC uyarısı"}`);
             }
         }
+        function pointerChangesLight() {
+            const current = settingsRef.current;
+            return current.inspection_flashlight && current.inspection_flashlight_target === 'pointer';
+        }
         function handlePointerMove(event: PointerEvent) {
+            if (pointerChangesLight()) redrawRef.current = true;
             const rect=renderer.domElement.getBoundingClientRect();
             flashlightPointerRef.current=new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
             if (contextStart && Math.hypot(event.clientX - contextStart.x, event.clientY - contextStart.y) >= 5)
@@ -1403,6 +1421,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             stopSculptStroke(event.pointerId);
         }
         function handlePointerLeave() {
+            if (pointerChangesLight() || brushCursor.visible || mirrorBrushCursor.visible) redrawRef.current = true;
             flashlightPointerRef.current=null;
             hasHoverPoint = false;
             if (activeStrokePointerId === null) {
@@ -1455,6 +1474,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         function handleModifierKeyDown(event: KeyboardEvent) {
             if (!["ShiftLeft", "ShiftRight", "AltLeft", "AltRight"].includes(event.code))
                 return;
+            if (!event.repeat && event.code.startsWith("Alt")) redrawRef.current = true;
             if (event.code.startsWith("Alt") && sculptTools.has(toolRef.current))
                 event.preventDefault();
             if(event.code.startsWith("Alt")&&["orbit","measure"].includes(toolRef.current)&&!(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement))peekAllRef.current=true;
@@ -1465,12 +1485,16 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         function handleModifierKeyUp(event: KeyboardEvent) {
             if (!["ShiftLeft", "ShiftRight", "AltLeft", "AltRight"].includes(event.code))
                 return;
-            if(event.code.startsWith("Alt"))peekAllRef.current=false;
+            if(event.code.startsWith("Alt")){
+                if (peekAllRef.current) redrawRef.current = true;
+                peekAllRef.current=false;
+            }
             modifierInvert = event.shiftKey || event.altKey;
             if (hasHoverPoint)
                 updateBrushCursor(lastHoverClientX, lastHoverClientY);
         }
         function handleWindowBlur() {
+            if (peekAllRef.current) redrawRef.current = true;
             peekAllRef.current=false;modifierInvert = false;
             if (activeStrokePointerId !== null)
                 stopSculptStroke(activeStrokePointerId);
@@ -1497,12 +1521,11 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         let animating = false;
         let previousLighting = '';
         const invalidate = () => { redrawRef.current = true; };
-        const events = ['pointermove','pointerdown','pointerup','pointerleave','pointercancel','wheel'] as const;
+        // OrbitControls emits 'change' for actual camera motion. Hovering over
+        // an unlit scan, typing and passive focus changes need no GPU work.
+        const events = ['pointerdown','pointerup','pointercancel','wheel'] as const;
         for (const name of events) renderer.domElement.addEventListener(name, invalidate, true);
         controls.addEventListener('change', invalidate);
-        window.addEventListener('keydown', invalidate);
-        window.addEventListener('keyup', invalidate);
-        window.addEventListener('blur', invalidate);
         function animate() {
             if (document.hidden) {
                 animating = false;
@@ -1536,6 +1559,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             applyLayerDisplay();
             syncInspectionRendering();
             renderer.render(scene, camera);
+            orientation.update(camera);
             frame = requestAnimationFrame(animate);
         }
         function handleVisibilityChange() {
@@ -1565,10 +1589,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             document.removeEventListener("visibilitychange", handleVisibilityChange);
             for (const name of events) renderer.domElement.removeEventListener(name, invalidate, true);
             controls.removeEventListener('change', invalidate);
-            window.removeEventListener('keydown', invalidate);
-            window.removeEventListener('keyup', invalidate);
-            window.removeEventListener('blur', invalidate);
-            cancelAnimationFrame(frame);
+                        cancelAnimationFrame(frame);
             cameraMotionRef.current = null;
             renderer.domElement.removeEventListener('pointerdown', cancelCameraMotion, true);
             renderer.domElement.removeEventListener('wheel', cancelCameraMotion, true);
@@ -1608,6 +1629,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             gridRef.current = null;
             axesRef.current = null;
             controls.dispose();
+            orientation.dispose();
             renderer.dispose();
             renderer.forceContextLoss();
             rendererRef.current = null;
@@ -1630,7 +1652,10 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     useEffect(()=>{
         const previous=sectionEvidenceInputRef.current;
         sectionEvidenceInputRef.current=sectionEvidenceKey?{key:sectionEvidenceKey,sourceIdentity,settings,marginPoints}:null;
-        if(previous?.key!==sectionEvidenceKey||previous?.sourceIdentity!==sourceIdentity)clearSectionEvidence();
+        if(previous?.key!==sectionEvidenceKey||previous?.sourceIdentity!==sourceIdentity){
+            clearSectionEvidence();
+            if (sectionEvidenceKey) redrawRef.current = true;
+        }
         // The renderer reads applied settings/margins and desired origin from refs.
     },[sectionEvidenceKey,sourceIdentity,settings,marginPoints]);
     useEffect(()=>{
@@ -1649,6 +1674,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sourceIdentity]);
     function clearReferences() {
+        redrawRef.current = true;
         referenceSequenceRef.current++;
         for (const mesh of Object.values(referenceMeshesRef.current)) {
             sceneRef.current?.remove(mesh);
@@ -1766,6 +1792,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const sequence = ++loadSequenceRef.current;sourceLoadingRef.current=true;
         unitLoadSequenceRef.current++;
         loadedSourceOriginRef.current=null;clearSectionEvidence();
+        redrawRef.current = true;
         onPerformanceInfo?.(null);
         if(workspaceProjectRef.current===projectId){cacheLiveUnit();if(sourceFingerprintRef.current)sourceCacheRef.current[sourceFingerprintRef.current]={...unitCacheRef.current};}
         else {sourceCacheRef.current={};unitHistoryRef.current.clear();workspaceProjectRef.current=projectId;}
@@ -2476,7 +2503,6 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     }
     return (<UiNode as="div" className="cad-scene-viewport" style={styles.shell}>
       <UiNode as="div" ref={hostRef} style={styles.host}/>
-      <UiNode as="div" style={styles.axis}><UiNode as="span" style={{ color: "#ff7c7c" }}>X</UiNode><UiNode as="span" style={{ color: "#7be38f" }}>Y</UiNode><UiNode as="span" style={{ color: "#77a9ff" }}>Z</UiNode></UiNode>
       {loading && <UiNode as="div" style={styles.overlay}><LoadingExperience compact title="Tarama ve CAD sahnesi hazırlanıyor…"/></UiNode>}
       {!source && !loading && <UiNode data-dy-copy-stack as="div" style={styles.overlay}><UiNode as="strong">Tasarıma başlamak için bir tarama veya model seç.</UiNode><UiNode as="span">Tarama Stüdyosu kayıtları otomatik görünür.</UiNode></UiNode>}
       {error && <UiNode data-dy-copy-stack as="div" style={styles.error}><UiNode as="strong">3D model açılamadı</UiNode><UiNode as="span">{error}</UiNode></UiNode>}
@@ -2580,7 +2606,6 @@ const styles: Record<string, CSSProperties> = {
     shell: { position: "relative", width: "100%", height: "100%", minHeight: 540, overflow: "hidden", background: dy.bg },
     host: { width: "100%", height: "100%" },
     viewportBadge: { position: "absolute", top: 14, left: 14, padding: "7px 10px", borderRadius: 999, background: dy.surface, border: `1px solid ${dy.border}`, color: dy.accent, fontSize: 12, fontWeight: 900, letterSpacing: ".12em", pointerEvents: "none", opacity: .92 },
-    axis: { position: "absolute", right: 13, bottom: 13, display: "flex", gap: 7, padding: "7px 9px", borderRadius: 10, background: dy.surface, fontSize: 12, fontWeight: 900, pointerEvents: "none" },
     overlay: { position: "absolute", inset: 0, display: "grid", placeItems: "center", alignContent: "center", gap: 8, padding: 30, textAlign: "center", background: dy.surface, color: dy.text, opacity: .94 },
     error: { position: "absolute", inset: 20, display: "grid", placeItems: "center", alignContent: "center", gap: 8, padding: 25, borderRadius: 18, background: "rgba(45,14,20,.88)", border: "1px solid rgba(255,120,140,.35)", color: "#ffd0d6", textAlign: "center" },
 };

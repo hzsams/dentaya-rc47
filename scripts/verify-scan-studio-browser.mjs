@@ -223,10 +223,12 @@ try {
   await page.mouse.down();
   await page.mouse.move(archX - archBounds.height * .36, archY - archBounds.height * .14, { steps: 12 });
   await page.mouse.up();
+  await page.waitForFunction(() => +document.querySelector('.scan-canvas canvas')?.dataset.renderedFaces === 905782,
+    undefined, {timeout: 90000});
   const layout = [];
   for (const [width, height] of [[1366, 768], [1600, 900], [1920, 1080], [2560, 1440], [3840, 2160]]) {
     layout.push(await inspectLayout(page, width, height));
-    await page.screenshot({ path: path.join(output, `scan-studio-${width}x${height}.png`), animations: 'disabled', timeout: 35000 });
+    await page.screenshot({ path: path.join(output, `scan-studio-${width}x${height}.png`), animations: 'disabled', timeout: 90000 });
   }
   const zoom = await page.context().newCDPSession(page);
   await zoom.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1.25, mobile: false });
@@ -239,7 +241,14 @@ try {
     await zoom.detach();
   }
 
-  await studio.getByRole('button', { name: 'Dosyayı kaldır', exact: true }).click();
+  // Clearing emulated DPI restores the previous 4K viewport. Wait for the
+  // resized framebuffer before testing removal with the regular controls.
+  await page.setViewportSize({width: 1366, height: 768});
+  await page.waitForFunction(() => {
+    const model = document.querySelector('.scan-canvas canvas');
+    return model && model.width <= 1366 && +model.dataset.renderedFaces === 905782;
+  }, undefined, {timeout: 90000});
+  await studio.getByRole('button', { name: 'Dosyayı kaldır', exact: true }).click({timeout: 60000});
   assert.ok(await save.isDisabled());
   await stage('Alt çene').click();
   await visibleFile(lower.name).waitFor();

@@ -89,11 +89,23 @@ async function hashFile(file){const hash=crypto.createHash('sha256');for await(c
   const model=(await runtime.status()).models[0].name,api=createLocalAya({managed:runtime,fetchImpl:async()=>{throw Error('Native check must use the managed runtime');}});
   if(values['cad-browser']){
    const owner='windows-native-cad';
+   const pending=new Set();
+   const chat=async input=>{
+    const turn=api.chat(input,owner);
+    pending.add(turn);
+    try{return await turn;}finally{pending.delete(turn);}
+   };
    try{
     const {verifyNativeCadBrowser}=await import('./verify-cad-daily-browser.mjs');
-    result.cadBrowser=await verifyNativeCadBrowser({model,status:()=>api.status(),chat:input=>api.chat(input,owner),cancel:requestId=>api.cancel(owner,requestId),screenshotDirectory:values.report?path.dirname(path.resolve(values.report)):undefined});
+    result.cadBrowser=await verifyNativeCadBrowser({model,status:()=>api.status(),chat,cancel:requestId=>api.cancel(owner,requestId),screenshotDirectory:values.report?path.dirname(path.resolve(values.report)):undefined});
     if(result.cadBrowser.calls.some(call=>call.reply?.ok))result.nativeInference=true;
    }catch{result.cadBrowser={pass:false,stage:'startup',error:'CAD_BROWSER_UNAVAILABLE'};}
+   finally{
+    // A failed proposal can close the page during an independent memory
+    // turn. Drain that page's requests before exercising another owner.
+    api.cancel(owner);
+    await Promise.allSettled([...pending]);
+   }
    console.log(JSON.stringify({cadBrowser:result.cadBrowser}));
   }
   async function turn(name,prompt,extra={},group='base'){

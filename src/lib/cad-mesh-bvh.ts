@@ -106,14 +106,7 @@ export function buildCadMeshBvh(
   };
 }
 
-export function nearestPointOnCadMesh(
-  point: THREE.Vector3,
-  bvh: CadMeshBvh,
-  maxDistance = Infinity,
-): CadBvhNearestPoint | null {
-  if (bvh.root < 0 || !bvh.nodes.length) return null;
-
-  const stack = [bvh.root];
+function surfaceScratch() {
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
@@ -129,6 +122,19 @@ export function nearestPointOnCadMesh(
     cp: new THREE.Vector3(),
     edge: new THREE.Vector3(),
   };
+  return {
+    stack: [] as number[], a, b, c, candidate, barycentric, bestPoint, bestBarycentric, closestScratch,
+  };
+}
+
+// Both the interactive picker and the batch comparison use this same
+// point-to-triangle traversal. A long scan can reuse one scratch set.
+function projectToSurface(point: THREE.Vector3, bvh: CadMeshBvh, maxDistance: number,
+    scratch: ReturnType<typeof surfaceScratch>) {
+  if (bvh.root < 0 || !bvh.nodes.length) return null;
+  const { stack, a, b, c, candidate, barycentric, bestPoint, bestBarycentric, closestScratch } = scratch;
+  stack.length = 0;
+  stack.push(bvh.root);
   let bestDistanceSq = Number.isFinite(maxDistance) ? maxDistance * maxDistance : Infinity;
   let bestTriangle = -1;
   let visitedNodes = 0;
@@ -179,8 +185,29 @@ export function nearestPointOnCadMesh(
     }
   }
 
-  if (bestTriangle < 0) return null;
+  return bestTriangle < 0 ? null : { bestTriangle, bestDistanceSq, visitedNodes, testedTriangles };
+}
 
+export function createSurfaceDistanceQuery(bvh: CadMeshBvh) {
+  const scratch = surfaceScratch();
+  return (point: THREE.Vector3, target?: THREE.Vector3, maxDistance = Infinity) => {
+    const result = projectToSurface(point, bvh, maxDistance, scratch);
+    if (!result) return Infinity;
+    target?.copy(scratch.bestPoint);
+    return Math.sqrt(result.bestDistanceSq);
+  };
+}
+
+export function nearestPointOnCadMesh(
+  point: THREE.Vector3,
+  bvh: CadMeshBvh,
+  maxDistance = Infinity,
+): CadBvhNearestPoint | null {
+  const scratch = surfaceScratch();
+  const projection = projectToSurface(point, bvh, maxDistance, scratch);
+  if (!projection) return null;
+  const { a, b, c, bestPoint, bestBarycentric } = scratch;
+  const { bestTriangle, bestDistanceSq, visitedNodes, testedTriangles } = projection;
   const triangleOffset = bestTriangle * 3;
   const ia = bvh.record.triangles[triangleOffset];
   const ib = bvh.record.triangles[triangleOffset + 1];

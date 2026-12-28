@@ -11,7 +11,8 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { devError } from "@/lib/dev-log";
-import { nearestDistanceField, rigidRegisterGeometry } from "@/lib/scan-registration";
+import type { ScanComparison, ScanComparisonInput } from "@/lib/scan-comparison";
+import { prepareScanSurface, scanPreviewDirection, scanSurfaceRecord } from "@/lib/cad-scan-surface";
 import { supabase } from "@/lib/supabase";
 import { dy, useDentayaThemeRuntime } from "@/app/dentaya-theme";
 type Asset = {
@@ -28,21 +29,13 @@ type Props = {
     onClose: () => void;
 };
 type ViewMode = "side" | "overlay" | "heatmap";
-type HeatmapStats = {
-    mean: number;
-    rms: number;
-    p95: number;
-    max: number;
-    scale: number;
-    vertexCount: number;
-    registrationRms: number;
-    registrationPairs: number;
-} | null;
+type HeatmapStats = NonNullable<ScanComparison>["stats"] | null;
 export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
-    const { intlLocale } = useTranslation();
+    const { t: uiText, intlLocale } = useTranslation();
     const dialog = useRecordDialog(true, false, onClose);
     useDentayaThemeRuntime();
     const containerRef = useRef<HTMLDivElement | null>(null);
+    const fitRef = useRef<((side?: boolean) => void) | null>(null);
     const renderRef = useRef<ReturnType<typeof mountScanRenderer> | null>(null);
     const oldMeshRef = useRef<THREE.Mesh | null>(null);
     const newMeshRef = useRef<THREE.Mesh | null>(null);
@@ -55,7 +48,12 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
     const [mode, setMode] = useState<ViewMode>("side");
     const [olderOpacity, setOlderOpacity] = useState(0.38);
     const [autoRotate, setAutoRotate] = useState(false);
+    const [alignmentFailed, setAlignmentFailed] = useState(false);
     const [heatmapStats, setHeatmapStats] = useState<HeatmapStats>(null);
+    const sideBySide = mode === "side";
+    useEffect(() => {
+        if (!loading) fitRef.current?.(sideBySide);
+    }, [sideBySide, loading]);
     useEffect(() => {
         const oldMesh = oldMeshRef.current;
         const newMesh = newMeshRef.current;
@@ -124,7 +122,7 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
         const containerElement: HTMLDivElement = container;
         let cancelled = false;
         const download = new AbortController();
-        let grid: THREE.GridHelper | null = null;
+        let worker: Worker | undefined;
         let renderer: THREE.WebGLRenderer | null = null;
         let controls: OrbitControls | null = null;
         let oldGeometry: THREE.BufferGeometry | null = null;
@@ -159,77 +157,48 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
             }
             throw new Error("3D karşılaştırma şu anda STL ve PLY dosyalarını destekliyor.");
         }
-        function buildRegisteredDeviationMap(oldGeometryInput: THREE.BufferGeometry, newGeometryInput: THREE.BufferGeometry) {
-            const registration = rigidRegisterGeometry(oldGeometryInput, newGeometryInput, 6);
-            if (Number.isFinite(registration.rms) &&
-                registration.pairCount >=
-                    10) {
-                newGeometryInput.applyMatrix4(registration.matrix);
-                newGeometryInput.computeVertexNormals();
-                newGeometryInput.computeBoundingBox();
-                newGeometryInput.computeBoundingSphere();
+        function compare(reference: THREE.BufferGeometry, query: THREE.BufferGeometry) {
+            // Show both surfaces immediately. Keep rendering and navigation
+            // independent of the slower registration and distance calculation.
+            function complete(result: ScanComparison) {
+                worker?.terminate();
+                worker = undefined;
+                if (cancelled) return;
+                if (!result) {
+                    setAlignmentFailed(true);
+                    return;
+                }
+                query.applyMatrix4(new THREE.Matrix4().fromArray(result.transform));
+                query.setAttribute("color", new THREE.BufferAttribute(result.colors, 3));
+                query.computeBoundingSphere();
+                setHeatmapStats(result.stats);
+                renderRef.current?.request();
             }
-            const distances = nearestDistanceField(oldGeometryInput, newGeometryInput);
-            const scratch: number[] = [];
-            let sum = 0;
-            let sumSquares = 0;
-            let max = 0;
-            for (let i = 0; i < distances.length; i++) {
-                const distance = distances[i];
-                scratch.push(distance);
-                sum += distance;
-                sumSquares +=
-                    distance * distance;
-                max =
-                    Math.max(max, distance);
+            try {
+                worker = new Worker(new URL("./scan-comparison.worker.ts", import.meta.url), {type: "module"});
+                worker.onmessage = (event: MessageEvent<ScanComparison>) => complete(event.data);
+                worker.onerror = event => { event.preventDefault(); complete(null); };
+                worker.onmessageerror = () => complete(null);
+                const surface = scanSurfaceRecord(reference);
+                const input: ScanComparisonInput = {
+                    reference: surface.positions,
+                    indices: surface.triangles,
+                    query: scanSurfaceRecord(query).positions,
+                };
+                // Structured clone leaves the visible mesh buffers usable.
+                worker.postMessage(input);
+            } catch (cause) {
+                devError(cause);
+                complete(null);
             }
-            scratch.sort((a, b) => a - b);
-            const p95 = scratch[Math.min(scratch.length - 1, Math.floor(scratch.length *
-                0.95))] ??
-                max ??
-                1;
-            const scale = Math.max(p95, 0.0001);
-            const low = new THREE.Color(0x4a83ff);
-            const mid = new THREE.Color(0x6de2cf);
-            const high = new THREE.Color(0xff667a);
-            const colors = new Float32Array(distances.length * 3);
-            for (let i = 0; i < distances.length; i++) {
-                const normalized = Math.min(1, distances[i] /
-                    scale);
-                const color = normalized <= 0.5
-                    ? low
-                        .clone()
-                        .lerp(mid, normalized /
-                        0.5)
-                    : mid
-                        .clone()
-                        .lerp(high, (normalized -
-                        0.5) /
-                        0.5);
-                colors[i * 3] =
-                    color.r;
-                colors[i * 3 + 1] = color.g;
-                colors[i * 3 + 2] = color.b;
-            }
-            newGeometryInput.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-            setHeatmapStats({
-                mean: sum /
-                    Math.max(distances.length, 1),
-                rms: Math.sqrt(sumSquares /
-                    Math.max(distances.length, 1)),
-                p95,
-                max,
-                scale,
-                vertexCount: distances.length,
-                registrationRms: registration.rms,
-                registrationPairs: registration.pairCount,
-            });
         }
         async function initialize() {
             try {
                 setLoading(true);
                 setError("");
                 setHeatmapStats(null);
+                setMode("side");
+                setAlignmentFailed(false);
                 const [oldBuffer, newBuffer] = await Promise.all([
                     getBytes(older),
                     getBytes(newer),
@@ -238,19 +207,18 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                     return;
                 oldGeometry = parseGeometry(oldBuffer, older.path);
                 newGeometry = parseGeometry(newBuffer, newer.path);
-                oldGeometry.computeVertexNormals();
-                newGeometry.computeVertexNormals();
+                const oldFaces = prepareScanSurface(oldGeometry);
+                const newFaces = prepareScanSurface(newGeometry);
                 oldGeometry.center();
                 newGeometry.center();
                 oldGeometry.computeBoundingSphere();
                 newGeometry.computeBoundingSphere();
-                buildRegisteredDeviationMap(oldGeometry, newGeometry);
                 const oldRadius = oldGeometry.boundingSphere?.radius || 50;
                 const newRadius = newGeometry.boundingSphere?.radius || 50;
                 const radius = Math.max(oldRadius, newRadius);
-                offsetRef.current = radius * 1.45;
+                offsetRef.current = radius * 1.09;
                 const scene = new THREE.Scene();
-                scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-bg").trim() || "#07111d");
+                scene.background = new THREE.Color("#4c5865");
                 const camera = new THREE.PerspectiveCamera(42, 1, Math.max(radius / 100, 0.01), Math.max(radius * 120, 1000));
                 renderer = new THREE.WebGLRenderer({
                     antialias: true,
@@ -260,6 +228,7 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                 renderer.toneMapping = THREE.ACESFilmicToneMapping;
                 renderer.toneMappingExposure = 1.08;
                 containerElement.innerHTML = "";
+                renderer.domElement.dataset.scanTriangles = String(oldFaces + newFaces);
                 containerElement.appendChild(renderer.domElement);
                 oldMaterial = new THREE.MeshStandardMaterial({
                     color: 0x91a9ff,
@@ -294,10 +263,11 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                 const fill = new THREE.DirectionalLight(0x8da8ff, 1.4);
                 fill.position.set(3, -4, -2);
                 scene.add(fill);
-                grid = new THREE.GridHelper(radius * 8, 32, new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-border").trim() || "#285465"), new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-surface2").trim() || "#142936"));
-                grid.position.y = -radius * 1.22;
-                scene.add(grid);
-                camera.position.set(radius * 3.7, radius * 2.0, radius * 4.3);
+                const preview = scanPreviewDirection(oldGeometry) ?? new THREE.Vector3(0, .35, 1);
+                const side = preview.clone().setX(0);
+                if (side.lengthSq() < .01) side.set(0, .35, 1);
+                camera.position.copy(side.normalize()).multiplyScalar(radius * 3.5);
+                fitRef.current = split => renderRef.current?.fit(split ? side : preview, radius, split ? offsetRef.current : 0);
                 controls = new OrbitControls(camera, renderer.domElement);
                 controls.enableDamping = true;
                 controls.dampingFactor = 0.08;
@@ -309,11 +279,12 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                 controls.update();
                 controlsRef.current = controls;
                 const handleThemeChange = () => {
-                    scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-bg").trim() || "#07111d");
+                    scene.background = new THREE.Color("#4c5865");
                     rim.color = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--dy-accent").trim() || "#6de2cf");
                 };
                 renderRef.current = mountScanRenderer(containerElement, renderer, controls, scene, camera, handleThemeChange);
                 setLoading(false);
+                compare(oldGeometry, newGeometry);
             }
             catch (err) {
                 if (cancelled) return;
@@ -328,9 +299,10 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
         return () => {
             cancelled = true;
             download.abort();
+            worker?.terminate();
             renderRef.current?.dispose();
             renderRef.current = null;
-            grid?.dispose();
+            fitRef.current = null;
             controls?.dispose();
             oldGeometry?.dispose();
             newGeometry?.dispose();
@@ -395,16 +367,19 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
           </UiNode>
 
           <UiNode as="div" className="scan-compare-actions" style={actions}>
-            <UiNode as="button" type="button" style={mode === "side" ? activeButton : button} onClick={() => setMode("side")}>
+            <UiNode as="button" type="button" disabled={loading || Boolean(error)} style={button} onClick={() => fitRef.current?.(sideBySide)}>
+              {uiText("Ekrana sığdır")}
+            </UiNode>
+            <UiNode as="button" type="button" aria-pressed={mode === "side"} style={mode === "side" ? activeButton : button} onClick={() => setMode("side")}>
               Yan Yana
             </UiNode>
-            <UiNode as="button" type="button" style={mode === "overlay" ? activeButton : button} onClick={() => setMode("overlay")}>
+            <UiNode as="button" type="button" aria-pressed={mode === "overlay"} disabled={!heatmapStats} style={mode === "overlay" ? activeButton : button} onClick={() => setMode("overlay")}>
               Üst Üste
             </UiNode>
-            <UiNode as="button" type="button" style={mode === "heatmap" ? heatmapActiveButton : button} onClick={() => setMode("heatmap")}>
+            <UiNode as="button" type="button" aria-pressed={mode === "heatmap"} disabled={!heatmapStats} style={mode === "heatmap" ? activeButton : button} onClick={() => setMode("heatmap")}>
               Fark Haritası
             </UiNode>
-            <UiNode as="button" type="button" style={button} onClick={() => setAutoRotate((value) => !value)}>
+            <UiNode as="button" type="button" aria-pressed={autoRotate} style={autoRotate ? activeButton : button} onClick={() => setAutoRotate((value) => !value)}>
               {autoRotate ? "Dönüşü Durdur" : "Otomatik Döndür"}
             </UiNode>
             <UiNode as="button" type="button" style={closeButton} onClick={onClose}>
@@ -413,6 +388,9 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
           </UiNode>
         </UiNode>
 
+        {!loading && !error && !heatmapStats && <UiNode as="div" role="status" className="scan-compare-info" style={infoRow}>
+            {alignmentFailed ? uiText("Karşılaştırma açılamadı") : uiText("İki tarama hazırlanıyor…")}
+          </UiNode>}
         {mode === "overlay" && (<UiNode as="div" className="scan-compare-info" style={infoRow}>
             <UiNode as="span">Önceki tarama görünürlüğü</UiNode>
             <UiNode as="input" aria-label="Önceki tarama görünürlüğü" type="range" min="0.1" max="0.8" step="0.05" value={olderOpacity} onChange={(event) => setOlderOpacity(Number(event.target.value))} style={{ width: 190 }}/>
@@ -439,7 +417,7 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
               </UiNode>)}
 
             <UiNode as="span" style={warning}>
-              Rigid ICP/Horn hizalama + örneklenmiş en yakın yüzey noktası mesafesi kullanır. Bu hâlâ klinik olarak valide edilmiş registrasyon veya longitudinal ölçüm değildir.
+              {uiText("Görsel hizalama önizlemesidir; klinik yüzey registrasyonu değildir.")}
             </UiNode>
           </UiNode>)}
 
@@ -484,51 +462,37 @@ function fmtDate(value: string, localeTag: string = "tr-TR") {
     }
 }
 const overlay: CSSProperties = {
-    position: "fixed",
-    inset: 0,
-    zIndex: 10000,
-    padding: 16,
-    display: "grid",
-    placeItems: "center",
-    background: "rgba(2,7,12,.92)",
-    backdropFilter: "blur(12px)",
+    position: "fixed", inset: 0, zIndex: 10000, background: dy.bg,
 };
 const modal: CSSProperties = {
-    width: "min(1380px,98vw)",
-    height: "min(900px,96vh)",
-    display: "grid",
-    gridTemplateRows: "auto auto 1fr auto",
-    overflow: "hidden",
-    borderRadius: 24,
-    border: `1px solid ${dy.border}`,
-    background: dy.bg,
-    color: dy.text,
-    boxShadow: "0 40px 130px rgba(0,0,0,.76)",
+    width: "100%", height: "100%", display: "grid", minWidth: 0, minHeight: 0,
+    overflow: "hidden", background: dy.bg, color: dy.text,
+    gridTemplateRows: "auto auto minmax(0,1fr) auto",
 };
 const header: CSSProperties = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
     gap: 18,
-    padding: "17px 19px",
+    padding: "8px 12px",
     borderBottom: `1px solid ${dy.border}`,
 };
 const eyebrow: CSSProperties = {
     margin: "0 0 6px",
     color: dy.accent,
     fontSize: 13,
-    fontWeight: 850,
-    letterSpacing: ".16em",
+    fontWeight: 650,
+    letterSpacing: ".03em",
 };
 const title: CSSProperties = {
     margin: 0,
-    fontSize: 24,
+    fontSize: 16,
 };
 const legend: CSSProperties = {
     display: "flex",
     gap: 13,
     flexWrap: "wrap",
-    marginTop: 9,
+    marginTop: 4,
     color: dy.muted,
     fontSize: 13,
 };
@@ -540,7 +504,7 @@ const legendItem: CSSProperties = {
 const dot: CSSProperties = {
     width: 9,
     height: 9,
-    borderRadius: 999,
+    borderRadius: 3,
     display: "inline-block",
 };
 const actions: CSSProperties = {
@@ -550,14 +514,14 @@ const actions: CSSProperties = {
     gap: 7,
 };
 const button: CSSProperties = {
-    minHeight: 38,
+    minHeight: 31,
     padding: "0 11px",
-    borderRadius: 11,
+    borderRadius: 3,
     border: `1px solid ${dy.border}`,
     background: dy.surface2,
     color: dy.text,
     cursor: "pointer",
-    fontWeight: 760,
+    fontWeight: 600,
 };
 const activeButton: CSSProperties = {
     ...button,
@@ -565,16 +529,10 @@ const activeButton: CSSProperties = {
     color: dy.accent,
     borderColor: dy.accent,
 };
-const heatmapActiveButton: CSSProperties = {
-    ...button,
-    background: "rgba(255,102,122,.12)",
-    color: "#ff9baa",
-    borderColor: "#ff667a",
-};
 const closeButton: CSSProperties = {
     ...button,
-    background: "rgba(239,91,109,.12)",
-    color: "#ff9baa",
+    background: dy.surface,
+    color: dy.text,
 };
 const infoRow: CSSProperties = {
     minHeight: 46,
@@ -603,7 +561,7 @@ const heatmapLabel: CSSProperties = {
 const heatmapBar: CSSProperties = {
     width: 150,
     height: 10,
-    borderRadius: 999,
+    borderRadius: 3,
     background: "linear-gradient(90deg,#4a83ff 0%,#6de2cf 50%,#ff667a 100%)",
     border: "1px solid rgba(255,255,255,.14)",
 };
@@ -616,10 +574,11 @@ const heatmapStatsStyle: CSSProperties = {
 };
 const warning: CSSProperties = {
     marginLeft: "auto",
-    color: "#eed690",
+    color: dy.text,
     maxWidth: 520,
 };
 const viewerShell: CSSProperties = {
+    gridRow: 3,
     position: "relative",
     minHeight: 0,
     background: dy.bg,
@@ -627,7 +586,7 @@ const viewerShell: CSSProperties = {
 const viewer: CSSProperties = {
     width: "100%",
     height: "100%",
-    minHeight: 450,
+    minHeight: 0,
 };
 const loadingLayer: CSSProperties = {
     position: "absolute",
@@ -651,10 +610,11 @@ const errorLayer: CSSProperties = {
 };
 const viewerHint: CSSProperties = {
     position: "absolute",
-    right: 14,
+    left: 12,
+    pointerEvents: "none",
     bottom: 14,
     padding: "6px 9px",
-    borderRadius: 999,
+    borderRadius: 3,
     background: dy.surface,
     border: `1px solid ${dy.border}`,
     color: dy.muted,
@@ -664,7 +624,7 @@ const footer: CSSProperties = {
     display: "flex",
     justifyContent: "space-between",
     gap: 15,
-    padding: "10px 17px",
+    padding: "5px 11px",
     borderTop: `1px solid ${dy.border}`,
     fontSize: 13,
 };

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { buildCadMeshBvh, createSurfaceDistanceQuery } from "./cad-mesh-bvh";
+import { scanSurfaceRecord } from "./cad-scan-surface";
 
 export type RegistrationResult = {
   matrix: THREE.Matrix4;
@@ -6,234 +8,64 @@ export type RegistrationResult = {
   pairCount: number;
 };
 
-type Hash = {
-  map: Map<string, THREE.Vector3[]>;
-  cell: number;
-};
+export function scanSurfaceQuery(reference: THREE.BufferGeometry) {
+  if (!reference.hasAttribute("normal")) reference.computeVertexNormals();
+  const record = scanSurfaceRecord(reference);
+  if (!record.triangleCount) throw Error("Tarama yüzeyi hazır değil.");
+  return createSurfaceDistanceQuery(buildCadMeshBvh(record, { split: "midpoint", leafSize: 16 }));
+}
 
+// ICP estimates a rigid preview from a bounded set of moving points. Every
+// match searches the complete reference surface. Report the residual of the
+// returned transform, including a final pass after the last adjustment.
 export function rigidRegisterGeometry(
   reference: THREE.BufferGeometry,
   moving: THREE.BufferGeometry,
-  iterations = 5
+  iterations = 5,
+  project = scanSurfaceQuery(reference),
 ): RegistrationResult {
-  const referencePoints =
-    sampleGeometry(
-      reference,
-      3500
-    );
-
-  const movingPoints =
-    sampleGeometry(
-      moving,
-      3500
-    );
-
-  if (
-    referencePoints.length < 12 ||
-    movingPoints.length < 12
-  ) {
-    return {
-      matrix:
-        new THREE.Matrix4(),
-      rms: Infinity,
-      pairCount: 0,
-    };
-  }
-
-  const box =
-    new THREE.Box3().setFromPoints(
-      referencePoints
-    );
-
-  const size =
-    new THREE.Vector3();
-
-  box.getSize(size);
-
-  const cell =
-    Math.max(
-      size.length() /
-        80,
-      0.35
-    );
-
-  const hash =
-    buildHash(
-      referencePoints,
-      cell
-    );
-
-  let transform =
-    new THREE.Matrix4();
-
-  let rms =
-    Infinity;
-
-  let pairCount =
-    0;
-
-  for (
-    let iteration = 0;
-    iteration < iterations;
-    iteration++
-  ) {
-    const source:
-      THREE.Vector3[] = [];
-
-    const target:
-      THREE.Vector3[] = [];
-
+  const movingPoints = sampleGeometry(moving, 3500);
+  const bounds = new THREE.Box3().setFromBufferAttribute(reference.getAttribute("position") as THREE.BufferAttribute);
+  const maxDistance = Math.max(bounds.getSize(new THREE.Vector3()).length() * 0.12, 2);
+  let matrix = new THREE.Matrix4();
+  const current = new THREE.Vector3();
+  const count = Number.isFinite(iterations) ? Math.max(0, Math.floor(iterations)) : 5;
+  for (let pass = 0; ; pass++) {
+    const source: THREE.Vector3[] = [];
+    const target: THREE.Vector3[] = [];
     let squared = 0;
-
-    for (
-      const original of
-        movingPoints
-    ) {
-      const current =
-        original
-          .clone()
-          .applyMatrix4(
-            transform
-          );
-
-      const nearest =
-        nearestPoint(
-          current,
-          hash
-        );
-
-      if (!nearest) {
-        continue;
-      }
-
-      const distance =
-        current.distanceTo(
-          nearest
-        );
-
-      const maxDistance =
-        Math.max(
-          size.length() *
-            0.12,
-          2
-        );
-
-      if (
-        distance >
-        maxDistance
-      ) {
-        continue;
-      }
-
-      source.push(
-        original
-      );
-
-      target.push(
-        nearest
-      );
-
-      squared +=
-        distance *
-        distance;
+    for (const original of movingPoints) {
+      const nearest = new THREE.Vector3();
+      const distance = project(current.copy(original).applyMatrix4(matrix), nearest, maxDistance);
+      if (!Number.isFinite(distance)) continue;
+      source.push(original);
+      target.push(nearest);
+      squared += distance * distance;
     }
-
-    if (
-      source.length < 10
-    ) {
-      break;
-    }
-
-    pairCount =
-      source.length;
-
-    rms =
-      Math.sqrt(
-        squared /
-          source.length
-      );
-
-    transform =
-      solveRigidHorn(
-        source,
-        target
-      );
+    if (source.length < 10) return { matrix: new THREE.Matrix4(), rms: Infinity, pairCount: 0 };
+    const rms = Math.sqrt(squared / source.length);
+    if (pass === count || rms < 1e-7) return { matrix, rms, pairCount: source.length };
+    matrix = solveRigidHorn(source, target);
   }
-
-  return {
-    matrix: transform,
-    rms,
-    pairCount,
-  };
 }
 
+// Unsigned distances are measured from every query vertex to actual triangles.
+// A failed projection cannot stand in for a measured zero.
 export function nearestDistanceField(
   reference: THREE.BufferGeometry,
-  query: THREE.BufferGeometry
+  query: THREE.BufferGeometry,
+  project = scanSurfaceQuery(reference),
+  transform?: THREE.Matrix4,
 ) {
-  const referencePoints =
-    sampleGeometry(
-      reference,
-      45_000
-    );
-
-  const queryPosition =
-    query.getAttribute(
-      "position"
-    ) as THREE.BufferAttribute;
-
-  const box =
-    new THREE.Box3().setFromPoints(
-      referencePoints
-    );
-
-  const size =
-    new THREE.Vector3();
-
-  box.getSize(size);
-
-  const hash =
-    buildHash(
-      referencePoints,
-      Math.max(
-        size.length() /
-          100,
-        0.25
-      )
-    );
-
-  const distances =
-    new Float32Array(
-      queryPosition.count
-    );
-
-  for (
-    let i = 0;
-    i <
-    queryPosition.count;
-    i++
-  ) {
-    const point =
-      new THREE.Vector3(
-        queryPosition.getX(i),
-        queryPosition.getY(i),
-        queryPosition.getZ(i)
-      );
-
-    const nearest =
-      nearestPoint(
-        point,
-        hash
-      );
-
-    distances[i] =
-      nearest
-        ? point.distanceTo(
-            nearest
-          )
-        : 0;
+  const positions = query.getAttribute("position");
+  const distances = new Float32Array(positions.count);
+  const point = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    point.fromBufferAttribute(positions, i);
+    if (transform) point.applyMatrix4(transform);
+    distances[i] = project(point);
+    if (!Number.isFinite(distances[i])) throw Error("Tarama yüzeyi hazır değil.");
   }
-
   return distances;
 }
 
@@ -273,165 +105,6 @@ function sampleGeometry(
   }
 
   return points;
-}
-
-function buildHash(
-  points: THREE.Vector3[],
-  cell: number
-): Hash {
-  const map =
-    new Map<
-      string,
-      THREE.Vector3[]
-    >();
-
-  for (
-    const point of points
-  ) {
-    const key =
-      pointKey(
-        point,
-        cell
-      );
-
-    const bucket =
-      map.get(key);
-
-    if (bucket) {
-      bucket.push(
-        point
-      );
-    } else {
-      map.set(
-        key,
-        [point]
-      );
-    }
-  }
-
-  return {
-    map,
-    cell,
-  };
-}
-
-function nearestPoint(
-  point: THREE.Vector3,
-  hash: Hash
-) {
-  const cx =
-    Math.floor(
-      point.x /
-        hash.cell
-    );
-
-  const cy =
-    Math.floor(
-      point.y /
-        hash.cell
-    );
-
-  const cz =
-    Math.floor(
-      point.z /
-        hash.cell
-    );
-
-  let nearest:
-    THREE.Vector3 | null =
-    null;
-
-  let best =
-    Infinity;
-
-  for (
-    let radius = 0;
-    radius <= 6;
-    radius++
-  ) {
-    let found =
-      false;
-
-    for (
-      let x = cx - radius;
-      x <= cx + radius;
-      x++
-    ) {
-      for (
-        let y = cy - radius;
-        y <= cy + radius;
-        y++
-      ) {
-        for (
-          let z = cz - radius;
-          z <= cz + radius;
-          z++
-        ) {
-          if (
-            radius > 0 &&
-            x > cx - radius &&
-            x < cx + radius &&
-            y > cy - radius &&
-            y < cy + radius &&
-            z > cz - radius &&
-            z < cz + radius
-          ) {
-            continue;
-          }
-
-          const bucket =
-            hash.map.get(
-              `${x}:${y}:${z}`
-            );
-
-          if (!bucket) {
-            continue;
-          }
-
-          found = true;
-
-          for (
-            const candidate of
-              bucket
-          ) {
-            const d =
-              point.distanceToSquared(
-                candidate
-              );
-
-            if (d < best) {
-              best = d;
-              nearest =
-                candidate;
-            }
-          }
-        }
-      }
-    }
-
-    if (found) {
-      break;
-    }
-  }
-
-  return nearest;
-}
-
-function pointKey(
-  point: THREE.Vector3,
-  cell: number
-) {
-  return [
-    Math.floor(
-      point.x / cell
-    ),
-    Math.floor(
-      point.y / cell
-    ),
-    Math.floor(
-      point.z / cell
-    ),
-  ].join(":");
 }
 
 function solveRigidHorn(
