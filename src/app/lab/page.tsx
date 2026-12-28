@@ -1,4 +1,5 @@
 'use client';
+import { tableRowNavigation } from '@/lib/table-row-navigation';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import type {RealtimeChannel} from '@supabase/supabase-js';
@@ -107,12 +108,12 @@ export default function LaboratoryWorkspacePage(){
        <UiNode as="th" scope="col">{copy.due}</UiNode>
        <UiNode as="th" scope="col">{copy.action}</UiNode>
       </UiNode></UiNode>
-      <UiNode as="tbody">{rows.map(item => {
+      <UiNode as="tbody">{rows.map((item, index) => {
        const action = labNextAction(item);
        const late = item.due_date && item.due_date < localDay() && !['delivered','cancelled'].includes(item.status);
        return <UiNode as="tr" key={item.id} data-lab-case={item.id} data-selected={selected?.id === item.id}>
         <UiNode as="td">
-         <UiNode as="button" className="lab-queue-case" type="button" aria-pressed={selected?.id === item.id} onClick={() => setSelectedCaseId(item.id)}>
+         <UiNode as="button" className="lab-queue-case" type="button" aria-pressed={selected?.id === item.id} {...tableRowNavigation(rows, index, selected?.id, setSelectedCaseId)} onClick={() => setSelectedCaseId(item.id)}>
           <UiNode as="strong"><UserText>{item.case_number}</UserText></UiNode>
           <UiNode as="small"><UserText>{item.patient_reference || '—'}</UserText></UiNode>
          </UiNode>

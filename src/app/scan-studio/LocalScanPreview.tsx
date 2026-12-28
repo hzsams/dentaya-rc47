@@ -8,6 +8,7 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mountViewportAxes } from "@/lib/viewport-axes";
+import { frameScanCamera } from "@/lib/scan-camera";
 import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { analyzeMeshGeometry, type MeshIntakeStatus, type MeshTopologyMode } from "@/lib/mesh-quality";
 
@@ -75,14 +76,19 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
         let material: THREE.MeshStandardMaterial | null = null;
         let renderFrame = 0;
         let active = true;
+        let manualView = false;
+        const onInput = () => { manualView = true; };
+        controls.addEventListener("start", onInput);
 
         function resize() {
             const width = host!.clientWidth || 1;
             const height = host!.clientHeight || 1;
             renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75, Math.sqrt(5_500_000 / (width * height))));
             renderer.setSize(width, height, false);
+            const changed = camera.aspect !== width / height;
             camera.aspect = width / height;
             camera.updateProjectionMatrix();
+            if (changed && !manualView) fitRef.current?.(viewRef.current);
             requestRender();
         }
         resize();
@@ -124,19 +130,13 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
                 material = new THREE.MeshStandardMaterial({ color: vertexColors ? 0xffffff : 0xd8d1c5,
                     roughness: .82, side: THREE.DoubleSide, vertexColors, wireframe: wireframeRef.current });
                 materialRef.current = material;
-                scene.add(new THREE.Mesh(geometry, material));
-                const radius = geometry.boundingSphere?.radius || 10;
+                const mesh = new THREE.Mesh(geometry, material);
+                scene.add(mesh);
                 const preview = scanPreviewDirection(geometry);
                 fitRef.current = view => {
-                    const ratio = Math.min(camera.aspect, 1);
-                    const distance = radius * 1.1 / Math.sin(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * ratio));
-                    if (view === "iso" && preview) camera.position.copy(preview);
-                    else camera.position.set(...scanDirections[view]);
-                    camera.position.setLength(distance);
-                    camera.near = Math.max(radius / 1000, .001);
-                    camera.far = Math.max(distance * 12, 100);
-                    camera.updateProjectionMatrix();
-                    controls.target.set(0, 0, 0);
+                    manualView = false;
+                    const direction = view === "iso" && preview ? preview : new THREE.Vector3(...scanDirections[view]);
+                    frameScanCamera(camera, controls.target, direction, [mesh]);
                     controls.update();
                     requestRender();
                 };
@@ -173,6 +173,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
             cancelAnimationFrame(renderFrame);
             observer.disconnect();
             controls.removeEventListener("change", requestRender);
+            controls.removeEventListener("start", onInput);
             controls.dispose();
             geometry?.dispose();
             material?.dispose();

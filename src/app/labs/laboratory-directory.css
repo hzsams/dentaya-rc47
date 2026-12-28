@@ -99,10 +99,11 @@
 .lab-directory-properties dd { overflow-wrap:anywhere }
 .lab-directory-properties footer { padding:10px 12px }
 .lab-directory-properties footer button { cursor:pointer }
+.lab-directory-error button { padding:4px 12px; border:1px solid currentColor; color:inherit; background:transparent; cursor:pointer }
 .lab-directory-properties footer button:disabled { opacity:.55; cursor:progress }
 .lab-directory-empty,
 .lab-directory-error { padding:9px 12px; color:var(--dy-muted) }
-.lab-directory-error { border-bottom:1px solid var(--dy-border); color:light-dark(#8c2323,#ffacac) }
+.lab-directory-error { display:flex; gap:12px; align-items:center; border-bottom:1px solid var(--dy-border); color:light-dark(#8c2323,#ffacac) }
 .lab-directory-footer {
   display:flex;
   flex-wrap:wrap;

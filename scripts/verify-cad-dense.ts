@@ -7,7 +7,44 @@ import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { buildScanSpatialIndex } from "@/lib/cad-spatial-engine";
 import { nearestPointOnCadMesh } from "@/lib/cad-mesh-bvh";
+import { frameScanCamera } from "@/lib/scan-camera";
 import { cadSectionContours } from "@/lib/cad-section-engine";
+
+function verifyScanFrame(geometry: THREE.BufferGeometry, preview: THREE.Vector3) {
+  const cam = new THREE.PerspectiveCamera(42, 1, .01, 5000);
+  const target = new THREE.Vector3();
+  const scan = new THREE.Mesh(geometry), comparison = new THREE.Mesh(geometry);
+  comparison.position.set(67, 2, -3);
+  comparison.rotateZ(.12);
+  const point = new THREE.Vector3();
+  const attribute = geometry.getAttribute('position');
+  const frames = [];
+  for (const [width, height, pair] of [[1610,910,false],[360,700,false],[1920,900,true]] as const) {
+    cam.aspect = width / height;
+    cam.up.set(0, pair ? 1 : 0, pair ? 0 : 1);
+    const meshes = pair ? [scan, comparison] : [scan];
+    assert.ok(frameScanCamera(cam,target,preview,meshes));
+    let max = 0;
+    for (const mesh of meshes) {
+      const projection = cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse).multiply(mesh.matrixWorld);
+      for (let v = 0; v < attribute.count; v++) {
+        point.fromBufferAttribute(attribute, v).applyMatrix4(projection);
+        max = Math.max(max, Math.abs(point.x), Math.abs(point.y));
+        if (!(point.z >= -1 && point.z <= 1)) assert.fail('Near/far plane clips scan vertex '+v);
+      }
+    }
+    assert.ok(Math.abs(max - .86) < 1e-5,'All vertices fit, including a rotated and offset pair');
+    frames.push({width,height,pair,vertices:attribute.count*meshes.length,ndcMax:Number(max.toFixed(4))});
+  }
+  const saved = cam.position.clone();
+  assert.equal(frameScanCamera(cam,target,preview,[]),false);
+  assert.equal(frameScanCamera(cam,target,new THREE.Vector3(),[scan]),false);
+  assert.ok(saved.equals(cam.position));
+  assert.ok(comparison.position.equals(new THREE.Vector3(67,2,-3)));
+  scan.material.dispose();
+  comparison.material.dispose();
+  return frames;
+}
 
 function exercise(id: string) {
   const started = performance.now();
@@ -34,6 +71,7 @@ function exercise(id: string) {
   assert.ok(preview && preview.z * (["605", "608"].includes(id) ? -1 : 1) > .8, "Frame the relief, not the base: " + id);
   const center = geometry.boundingBox!.getCenter(new THREE.Vector3());
   geometry.translate(-center.x, -center.y, -center.z);
+  const frames = verifyScanFrame(geometry, preview);
   const { bvh, meshRecord } = buildScanSpatialIndex(geometry);
   assert.equal(meshRecord.positions, positions.array);
   assert.equal(meshRecord.triangles, indices.array);
@@ -63,7 +101,7 @@ function exercise(id: string) {
   assert.ok(bufferBytes < count * 3 * 3 * 4 * 2, 'Indexed mesh smaller than raw STL position + normal buffers');
   const result = {
     id, count, vertices: positions.count, bvhTriangles: bvh.triangleOrder.length, bvhNodes: bvh.nodes.length,
-    sectionSegments:section.segmentCount, preview: preview.toArray(), bufferBytes, rssBytes:process.memoryUsage().rss,
+    sectionSegments:section.segmentCount, frames, preview: preview.toArray(), bufferBytes, rssBytes:process.memoryUsage().rss,
     arrayBufferBytes: process.memoryUsage().arrayBuffers, peakRssKiB:process.resourceUsage().maxRSS,
     milliseconds: Math.round(performance.now() - started),
   };

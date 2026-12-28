@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { tableRowNavigation } from '@/lib/table-row-navigation';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from '@/lib/i18n/UiLink';
 import UiNode from '@/lib/i18n/UiNode';
 import UserText from '@/lib/i18n/UserText';
@@ -137,16 +138,6 @@ function JobRegister({ laboratoryId }: { laboratoryId: string }) {
         </UiNode>;
     }
 
-    function moveRow(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-        const next = event.key === 'ArrowDown' ? index + 1 : event.key === 'ArrowUp' ? index - 1
-            : event.key === 'Home' ? 0 : event.key === 'End' ? jobs.length - 1 : null;
-        if (next === null) return;
-        event.preventDefault();
-        if (!jobs[next]) return;
-        setSelection(jobs[next].id);
-        event.currentTarget.closest('tbody')?.querySelectorAll<HTMLButtonElement>('.cad-job-select')[next]?.focus();
-    }
-
     function chooseView(next: JobView) {
         setView(next);
         setPage(0);
@@ -192,7 +183,7 @@ function JobRegister({ laboratoryId }: { laboratoryId: string }) {
                             return <UiNode as="tr" key={job.id} data-selected={selected?.id === job.id}
                                 onClick={() => setSelection(job.id)}>
                                 <UiNode as="td"><UiNode as="button" type="button" className="cad-job-select" aria-pressed={selected?.id === job.id}
-                                    onKeyDown={event => moveRow(event,index)}><UserText>{job.case_number}</UserText></UiNode>
+                                    {...tableRowNavigation(jobs, index, selected?.id, setSelection)}><UserText>{job.case_number}</UserText></UiNode>
                                     {job.patient_reference && <UiNode as="small"><UserText>{job.patient_reference}</UserText></UiNode>}
                                 </UiNode>
                                 <UiNode as="td"><UserText>{job.title}</UserText></UiNode>

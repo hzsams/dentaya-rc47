@@ -6,6 +6,7 @@ import { analyzeCadMesh, type CadMeshQcReport } from "@/lib/cad-mesh-qc";
 
 export type CrownShellParameters = {
   wallThicknessMm: number;
+  minimumThicknessMm?: number;
   cervicalCutRatio: number;
   innerFitBlend: number;
   cementGapMm: number;
@@ -23,6 +24,8 @@ export type CrownShellReport = {
   boundaryEdgeCountBeforeStitch: number;
   fittedInnerVertices: number;
   averageFitGapMm: number;
+  /** Newly generated shells only. Older projects retain their recorded geometry. */
+  shellOffsetMm?: number;
   minimumWallEstimateMm: number;
   maximumWallEstimateMm: number;
   qc: CadMeshQcReport;
@@ -51,7 +54,7 @@ export function buildCrownShell(
   sourceIndex: CadSpatialIndex | null,
   params: CrownShellParameters,
 ): CrownShellResult {
-  designMesh.updateMatrixWorld(true);
+  designMesh.updateWorldMatrix(true, false);
   const inverseWorld = designMesh.matrixWorld.clone().invert();
   const sourceGeometry = designMesh.geometry;
   sourceGeometry.computeBoundingBox();
@@ -74,8 +77,12 @@ export function buildCrownShell(
   const normals = computeVertexNormals(surface);
   const wall = THREE.MathUtils.clamp(params.wallThicknessMm, 0.25, 3.5);
   const outerCount = surface.positions.length;
+  // Use world millimetres even on a non-uniformly scaled library form.
+  const normalMatrix = new THREE.Matrix3().getNormalMatrix(designMesh.matrixWorld);
   const innerPositions = surface.positions.map((point, index) =>
-    point.clone().addScaledVector(normals[index], -wall),
+    point.clone().applyMatrix4(designMesh.matrixWorld)
+      .addScaledVector(normals[index].applyNormalMatrix(normalMatrix), -wall)
+      .applyMatrix4(inverseWorld),
   );
 
   const boundaryEdges = collectBoundaryEdges(surface.triangles);
@@ -134,8 +141,9 @@ export function buildCrownShell(
   for (const [a, b] of boundaryEdges) {
     const ai = a + outerCount;
     const bi = b + outerCount;
-    indices.push(a, b, bi);
-    indices.push(a, bi, ai);
+    // Exterior a→b and cavity bi→ai must be traversed in reverse on the rim.
+    indices.push(b, a, bi);
+    indices.push(bi, a, ai);
   }
 
   const geometry = new THREE.BufferGeometry();
@@ -149,14 +157,15 @@ export function buildCrownShell(
   geometry.computeBoundingSphere();
 
   const qc = analyzeCadMesh(geometry);
-  const wallStats = estimateWall(surface.positions, innerPositions);
+  const wallStats = estimateWall(surface.positions, innerPositions, designMesh.matrixWorld);
+  const minimum = params.minimumThicknessMm ?? wall;
   const warnings: string[] = [];
 
   if (!qc.watertight) {
     warnings.push("Shell topolojisi watertight değil; STL üretiminden önce mesh repair gerekir.");
   }
-  if (wallStats.min < wall * 0.72) {
-    warnings.push(`Minimum wall tahmini ${wallStats.min.toFixed(2)} mm; hedef ${wall.toFixed(2)} mm.`);
+  if (wallStats.min + 1e-5 < minimum) {
+    warnings.push(`Minimum wall tahmini ${wallStats.min.toFixed(2)} mm; hedef ${minimum.toFixed(2)} mm.`);
   }
   if (boundaryEdges.length < 3) {
     warnings.push("Cervical boundary beklenenden küçük; cut ratio veya kaynak geometri kontrol edilmeli.");
@@ -177,6 +186,7 @@ export function buildCrownShell(
       boundaryEdgeCountBeforeStitch: boundaryEdges.length,
       fittedInnerVertices,
       averageFitGapMm: fittedInnerVertices ? totalFitGap / fittedInnerVertices : 0,
+      shellOffsetMm: wall,
       minimumWallEstimateMm: wallStats.min,
       maximumWallEstimateMm: wallStats.max,
       qc,
@@ -190,12 +200,10 @@ function cropAndWeldSurface(
   cutZ: number,
   tolerance: number,
 ): IndexedSurface {
-  const source = geometry.index ? geometry.toNonIndexed() : geometry.clone();
-  const position = source.getAttribute("position") as THREE.BufferAttribute | undefined;
-  if (!position) {
-    source.dispose();
-    return { positions: [], triangles: [] };
-  }
+  const position = geometry.getAttribute("position");
+  if (!position) return { positions: [], triangles: [] };
+  const index = geometry.index;
+  const count = index?.count ?? position.count;
 
   const positions: THREE.Vector3[] = [];
   const triangles: Array<[number, number, number]> = [];
@@ -211,27 +219,32 @@ function cropAndWeldSurface(
     return id;
   };
 
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-
-  for (let i = 0; i + 2 < position.count; i += 3) {
-    a.set(position.getX(i), position.getY(i), position.getZ(i));
-    b.set(position.getX(i + 1), position.getY(i + 1), position.getZ(i + 1));
-    c.set(position.getX(i + 2), position.getY(i + 2), position.getZ(i + 2));
-
-    // Keep only triangles fully above the cervical plane. This deliberately
-    // creates one clean open boundary that can be stitched to the inner shell.
-    if (a.z < cutZ || b.z < cutZ || c.z < cutZ) continue;
-
-    const ia = getId(a);
-    const ib = getId(b);
-    const ic = getId(c);
-    if (ia === ib || ib === ic || ic === ia) continue;
-    triangles.push([ia, ib, ic]);
+  const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const intersection = new THREE.Vector3();
+  const polygon: number[] = [];
+  for (let i = 0; i + 2 < count; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const point = corners[j].fromBufferAttribute(position, index ? index.getX(i + j) : i + j);
+      if (Math.abs(point.z - cutZ) <= tolerance) point.z = cutZ;
+    }
+    // Clip crossing triangles to the plane instead of losing a full sampling interval.
+    polygon.length = 0;
+    for (let j = 0; j < 3; j++) {
+      const a = corners[j], b = corners[(j + 1) % 3];
+      if (a.z >= cutZ) polygon.push(getId(a));
+      if ((a.z < cutZ && b.z > cutZ) || (a.z > cutZ && b.z < cutZ)) {
+        // Interpolate both adjacent triangles in the same direction.
+        const low = a.z < b.z ? a : b, high = a.z < b.z ? b : a;
+        intersection.lerpVectors(low, high, (cutZ - low.z) / (high.z - low.z));
+        intersection.z = cutZ;
+        polygon.push(getId(intersection));
+      }
+    }
+    for (let j = 2; j < polygon.length; j++) {
+      const a = polygon[0], b = polygon[j - 1], c = polygon[j];
+      if (a !== b && b !== c && a !== c) triangles.push([a, b, c]);
+    }
   }
-
-  source.dispose();
   return { positions, triangles };
 }
 
@@ -297,11 +310,12 @@ function targetFitGap(
   return Math.max(0, base + Math.max(params.millingCompensationMm, 0) * 0.08 * (1 - axialT));
 }
 
-function estimateWall(outer: THREE.Vector3[], inner: THREE.Vector3[]) {
+function estimateWall(outer: THREE.Vector3[], inner: THREE.Vector3[], world: THREE.Matrix4) {
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
   let min = Number.POSITIVE_INFINITY;
   let max = 0;
   for (let i = 0; i < Math.min(outer.length, inner.length); i += 1) {
-    const distance = outer[i].distanceTo(inner[i]);
+    const distance = a.copy(outer[i]).applyMatrix4(world).distanceTo(b.copy(inner[i]).applyMatrix4(world));
     min = Math.min(min, distance);
     max = Math.max(max, distance);
   }

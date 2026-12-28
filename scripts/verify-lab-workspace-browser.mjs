@@ -1,3 +1,4 @@
+import { checkRowNavigation } from './support/check-row-navigation.mjs';
 import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -75,6 +76,7 @@ try{
  assert.equal(await manager.locator('a[href="/team"]').count(),1);await shot('RC56_Home_Lab_Manager.png');
  await manager.locator('a[href="/lab"]').click();await page.waitForURL('**/lab');await page.locator('.lab-queue-table tbody tr').first().waitFor();await idle();
  const queue=page.locator('.lab-queue-records'),filters=queue.getByRole('group',{name:'Kuyruk görünümü',exact:true});assert.equal(await queue.locator('tbody tr').count(),40);assert.match(await page.locator('.lab-queue-pagination').textContent(),new RegExp('Toplam kayıt: '+active.length));
+  await checkRowNavigation(queue);
  const firstIds=await queue.locator('[data-lab-case]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labCase));await page.getByRole('button',{name:'Sonraki sayfa',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.lab-queue-pagination')?.textContent?.includes('Sayfa 2'));await idle();const secondIds=await queue.locator('[data-lab-case]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labCase));assert.ok(secondIds.length&&secondIds.every(id=>!firstIds.includes(id)));
  failDesign=true;await filters.getByRole('button',{name:/^Tasarım/}).click();const queueError=page.getByRole('alert').filter({hasText:'Laboratuvar kuyruğu güncellenemedi'});await queueError.waitFor();await idle();assert.deepEqual(await queue.locator('[data-lab-case]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labCase)),secondIds,'A failed filter transition keeps the displayed page');
  await page.getByRole('button',{name:'Önceki sayfa',exact:true}).click();await queueError.waitFor({state:'hidden'});await page.waitForFunction(()=>document.querySelector('.lab-queue-pagination')?.textContent?.includes('Sayfa 1'));await idle();assert.deepEqual(await queue.locator('[data-lab-case]').evaluateAll(nodes=>nodes.map(n=>n.dataset.labCase)),firstIds,'Pagination after a failed filter transition stays in the displayed queue');

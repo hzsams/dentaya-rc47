@@ -1,3 +1,5 @@
+import { checkLabDirectory } from './support/lab-directory-fixture.mjs';
+import { checkRowNavigation } from './support/check-row-navigation.mjs';
 import assert from 'node:assert/strict';
 import { checkScanHistory } from './support/scan-history-fixture.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -27,8 +29,8 @@ const caseRow = { id: caseId, case_number: 'DY-2026-021', patient_id: patient, p
 const profileRow = { id: profile, user_id: actor, organization_id: null, kind: 'person', handle: 'test-teknisyen', display_name: 'Örnek Teknisyen', bio: 'Restorasyon tasarımı', city: 'Ankara', specialty: 'Dental CAD', website: '', avatar_path: null };
 const tables = {
   profiles: [{ id: actor, full_name: 'Örnek Kullanıcı', email: user.email }],
-  organizations: orgs,
-  patients: [patientRow],
+  organizations: [...orgs,{ id:id(411), org_type:'laboratory', name:'Deneme Protez Atölyesi', demo_mode:false, directory_visible:true, country:'TR' }],
+  patients: [patientRow, {...patientRow,id:id(412),first_name:'Test',last_name:'Kişi',external_ref:'HT-016'}],
   lab_profiles: [{ organization_id: lab, city: 'Ankara', district: 'Çankaya', specialties: ['Sabit protez'], services: ['Kuron'], accepts_new_cases: true, turnaround_days: 3, supported_materials: ['Zirkonya'], software_stack: ['DentAYA'], delivery_regions: ['Ankara'], verification_status: 'unverified' }],
   appointments: [
     { id: id(23), patient_id: patient, organization_id: clinic, appointment_type: 'Ölçü kontrolü', status: 'confirmed', scheduled_at: `${day}T09:30:00Z`, duration_minutes: 30, notes: 'Alt çene' },
@@ -39,9 +41,11 @@ const tables = {
   lab_case_quotes: [{ id: id(25), case_id: caseId, amount: 3200, currency: 'TRY', status: 'sent', basis: {}, updated_at: user.created_at }],
   shipments: [{ id: shipment, case_id: caseId, from_org_id: clinic, to_org_id: lab, courier_org_id: courier, courier_driver_id: driver, courier_name: 'Örnek Kurye', tracking_code: 'DY-G-1342', status: 'pickup_requested', pickup_label: 'Klinik resepsiyon', dropoff_label: 'Laboratuvar kabul', pickup_address_text: 'Örnek Klinik / Ankara', dropoff_address_text: 'Örnek Laboratuvar / Ankara', created_at: user.created_at, updated_at: user.created_at }],
   courier_drivers: [{ id: driver, organization_id: courier, user_id: actor, full_name: 'Örnek Kurye', vehicle_type: 'car', plate: '06 TEST', status: 'active' }],
-  organization_conversations: [{ id: thread, clinic_org_id: clinic, lab_org_id: lab, status: 'active', last_message_at: user.created_at, created_at: user.created_at }],
+  organization_conversations: [{ id: id(899), clinic_org_id:id(900), lab_org_id:id(901), status:'active', last_message_at:user.created_at, created_at:user.created_at }, { id: thread, clinic_org_id: clinic, lab_org_id: lab, status: 'active', last_message_at: user.created_at, created_at: user.created_at }],
   organization_messages: [{ id: id(30), conversation_id: thread, sender_org_id: lab, sender_user_id: actor, sender_name: 'Örnek Teknisyen', body: '46 numaranın tarama dosyası hazır.', context_case_id: caseId, demo_mode: false, created_at: user.created_at }],
   community_profiles: [profileRow],
+  community_comments: [{ id:id(995), body:'Oklüzal yüzeyin ikinci görünümünü de inceledim.', post_id:post, profile_id:id(990), created_at:user.created_at, created_by:id(991), author:{display_name:'Örnek Eğitmen'}, post:{id:post,title:'Kuron proksimal temas kontrolü',profile_id:profile,status:'published'} },
+    { id:id(996), body:'OTHER_ORGANIZATION_REPLY', post_id:id(994), profile_id:id(990), created_at:user.created_at, created_by:id(991), author:{display_name:'Örnek Eğitmen'}, post:{id:id(994),title:'Başka profil',profile_id:id(997),status:'published'} }],
   community_posts: [{ id: post, profile_id: profile, kind: 'discussion', category: 'cad', author: profileRow, likes: [{ count: 0 }], comments: [{ count: 0 }], title: 'Kuron proksimal temas kontrolü', body: 'Tarama sırasında komşu yüzeyleri ve kapanışı ayrı aşamalarda kaydettim.', status: 'published', created_at: user.created_at }],
   scan_sessions: [{ id: scan, scan_ref: 'DY-T-2026-038', case_id: caseId, patient_id: patient, arch: 'lower', scan_type: 'full_arch', file_name: '601.stl', storage_bucket: 'public-demo', storage_path: '/training-scans/601.stl', scanner_brand: 'ProsthoObjects3D', captured_at: user.created_at, scan_origin: 'laboratory', scan_purpose: 'master_model', demo_mode: false }],
   design_projects: [{ id: id(37), case_id: caseId, lab_org_id: lab, source_scan_id: scan, title: 'Alt çene', restoration_type: 'Kron', tooth_codes: ['46'], material: 'Zirkonya', shade: 'A2', workflow_stage: 'scan', status: 'working', settings: { render_palette: 'natural', job_setup: { version: 1, complete: true, active_unit_id: 'unit-46', units: [{ id: 'unit-46', tooth_code: '46', anatomy_code: '46', role: 'single', design_type: 'anatomic_crown', material: 'Zirkonya', tooth_form: 'natural', morphology_style: 'balanced', attachment_type: 'none', temporary: false, notes: '' }], updated_at: null } }, margin_points: [], measurements: [], updated_at: user.created_at }],
@@ -51,12 +55,12 @@ const portable = new Set(['/login', '/register', '/auth', '/invite', '/workspace
 const groups = process.env.DENTAYA_SCREEN_GROUPS?.split(',');
 const routeLimit = process.env.DENTAYA_SCREEN_PATHS?.split(',');
 const dimensions = [];
-const primary = new Set(['/login', '/clinic', '/lab-home', '/academic', '/appointments', '/patients', '/lab', '/logistics', '/ai', '/settings', '/design', '/scan-studio', '/messages', '/community']);
+const primary = new Set(['/login', '/clinic', '/lab-home', '/academic', '/appointments', '/patients', '/lab', '/logistics', '/ai', '/local-aya', '/settings', '/design', '/scan-studio', '/messages', '/community']);
 const matrices = [
   [null, 'owner', 'guest', ['/login', '/register', '/auth/recovery', '/invite', '/demo', '/local-aya', '/settings', '/tooth-setup-preview', '/mini-game']],
   [clinic, 'owner', 'clinic', ['/workspace-entry?choose=1', '/clinic', '/workspace', '/patients', '/appointments', '/cases', `/cases/${caseId}`, '/scans', '/scan-studio', '/twin', '/labs', '/finance', '/operations', '/messages', '/notifications', '/community', '/community/profile/test-teknisyen', `/community/post/${post}`, '/ai', '/settings', '/team', '/ops-health', '/pilot-flow', '/pilot-check', '/release-check', '/start']],
-  [lab, 'owner', 'lab', ['/lab-home', '/lab', '/design', `/design?case=${caseId}`, '/cad-library']],
-  [academic, 'owner', 'academic', ['/academic', '/training']],
+  [lab, 'owner', 'lab', ['/lab-home', '/lab', '/labs', '/messages', '/settings', '/design', `/design?case=${caseId}`, '/cad-library']],
+  [academic, 'owner', 'academic', ['/academic', '/training', '/messages', '/community', '/settings', '/notifications', '/ai']],
   [courier, 'courier', 'courier', ['/logistics', '/logistics?view=tasks', '/logistics?view=pickups', '/logistics?view=deliveries', '/logistics?view=map', '/logistics?view=history', '/messages', '/ai', '/settings']],
   [courier, 'owner', 'dispatch', ['/logistics?view=dispatch', '/team', '/ops-health']],
 ];
@@ -108,6 +112,10 @@ const results = [], pageErrors = [], permissionChecks = [];
 async function verifyPermissions() {
   for (const [org, role, route, ready, forbidden] of [
     [clinic,'viewer','/clinic','.workspace-home-panels','.clinic-agenda,main a[href^="/appointments"]'],
+    [academic,'viewer','/messages','.academic-replies li','.thread-row,.message-composer,main a[href^="/cases"]'],
+    [clinic,'viewer','/labs','.lab-directory-select','.lab-directory-properties footer button'],
+    [lab,'owner','/labs','.lab-directory-select','.lab-directory-properties footer button'],
+    [lab,'viewer','/labs','.lab-directory-select','.lab-directory-properties footer button'],
     [clinic,'viewer','/patients','.patient-row','.patient-command-primary,.patient-record-actions button,main a[href^="/scan-studio"]'],
     [clinic,'viewer','/cases','.case-register-status','.case-register-primary'],
     [clinic,'viewer','/scans','.scan-history-title','.scan-history-primary'],
@@ -126,21 +134,23 @@ async function verifyPermissions() {
   ]) {
     const context = await browser.newContext({viewport:desktop, reducedMotion:'reduce'});
     const type = orgs.find(row=>row.id===org).org_type;
-    const writes = [], appointments = [];
+    const writes = [], appointments = [], clinicalRequests = [];
     try {
       await installFixture(context,org,role);
       const page = await context.newPage();
       page.on('pageerror',error=>pageErrors.push({group:'permissions',url:page.url(),message:error.message}));
       page.on('request',request=>{
         const path = new URL(request.url()).pathname;
-        if (/^\/rest\/v1\/(appointments|cases|patients|scan_sessions|rpc\/create_case_from_patient)$/.test(path)
+        if (/^\/rest\/v1\/(appointments|cases|patients|scan_sessions|organization_conversations|rpc\/create_case_from_patient)$/.test(path)
             && ['POST','PATCH','DELETE','PUT'].includes(request.method())) writes.push(path);
+        if (/^\/rest\/v1\/(organization_conversations|organization_messages|patients|cases|scan_sessions)$/.test(path)) clinicalRequests.push(path);
         if (path==='/rest/v1/appointments') appointments.push(path);
       });
       await page.goto(new URL(route,base).href,{waitUntil:'domcontentloaded'});
       await page.locator(ready).first().waitFor({timeout:15_000});
       assert.equal(await page.locator(forbidden).count(),0,forbidden);
       if (route==='/scan-studio') assert.equal(await page.locator('[data-scan-file]').count(),1);
+      if (org===academic && route==='/messages') assert.deepEqual(clinicalRequests,[]);
       if (role==='viewer') assert.deepEqual(appointments,[],'No calendar data request without access');
       assert.deepEqual(writes,[],'Visiting a screen must not write a clinical record');
       permissionChecks.push({type,role,route,pass:true});
@@ -235,8 +245,17 @@ try {
         }
         if (root==='/clinic') await page.locator('.clinic-agenda-date').waitFor();
         if (root==='/lab-home') await page.locator('#lab-design-queue').waitFor();
-        if (root==='/messages' && group==='clinic') await page.locator('.message-composer').waitFor();
-        if (root==='/ai') await page.locator('.aya-chat-composer').waitFor();
+        if (root==='/messages' && ['clinic','lab'].includes(group)) {
+          await page.locator('.message-composer').waitFor();
+          assert.equal(await page.locator('.thread-row').count(),1);
+          assert.ok((await page.locator('.thread-row').innerText()).includes(group==='clinic'?'Örnek Dental Laboratuvar':'Örnek Diş Kliniği'));
+        }
+        if (root==='/messages' && group==='academic') {
+          await page.locator('.academic-replies li').waitFor();
+          assert.equal(await page.locator('.academic-replies li').count(),1);
+          assert.doesNotMatch(await page.locator('main').innerText(),/OTHER_ORGANIZATION_REPLY/);
+        }
+        if (root==='/ai' || root==='/local-aya') await page.locator('.aya-chat-composer').waitFor();
         if (root==='/academic') await page.locator('.academic-select').first().waitFor();
         await page.evaluate(()=>document.fonts.ready);
         for (const size of [desktop, medium, large, ...(primary.has(root) ? [mobile] : [])]) {
@@ -266,6 +285,11 @@ try {
               visibleComposers,visibleBrand,
             };
           });
+          if (root==='/local-aya' || root==='/ai') {
+            const composer = await page.locator('.aya-chat-composer').boundingBox();
+            assert.ok(composer && composer.y + composer.height > size.height * .75 && audit.visibleComposers,
+              'The AYA transcript fills the available window without displacing its composer');
+          }
           dimensions.push({group,route,...audit});
           if (evidence && size !== mobile) await page.screenshot({ timeout: 120000, path: path.join(evidence, `${key}-${size.width}.png`), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
         }
@@ -291,8 +315,11 @@ try {
           await calendar.click();
           await page.waitForFunction(selected=>document.querySelector('input[type=date]')?.value===selected,selected);
         }
+        if (root==='/labs' || root==='/patients') await checkRowNavigation(page.locator('main'));
+        if (root==='/labs') await checkLabDirectory({page,base,backend,clinic,lab,actor,thread,group});
         if (root==='/scans') await checkScanHistory({page,base,backend,evidence,record:tables.scan_sessions[0],id,actor});
         if (root==='/academic') {
+          await checkRowNavigation(page.locator('main'));
           const options=page.locator('.academic-select'), count = await options.count();
           assert.ok(count>=2);
           await options.first().focus();
@@ -308,6 +335,16 @@ try {
           await page.locator('.academic-filters button').click();
           assert.equal(await options.count(),count);
         }
+        if (root==='/messages' && group==='academic') {
+          await page.locator('.academic-replies header button').click();
+          await page.locator('.academic-replies section[aria-busy=false] li a').click();
+          await page.waitForURL(base+'/community/post/'+post);
+        }
+        if (root==='/messages' && ['clinic','lab'].includes(group)) {
+          await page.goto(base+'/messages?conversation='+id(899),{waitUntil:'domcontentloaded'});
+          await page.locator('.thread-row').first().waitFor();
+          assert.equal(await page.locator('.thread-row[aria-pressed=true],.message-composer').count(),0, 'Foreign links must not select another conversation');
+        }
         if (root==='/lab-home') {
           assert.ok(await page.locator('main a[href="/design"]').count());
           await page.locator('[aria-labelledby="lab-design-queue"]').getByText(caseRow.case_number,{exact:true}).waitFor();
@@ -317,6 +354,7 @@ try {
         assert.ok(checks.every(item=>item.visibleBrand),'The active account logo must render at a readable size');
         assert.ok(checks.every(item=>item.visibleComposers),'Composer must remain visible on all desktops');
         assert.ok(checks.every(item=>!item.invalidLinks.length),'Empty links have no action');
+        assert.ok(checks.every(item=>!item.unnamed.length),'Interactive controls require an accessible name');
         results.push({ group, route, title: title?.trim(), pass: true });
         console.log(`PASS ${group} ${route}`);
       } catch (error) {

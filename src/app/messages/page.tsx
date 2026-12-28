@@ -4,13 +4,14 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useEffect, useMemo, useRef, useState, } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { getActiveMembership } from "@/lib/workspace-membership";
+import { getActiveMembership, isOrganizationId, type Workspace } from "@/lib/workspace-membership";
 import ConnectionStatus from "@/app/ConnectionStatus";
 import { useWorkspaceSession } from '@/app/WorkspaceSession';
+import AcademicReplies from './AcademicReplies';
 import CourierShipmentNotes from './CourierShipmentNotes';
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
@@ -64,13 +65,18 @@ export default function MessagesPage() {
     if (workspace?.type === 'courier') {
         return <CourierShipmentNotes key={`${workspace.id}:${workspace.userId}:${workspace.role}`} workspace={workspace}/>;
     }
-    return <OrganizationMessages/>;
+    if (!workspace) return null;
+    const key = [workspace.id, workspace.userId, workspace.role].join("/");
+    if (workspace.type === "academic") return <AcademicReplies key={key} workspace={workspace}/>;
+    return <OrganizationMessages key={key} workspace={workspace}/>;
 }
-function OrganizationMessages() {
+function OrganizationMessages({workspace}: {workspace: Workspace}) {
     const { t: uiText, intlLocale, locale } = useTranslation();
     useDentayaThemeRuntime();
     const copy = (source: WorkflowMessage, values?: readonly string[]) => workflowText(locale, source, values);
     const router = useRouter();
+    const participant = workspace.type === "clinic" ? "clinic_org_id" : "lab_org_id";
+    const conversationSequence = useRef({value:0});
     const historyRef = useRef<HTMLDivElement | null>(null);
     const sendLock = useRef(false);
     const messageRequestIds = useRef<Record<string, RequestIdentity>>({});
@@ -99,13 +105,47 @@ function OrganizationMessages() {
     const [sending, setSending] = useState(false);
     const [notice, setNotice] = useState("");
     useUnsavedChanges(Object.values(drafts).some(item => !!item.body.trim()), locale);
+    const loadConversations = useCallback(async () => {
+        const sequence = ++conversationSequence.current.value;
+        const fields = "id,clinic_org_id,lab_org_id,status,last_message_at,clinic_last_read_at,lab_last_read_at,created_at";
+        const query = () => supabase.from("organization_conversations").select(fields).eq(participant, workspace.id);
+        const { data, error } = await query().order("last_message_at", { ascending: false }).limit(120);
+        if (sequence !== conversationSequence.current.value) return;
+        if (error) {
+            setNotice(dentayaError(error));
+            return;
+        }
+        const rows = ((data ?? []) as Conversation[]).filter(row => row[participant] === workspace.id);
+        // An older directory thread may be outside the first page. Never resolve a
+        // deep link by picking an unrelated participant or the first recent thread.
+        const requested = new URLSearchParams(window.location.search).get("conversation");
+        if (isOrganizationId(requested) && !rows.some(row => row.id === requested)) {
+            const lookup = await query().eq("id", requested).maybeSingle();
+            if (sequence !== conversationSequence.current.value) return;
+            if (!lookup.error && lookup.data?.id === requested && lookup.data[participant] === workspace.id)
+                rows.unshift(lookup.data as Conversation);
+        }
+        const ids = [...new Set(rows.flatMap(x => [x.clinic_org_id, x.lab_org_id]))];
+        const { data: orgRows } = ids.length
+            ? await supabase.from("organizations").select("id,name,org_type").in("id", ids)
+            : { data: [] };
+        if (sequence !== conversationSequence.current.value) return;
+        setOrgMap(new Map(((orgRows ?? []) as Org[]).map(x => [x.id, x])));
+        setConversations(rows);
+        setSelectedId(currentId => {
+            if (rows.some(x => x.id === currentId)) return currentId;
+            if (requested) return rows.some(x => x.id === requested) ? requested : "";
+            return rows[0]?.id ?? "";
+        });
+    }, [participant, workspace.id]);
     useEffect(() => {
         let active = true;
+        const sequence = conversationSequence.current;
         let channel: RealtimeChannel | null = null;
         async function init() {
             const { data: auth } = await supabase.auth.getSession();
             const user = auth.session?.user;
-            if (!user) {
+            if (!user || user.id !== workspace.userId) {
                 router.replace("/workspace");
                 return;
             }
@@ -114,7 +154,7 @@ function OrganizationMessages() {
                 getActiveMembership(user.id),
                 supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
             ]);
-            if (membershipError || !membership) {
+            if (membershipError || membership?.organization_id !== workspace.id) {
                 setNotice(dentayaError(membershipError, "Aktif kurum bulunamadı."));
                 setLoading(false);
                 return;
@@ -128,7 +168,7 @@ function OrganizationMessages() {
                 return;
             }
             const current = orgData as Org;
-            if (current.org_type === "courier") {
+            if (current.id !== workspace.id || current.org_type !== workspace.type) {
                 setLoading(false);
                 return;
             }
@@ -136,33 +176,16 @@ function OrganizationMessages() {
                 return;
             setOrg(current);
             await loadConversations();
+            if (!active) return;
             channel = supabase.channel(`org-conversations-mvp-${current.id}`)
-                .on("postgres_changes", { event: "*", schema: "public", table: "organization_conversations" }, () => void loadConversations())
+                .on("postgres_changes", { event: "*", schema: "public", table: "organization_conversations", filter: participant + "=eq." + workspace.id }, () => void loadConversations())
                 .subscribe();
             setLoading(false);
         }
         void init();
-        return () => { active = false; if (channel)
+        return () => { active = false; sequence.value++; if (channel)
             void supabase.removeChannel(channel); };
-    }, [router]);
-    async function loadConversations() {
-        const { data, error } = await supabase.from("organization_conversations")
-            .select("id,clinic_org_id,lab_org_id,status,last_message_at,clinic_last_read_at,lab_last_read_at,created_at")
-            .order("last_message_at", { ascending: false }).limit(120);
-        if (error) {
-            setNotice(dentayaError(error));
-            return;
-        }
-        const rows = (data ?? []) as Conversation[];
-        setConversations(rows);
-        const ids = [...new Set(rows.flatMap(x => [x.clinic_org_id, x.lab_org_id]))];
-        if (ids.length) {
-            const { data: orgRows } = await supabase.from("organizations").select("id,name,org_type").in("id", ids);
-            setOrgMap(new Map(((orgRows ?? []) as Org[]).map(x => [x.id, x])));
-        }
-        const requested = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("conversation") ?? "" : "";
-        setSelectedId(currentId => rows.some(x => x.id === currentId) ? currentId : rows.some(x => x.id === requested) ? requested : (rows[0]?.id ?? ""));
-    }
+    }, [router, loadConversations, participant, workspace.id, workspace.type, workspace.userId]);
     useEffect(() => {
         if (!selectedId || !org)
             return;
@@ -191,6 +214,7 @@ function OrganizationMessages() {
             }, payload => {
                 if (!active) return;
                 const row = payload.new as Message;
+                if (row.conversation_id !== conversationId) return;
                 setMessagePage(current => current.id !== conversationId || current.rows.some(x => x.id === row.id)
                     ? current
                     : { ...current, rows: [...current.rows, row].sort(messageOrder) });
@@ -271,7 +295,7 @@ function OrganizationMessages() {
         if (!field)
             return;
         const now = new Date().toISOString();
-        const { data, error } = await supabase.from("organization_conversations").update({ [field]: now }).eq("id", id).select("id");
+        const { data, error } = await supabase.from("organization_conversations").update({ [field]: now }).eq("id", id).eq(participant, current.id).select("id");
         if (error || !data?.length) return;
         setConversations(list => list.map(x => x.id === id ? { ...x, [field]: now } : x));
     }
@@ -280,7 +304,7 @@ function OrganizationMessages() {
         const conversationId = selectedId;
         const conversation = conversations.find(item => item.id === conversationId);
         if (!body || !conversationId || !org || !userId || sendLock.current || !threadReady) return;
-        if (!conversation || conversation.status !== "active") { setNotice(copy("Arşivlenmiş sohbetlere mesaj gönderilemez.")); return; }
+        if (!conversation || conversation[participant] !== org.id || conversation.status !== "active") { setNotice(copy("Arşivlenmiş sohbetlere mesaj gönderilemez.")); return; }
         if (body.length > 4000) { setNotice("Mesaj 4000 karakterden uzun olamaz."); return; }
         if (contextCaseId && !cases.some(item => item.id === contextCaseId)) { setNotice(copy("İlgili vaka bu sohbete ait değil veya artık erişilebilir değil. Vakayı yeniden seçin.")); return; }
         if (typeof navigator !== "undefined" && !navigator.onLine) { setNotice("İnternet bağlantısı yok. Mesajı göndermeden önce bağlantının gelmesini bekle."); return; }

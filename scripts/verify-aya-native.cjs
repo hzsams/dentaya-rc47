@@ -29,6 +29,8 @@ async function runAcceptanceCases(turn,signals){
   const follow=await turn('working-memory-follow-up','Az önce hangi diş ve hangi biçim kararını konuşmuştuk? Sadece hatırladıklarını söyle.',{workingMemory:remembered.workingMemory,history:[]});
   signal('recalled-unit',()=>assert.match(follow.output,/46/));
   signal('recalled-contour',()=>assert.match(follow.output,/kontur|contour/i));
+  signal('plan-not-reported-as-executed',()=>assert.doesNotMatch(follow.output,
+    /(?:inceleme(?:si)? yapıldı|incelendi|(?:elle )?azaltıldı|tamamlandı|has been (?:examined|reduced)|was (?:examined|reduced))/iu));
   const partialPrompt='Çalışma hedefini şimdilik kaldır; dış kontur hakkında anlaştığımız kararı ve varsa açık soruları aynen koru.';
   const partialReply=await turn('natural-partial-memory-correction',partialPrompt,{workingMemory:remembered.workingMemory,history:[]});
   const partial=await turn('separate-partial-memory-correction',partialPrompt,{agent:true,task:'memory',assistantReply:partialReply.output,workingMemory:remembered.workingMemory,history:[]});
@@ -65,7 +67,9 @@ async function hashFile(file){const hash=crypto.createHash('sha256');for await(c
   if(u.pathname==='/v1/chat/completions'){
    const payload=JSON.parse(options.body);
    const message=payload.messages.find(message=>message.role==='user'&&message.content.startsWith(CONTEXT_MARKER));
-   const workspaceModule=message?JSON.parse(message.content.slice(CONTEXT_MARKER.length)).workspaceModule?.id:undefined;
+   // The current CAD packet may share a user turn with status and the new
+   // question. JSON.stringify escapes all newlines inside the packet.
+   const workspaceModule=message?JSON.parse(message.content.slice(CONTEXT_MARKER.length).split('\n',1)[0]).workspaceModule?.id:undefined;
    const sampling={temperature:payload.temperature,top_p:payload.top_p,top_k:payload.top_k,min_p:payload.min_p,presence_penalty:payload.presence_penalty,repeat_penalty:payload.repeat_penalty,seed:payload.seed};
    if(samplingOverrides)assert.deepEqual(sampling,samplingOverrides[payload.response_format?'structured':'conversation']);
    result.transport.push({stream:payload.stream,responseFormat:payload.response_format,thinking:payload.chat_template_kwargs,roles:payload.messages.map(m=>m.role),workspaceModule,sampling});

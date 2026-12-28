@@ -52,9 +52,6 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
     const [heatmapStats, setHeatmapStats] = useState<HeatmapStats>(null);
     const sideBySide = mode === "side";
     useEffect(() => {
-        if (!loading) fitRef.current?.(sideBySide);
-    }, [sideBySide, loading]);
-    useEffect(() => {
         const oldMesh = oldMeshRef.current;
         const newMesh = newMeshRef.current;
         const oldMaterial = oldMaterialRef.current;
@@ -108,6 +105,10 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
         newMaterial.needsUpdate = true;
         renderRef.current?.request();
     }, [mode, olderOpacity, loading]);
+    // Position both meshes before computing the projection of the visible pair.
+    useEffect(() => {
+        if (!loading) fitRef.current?.(sideBySide);
+    }, [sideBySide, loading]);
     useEffect(() => {
         if (!controlsRef.current)
             return;
@@ -171,6 +172,7 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                 query.applyMatrix4(new THREE.Matrix4().fromArray(result.transform));
                 query.setAttribute("color", new THREE.BufferAttribute(result.colors, 3));
                 query.computeBoundingSphere();
+                renderRef.current?.refit();
                 setHeatmapStats(result.stats);
                 renderRef.current?.request();
             }
@@ -267,7 +269,7 @@ export default function ScanCompareViewer({ older, newer, onClose, }: Props) {
                 const side = preview.clone().setX(0);
                 if (side.lengthSq() < .01) side.set(0, .35, 1);
                 camera.position.copy(side.normalize()).multiplyScalar(radius * 3.5);
-                fitRef.current = split => renderRef.current?.fit(split ? side : preview, radius, split ? offsetRef.current : 0);
+                fitRef.current = split => renderRef.current?.fit(split ? side : preview, [oldMesh, newMesh]);
                 controls = new OrbitControls(camera, renderer.domElement);
                 controls.enableDamping = true;
                 controls.dampingFactor = 0.08;

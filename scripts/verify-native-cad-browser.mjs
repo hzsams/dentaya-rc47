@@ -147,12 +147,15 @@ export async function verifyPlacedCrownWithAya({page, save, readSavedWorkspace, 
   assert.equal(current.report?.triangles, shell.indices.length/3, 'The actual kernel report must match the saved shell');
   assert.equal(current.report.dataToken, current.dataToken);
   assert.equal(current.report.contactReference, 'unavailable');
+  assert.equal(current.report.watertight, true, 'No open or wrongly oriented edges on the new shell');
+  assert.equal(current.report.shellOffsetMm,.9,'The nominal offset survives the save');
+  assert.equal(current.report.targetWallMm,.8,'The minimum threshold is independent of the shell offset');
   assertReceipt(current, 'inspect');
   assert.equal(await inspectApply.isDisabled(), true, 'The inspect proposal becomes stale after the committed report');
   assert.equal(await geometry(), shelled, 'Inspect must not modify the shell');
   assert.equal(writes.length, writesAfterShell, 'Inspect must not save the shell');
   assert.deepEqual(errors, []);
-  evidence.kernel = {triangles: current.report.triangles, contactReference: current.report.contactReference,
+  evidence.kernel = {triangles: current.report.triangles, watertight:current.report.watertight, shellOffsetMm:current.report.shellOffsetMm, targetWallMm:current.report.targetWallMm, contactReference: current.report.contactReference,
     hostShellReceipt: true, generatedShellSaved: true, separateApprovals: true,
     hostInspectReceipt: true, previousProposalDisabled: true, shellUnchangedOnInspect: true};
   if (aya.screenshotDirectory) {

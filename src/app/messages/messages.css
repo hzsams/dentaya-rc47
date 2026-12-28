@@ -227,3 +227,24 @@
     }
     .messages-page .message-entry-body { max-width: 100ch; line-height: 1.55; }
 }
+
+.academic-replies section { border:1px solid var(--message-line); background:var(--message-panel) }
+.academic-replies section>p, .academic-replies h2 { margin:0; padding:9px 12px; font-size:13px }
+.academic-replies h2 { background:var(--message-toolbar) }
+.academic-replies ul { margin:0; padding:0; list-style:none }
+.academic-replies li {
+    display:grid;
+    grid-template-columns:minmax(11em,20%) minmax(0,1fr);
+    align-items:baseline;
+    gap:4px 16px;
+    border-top:1px solid var(--message-line);
+    padding:12px;
+    overflow-wrap:anywhere;
+}
+.academic-replies li p { margin:0; white-space:pre-wrap; max-width:92ch }
+.academic-replies li a { grid-column:2; grid-row:1; font-weight:600; color:var(--dy-accent); text-decoration:underline; text-underline-offset:3px }
+.academic-replies time { grid-column:1; grid-row:2; color:var(--message-muted); font-size:12px }
+.academic-replies section>button { margin:10px 12px }
+@media (max-width:740px) {
+    .academic-replies li { display:flex; flex-direction:column }
+}

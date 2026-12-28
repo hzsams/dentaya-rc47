@@ -365,6 +365,13 @@
 
 /* Fit the transcript and settings to the document. Composer height follows
    wrapped controls, the user's text size and any active recovery notice. */
+.aya-page.aya-desktop-page.aya-local-page {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  width: 100%;
+  min-width: 0;
+}
 .desktop-content.desktop-content--aya > .aya-page.aya-desktop-page {
   width: 100%; min-width: 0; height: 100%; min-height: 0;
   margin: 0; padding: 0;

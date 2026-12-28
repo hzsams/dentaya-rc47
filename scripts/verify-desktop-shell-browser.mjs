@@ -18,6 +18,11 @@ const timestamp = '2026-10-20T08:00:00.000Z';
 const user = { id: ids.user, email: 'desktop-shell@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: timestamp };
 const patient = { id: ids.patient, owning_org_id: ids.clinic, external_ref: 'SYNTHETIC-DESKTOP', first_name: 'Sentetik', last_name: 'Hasta', date_of_birth: null, sex: null, phone: null, email: null, blood_group: null, allergy_notes: null, medical_notes: null, dental_notes: null, consent_status: 'pending', demo_mode: false, created_at: timestamp };
 const caseRow = { id: ids.case, case_number: 'DESKTOP-ONLY-001', clinic_org_id: ids.clinic, lab_org_id: ids.lab, patient_id: ids.patient, patient_reference: patient.external_ref, title: 'Sentetik masaüstü vakası', case_type: 'crown', priority: 'high', status: 'design', tooth_codes: ['11'], material: 'Zirconia', shade: 'A2', due_date: '2026-10-21', updated_at: timestamp };
+// Menu navigation exercises opening an existing job. The dedicated job center
+// test independently covers the single write after choosing a brand new case.
+const savedProject = { id:id(48), case_id:ids.case, lab_org_id:ids.lab, source_scan_id:null, title:caseRow.title,
+  restoration_type:'crown', tooth_codes:['11'], material:'Zirconia', shade:'A2', workflow_stage:'scan',
+  status:'working', updated_at:timestamp, settings:{}, margin_points:[], measurements:[] };
 const organizations = [{ id: ids.clinic, name: 'Sentetik Masaüstü Kliniği', org_type: 'clinic', demo_mode: false, country: 'TR' }, { id: ids.lab, name: 'Sentetik Laboratuvar', org_type: 'laboratory', demo_mode: false, country: 'TR' }];
 const finance = { id: id(7), case_id: ids.case, patient_price: 1250.5, discount_amount: 0, paid_amount: 250, currency: 'EUR', payment_status: 'partial', overhead_pct: 20, target_margin_pct: 35, notes: null, updated_at: timestamp };
 const conversation = { id: ids.conversation, clinic_org_id: ids.clinic, lab_org_id: ids.lab, status: 'active', last_message_at: timestamp, clinic_last_read_at: timestamp, lab_last_read_at: timestamp, created_at: timestamp };
@@ -54,7 +59,10 @@ async function installFixture(context, authenticated = true, { locale = 'tr', th
       else if (table === 'user_preferences') rows = [{ theme, motion_level: 'reduced', compact_mode: false, surface_style: 'soft', font_scale: 'normal', custom_accent: null, use_custom_accent: false }];
       else if (table === 'user_onboarding') rows = [{ user_id: ids.user, organization_id: ids.clinic, completed: true, dismissed: true, current_step: 1 }];
       else if (table === 'patients') rows = [patient];
-      else if (table === 'cases') rows = emptyCases ? [] : [caseRow];
+      else if (table === 'cases') rows = emptyCases ? [] : [
+        organizationType==='laboratory' && url.searchParams.get('select')?.includes('projects:') ? {...caseRow,projects:savedProject} : caseRow
+      ];
+      else if (table === 'design_projects' && organizationType==='laboratory' && !emptyCases) rows=[savedProject];
       else if (table === 'clinic_case_finance') rows = [finance];
       else if (table === 'lab_case_quotes') rows = [{ id: id(9), case_id: ids.case, amount: 300, currency: 'EUR', status: 'sent', notes: null, basis: {}, updated_at: timestamp }];
       else if (table === 'organization_conversations') rows = [conversation];
@@ -258,7 +266,8 @@ async function cadFolderNavigation(context) {
   await page.goto(`${base}/design`);
   await page.locator('.cad-job-center').waitFor();
   assert.equal(await page.locator('.desktop-titlebar').count(), 1, 'The job center keeps the laboratory navigation');
-  await page.goto(`${base}/design?case=${ids.case}`);
+  await page.locator('.cad-job-center').getByRole('link',{name:'Tasarımı aç',exact:true}).click();
+  await page.waitForURL('**/design?case=' + ids.case);
   const trigger = page.locator('.cad-main-header .cad-module-command');
   await trigger.waitFor({ state: 'visible' });
   assert.equal(await page.locator('.desktop-titlebar').count(), 0, 'CAD retains its existing header without shared application chrome');

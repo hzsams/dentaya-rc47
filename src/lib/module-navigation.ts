@@ -61,7 +61,8 @@ export function workspaceModuleTree(workspace: WorkspaceAuthority | null): Modul
     existing('/settings'),
   ];
   const home = named(workspacePolicy[workspace.type].home, 'Ana Sayfa', 'Home', 'home');
-  const communication = [existing('/messages'), existing('/notifications')];
+  const communication = [workspace.type === 'academic'
+    ? named('/messages', 'Yorumlar', 'Comments', 'message') : existing('/messages'), existing('/notifications')];
   const settings = existing('/settings');
   if (workspace.type === 'courier') {
     const manager = workspace.role === 'owner' || workspace.role === 'admin';
@@ -83,7 +84,7 @@ export function workspaceModuleTree(workspace: WorkspaceAuthority | null): Modul
     laboratory: [
       named('/lab', 'İş Yöneticisi', 'Work Manager', 'case'),
       existing('/cases'), named('/design', 'DentAYA CAD', 'DentAYA CAD', 'design', 'design marjin STL'),
-      existing('/scan-studio'), existing('/scans'), existing('/cad-library'), existing('/labs'),
+      existing('/scan-studio'), existing('/scans'), existing('/cad-library'), named('/labs', 'Laboratuvar ağı', 'Laboratory network', 'lab'),
       named('/operations', 'Üretim takibi', 'Production tracking', 'shield'),
       existing('/finance'), named('/logistics', 'Gönderi takibi', 'Shipment tracking', 'logistics'),
     ],

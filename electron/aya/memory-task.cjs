@@ -12,14 +12,29 @@ const listField=maxItems=>({oneOf:[
  operation('replace',{values:{type:'array',maxItems,items:textField(240)}}),
 ]});
 
-function memoryTaskSchema(){
+// A user can mark a list read-only while changing a different field. Explicit
+// preservation is a veto, never an authorization to add, clear or execute.
+function retainedLists(input){
+ const prompt=typeof input?.prompt==='string'?input.prompt:'';
+ const fields=new Set();
+ const folded=prompt.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i');
+ for(const clause of folded.split(/[.!?;\r\n]+/u)){
+  if(!/\b(?:aynen koru(?:yun)?|oldugu gibi (?:birak|koru)|ayni kalsin|degistirme(?:yin)?|dokunma(?:yin)?|keep (?:all |the |our |my )?(?:existing |current )?(?:decisions|open questions|questions)|leave .* unchanged|do not (?:alter|change))\b/u.test(clause))continue;
+  if(/\b(?:karar[a-z]*|decisions?)\b/.test(clause))fields.add('decisions');
+  if(/\b(?:soru(?:lar[a-z]*|yu|mu|muz[a-z]*)?|questions?)\b/.test(clause))fields.add('openQuestions');
+ }
+ return fields;
+}
+
+function memoryTaskSchema(input){
+ const readOnly=retainedLists(input);
  return {
   type:'object',additionalProperties:false,required:['answer','goal','decisions','openQuestions','actions'],
   properties:{
    answer:{type:'string',enum:['Memory updated']},
    goal:{oneOf:[operation('keep'),operation('set',{value:textField(500)}),operation('clear')]},
-   decisions:listField(5),
-   openQuestions:listField(3),
+   decisions:readOnly.has('decisions')?operation('keep'):listField(5),
+   openQuestions:readOnly.has('openQuestions')?operation('keep'):listField(3),
    actions:{type:'array',maxItems:0,items:{type:'string'}},
   },
  };
@@ -73,6 +88,9 @@ function readMemoryTaskReply(raw,input){
   if(action==='replace'&&(!Array.isArray(field.values)||field.values.length>capacity||field.values.some(entry=>!validText(entry,240))))throw Error('LOCAL_INVALID_PLAN');
  }
  verifyMemorySource(input,[...(goalOperation==='set'?[goal.value]:[]),...(decisions.values??[]),...(openQuestions.values??[])]);
+ const readOnly=retainedLists(input);
+ // Keep the same protection for runtimes which ignore JSON schema restrictions.
+ if(readOnly.has('decisions')&&decisions.operation!=='keep'||readOnly.has('openQuestions')&&openQuestions.operation!=='keep')throw Error('LOCAL_INVALID_PLAN');
  // Reuse the established latest-user reset guard and normalized storage format.
  return readAgentReply(JSON.stringify({
   answer:value.answer,

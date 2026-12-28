@@ -37,7 +37,7 @@ import { analyzeCadMesh, type CadMeshQcReport, } from "@/lib/cad-mesh-qc";
 import { applyBrush } from "@/lib/cad-sculpt-brush";
 import { buildCrownShell, type CrownShellReport, } from "@/lib/cad-crown-shell-engine";
 import { repairCadMesh, type MeshRepairResult, } from "@/lib/cad-mesh-repair-engine";
-import {captureCadGeometry,restoreCadGeometry,decodeCadWorkspace,validateCadWorkspace,type CadWorkspaceRecord,type CadWorkspaceSnapshot,type CadUnitGeometryState} from '@/lib/cad-project-state';
+import {captureCadGeometry,restoreCadGeometry,fitsCadGeometryRecord,decodeCadWorkspace,validateCadWorkspace,type CadWorkspaceRecord,type CadWorkspaceSnapshot,type CadUnitGeometryState} from '@/lib/cad-project-state';
 import {cadMarginCenter,placeCadCrownOnMargin} from '@/lib/cad-margin-placement';
 import {cadCervicalBaseZ,cadCervicalRegistration,cadRestorationTransform} from '@/lib/cad-restoration-transform';
 import {cadDefaultAnatomyVersion,cadRestorationCacheAction} from '@/lib/cad-restoration-version';
@@ -700,9 +700,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 return null;
             if(!anchorRef.current.placed){onStatus?.('Önce restorasyonu ham modelde doğruladığın koleye yerleştir.');return null;}
             try {
-                discardCrownShell(true);
                 const result = buildCrownShell(design, sourceKernelIndexRef.current, {
                     wallThicknessMm: settingsRef.current.shell_wall_thickness_mm,
+                    minimumThicknessMm: settingsRef.current.minimum_thickness_mm,
                     cervicalCutRatio: settingsRef.current.shell_cervical_cut_ratio,
                     innerFitBlend: settingsRef.current.shell_fit_blend,
                     cementGapMm: settingsRef.current.cement_gap_mm,
@@ -712,6 +712,13 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                     transitionMm: settingsRef.current.gap_transition_mm,
                     millingCompensationMm: settingsRef.current.milling_compensation_mm,
                 });
+                if (!fitsCadGeometryRecord(result.geometry)) {
+                    result.geometry.dispose();
+                    onStatus?.(currentIntlLocale().startsWith('tr')
+                        ? 'Yeni kabuk proje kayıt sınırlarına uymuyor. Önceki tasarım korundu.'
+                        : 'The new shell exceeds the project record limits. The previous design is preserved.');
+                    return null;
+                }
                 const material = new THREE.MeshPhysicalMaterial({
                     color: 0xe9fbf7,
                     roughness: 0.38,
@@ -725,6 +732,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 shell.rotation.copy(design.rotation);
                 shell.scale.copy(design.scale);
                 shell.visible = anchorRef.current.placed && settingsRef.current.show_design;
+                // Keep the previous mesh, report and visibility intact until the
+                // replacement can be retained in undo and recovery snapshots.
+                discardCrownShell(true);
                 shellMeshRef.current = shell;
                 shellReportRef.current = result.report;
                 design.visible = false;

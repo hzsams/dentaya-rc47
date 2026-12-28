@@ -1,3 +1,4 @@
+import { checkRowNavigation } from './support/check-row-navigation.mjs';
 import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -153,6 +154,7 @@ try {
   await workspace.getByRole('heading',{name:'DentAYA Logistics'}).waitFor();
   await workspace.getByRole('button',{name:'DYA-RC64-001',exact:true}).waitFor();
   assert.equal(await workspace.locator('tbody tr').count(), 2);
+  await checkRowNavigation(workspace);
   assert.equal(await workspace.getByText('Diğer Kurye').count(), 0);
   assert.equal(await driver.locator('a[href="/design"], a[href="/patients"], a[href="/logistics?view=dispatch"]').count(), 0);
   assert.equal(await workspace.locator('.logistics-tabs').count(), 0);

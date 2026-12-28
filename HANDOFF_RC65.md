@@ -21,14 +21,21 @@ CAD İş Merkezi, kurum kapsamında vaka aramayı, teslim tarihi ve durum filtre
 | 606 | 499.284 | 249.566 | 701 |
 | 608 | 905.782 | 452.833 | 1.043 |
 
-608 için konum, normal ve indeks toplamı 21.737.376 bayt. Üç tur sonunda kalan ArrayBuffer miktarı her seferinde 4.352.039 bayt, süreç tepe RSS değeri 412.416 KiB oldu. İlk RC65 tarayıcı testinde WebGL üçgen çağrısı ve analiz yüz sayısı 905.782 olarak ölçüldü. İş Merkezi testinde kayıt hatası, tekrar deneme, klavye, F8 ve kurum engeli sınandı.
+608 için konum, normal ve indeks toplamı 21.737.376 bayt. Üç tur sonunda kalan ArrayBuffer miktarı her seferinde 4.352.039 bayt, süreç tepe RSS değeri 410.108 KiB oldu. İlk RC65 tarayıcı testinde WebGL üçgen çağrısı ve analiz yüz sayısı 905.782 olarak ölçüldü. İş Merkezi testinde kayıt hatası, tekrar deneme, klavye, F8 ve kurum engeli sınandı.
 
 Anatomik başlangıç formlarında tüberkül, sırt, omuz ve kesici kenarlar diş grubuna göre düzenlendi. Önceden işlenmiş geometri otomatik olarak yeniden üretilmez. `npm run verify:cad-restoration` 72 ağı, 144 varyantı, 16 ayna çiftini ve 36 yerleştirmeyi sınadı. İç uyum, gerçek kapanış, hasta güvenliği ve imalat onayı bu geometri testlerinin kapsamı dışındadır. Diş Tanımı yalnız `/tooth-setup-preview` adresinde ayrı prototiptir. Onay alınmadan iş akışına bağlanmamalıdır.
+
+### Kuron kabuğu
+
+- Yeni kabuklarda servikal düzlemi kesen üçgenlerin kalan kısmı korunur. İç ve dış yüzeyleri birleştiren üçgenlerin yönleri düzeltildi. Karşılaştırılan yedi formda daha önce 168–176 olan hatalı kenar yönü sayısı sıfıra indi. [53 geometri ve 8.941 kenarın ölçümleri](verification/RC65/cad-shell-linux.json) yön, açık kenar, topoloji, kesim düzlemi ve ölçek testlerini içerir.
+- Tasarım ofseti, minimum kalınlık eşiği ve hesaplanan karşılıklı nokta mesafesi farklı değerlerdir. Ofset dünya koordinatlarında milimetre olarak uygulanır. Bu hesap gerçek minimum duvar kalınlığını, kesişmesiz bir iç yüzeyi veya imalat uygunluğunu kanıtlamaz.
+- Kayıt sınırlarına uymayan yeni bir kabuk eski önizlemeyi silmez. Önceki projelerde yeni ofset alanı zorunlu değildir. Eski bir kabuk ancak kullanıcı yeniden oluşturduğunda değişir.
 
 ## Tarama karşılaştırması ve görüntüleyici
 
 - `src/lib/scan-registration.ts` sabit taramanın bütün üçgenleri üzerinde BVH ile en yakın yüzey noktasını arar. Rijit hizalama için örneklem, son fark haritası için hareketli taramanın tüm köşeleri kullanılır. Görüntüleyici yüz atlamaz. Farklar işaretsiz yüzey uzaklığıdır. Tek yönlü ölçüm, eksik yüzeyleri ve biyolojik değişimi tek başına göstermez.
 - Karşılaştırma işi ayrı bir Web Worker içinde yürür. Kapatılan penceredeki sonuç yeni taramaya uygulanmaz. Arşivde karşılaştırma aynı hastanın ve aynı çenenin kayıtları arasında yapılır. Demo ve kurum kayıtları birleştirilmez. Not kaydında yinelenen tıklamalar engellenir. Silme yetkisi ve dönen satır kontrol edilir.
+- Perspektif kamera her görünür taramanın dönüştürülmüş bütün köşelerini hesaba katar. Beş tarama yatay, dikey ve iki model yan yana kadrajlarda denendi. [608 karşılaştırması](verification/RC65/scan-comparison-linux.json) aynı ağdaki 452.833 köşede sıfır fark verdi. Bilinen hareketin geri alınmasında RMS yaklaşık 0,00258 mm ölçüldü.
 - CAD, tarama ve karşılaştırma yüzeylerinde köşe eksenleri gerçek kamera yönüne bağlıdır. CAD çalışma alanında hareketsiz yüzeyin sürekli yeniden çizilmesi önlenir. Kamera, ışık, fırça, malzeme ve geometri güncellemeleri çizimi yeniler.
 
 ## Çalışma alanları
@@ -37,6 +44,13 @@ Anatomik başlangıç formlarında tüberkül, sırt, omuz ve kesici kenarlar di
 - Laboratuvarda kabul, tasarım, üretim ve sevk listeleri ile CAD geçişleri ayrıldı. Akademik alanda FDI ve STL filtresi, klavye ve gerçek dosya önizleme var. SCAN, karşılaştırma ve eğitim görünümlerinde hareket yokken sürekli çizim azaltıldı. Önizleme yönü yalnız kamerayı etkiler.
 - Lojistikte klavye seçimi ve teslim kanıtının yinelenmesini engelleyen kontroller var. Rol kontrolleri SQL kurallarına göre istemciye yansıtıldı. Veritabanı yetki denetimleri yürürlüktedir.
 - Tarayıcıdaki sentetik hesap testinde kayıt, oturum açma, şifre yenileme, pencereye özel ve kalıcı oturum, davet, kurum geçişi ve yanıt vermeyen kimlik hizmeti sırasında kurye çıkışı sınandı. Üretim kimlik hizmetinin erişilebilirliği ayrıca doğrulanmalıdır.
+
+### Liste ve mesaj işlemleri
+
+- Hasta, akademik vaka, tarama, CAD, laboratuvar, dizin ve gönderi listelerinde ok tuşları ile Home ve End kayıt seçer. Satır seçimi diğer komutları çalıştırmaz.
+- Laboratuvarlar yayımlanmış dizini okuyabilir. Yalnız klinik yazma yetkisi olan kullanıcılar yeni görüşme başlatır. İlk okuma başarısız olduğunda kayıt oluşturulmaz. Mevcut görüşmenin sahibi ve arşiv durumu korunur. Aynı anda iki istek gelirse benzersiz kayıt tekrar okunur.
+- Klinik ve laboratuvar mesajları seçili kurum kimliğine göre sorgulanır. Başka kuruma ait bağlantı farklı bir sohbet açmaz. Akademik alandaki Yorumlar kişisel profildeki yayımlanmış forum gönderilerine gelen yanıtları listeler. Kurye gönderi notları ayrıdır.
+- `npm run verify:desktop-actions` JSX içindeki düğmelerin, form işlemlerinin ve sabit hedeflerin yapısal denetimidir. Gerçek hesap, cihaz ve satır düzeyinde erişim testlerinin yerini tutmaz.
 
 ## AYA Intelligence
 

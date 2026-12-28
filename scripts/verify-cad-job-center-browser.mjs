@@ -1,3 +1,4 @@
+import { checkRowNavigation } from './support/check-row-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -115,6 +116,7 @@ try {
     assert.equal(writes.length, 0, 'Opening CAD lists work without creating a project');
     await page.keyboard.press('Control+f');
     assert.equal(await center.getByRole('searchbox').evaluate(el=>document.activeElement===el), true);
+  await checkRowNavigation(center);
     const first = center.getByRole('button',{name:'LAB-0141',exact:true});
     await first.focus();
     await page.keyboard.press('ArrowDown');

@@ -167,13 +167,13 @@ function createManagedAya({directory,fetchImpl=fetch,spawnImpl=spawn,platform=pr
   const sampling={temperature:responseSchema?Math.min(.2,options.creativity):options.creativity,...samplingOverrides?.[responseSchema?'structured':'conversation']};
   const started=Date.now();const response=await fetchImpl(base+'/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},redirect:'error',signal,body:JSON.stringify({model:'aya-local',messages,stream:true,stream_options:{include_usage:true},...templateOptions,...sampling,max_tokens:options.maxTokens})});
   if(!response.ok||!response.body)throw Error('LOCAL_REQUEST_FAILED');
-  const reader=response.body.getReader(),decoder=new TextDecoder();let pending='',output='',done=false,tokens=0,finishReason='';
-  function line(value){if(!value.startsWith('data:'))return;const data=value.slice(5).trim();if(!data)return;if(data==='[DONE]'){done=true;return;}const event=JSON.parse(data);if(event.error)throw Error('LOCAL_REQUEST_FAILED');if(Number.isSafeInteger(event.usage?.completion_tokens)&&event.usage.completion_tokens>=0)tokens=event.usage.completion_tokens;const chunk=event.choices?.[0]?.delta?.content;if(typeof chunk==='string'&&chunk){output+=chunk;if(output.length>64000)throw Error('LOCAL_RESPONSE_TOO_LARGE');onToken(output);}if(event.choices?.[0]?.finish_reason){finishReason=event.choices[0].finish_reason;done=true;}}
+  const reader=response.body.getReader(),decoder=new TextDecoder();let pending='',output='',done=false,tokens=0,promptTokens=0,finishReason='';
+  function line(value){if(!value.startsWith('data:'))return;const data=value.slice(5).trim();if(!data)return;if(data==='[DONE]'){done=true;return;}const event=JSON.parse(data);if(event.error)throw Error('LOCAL_REQUEST_FAILED');if(Number.isSafeInteger(event.usage?.prompt_tokens)&&event.usage.prompt_tokens>0)promptTokens=event.usage.prompt_tokens;if(Number.isSafeInteger(event.usage?.completion_tokens)&&event.usage.completion_tokens>=0)tokens=event.usage.completion_tokens;const chunk=event.choices?.[0]?.delta?.content;if(typeof chunk==='string'&&chunk){output+=chunk;if(output.length>64000)throw Error('LOCAL_RESPONSE_TOO_LARGE');onToken(output);}if(event.choices?.[0]?.finish_reason){finishReason=event.choices[0].finish_reason;done=true;}}
   try{while(true){signal?.throwIfAborted();const r=await reader.read();if(r.done)break;pending+=decoder.decode(r.value,{stream:true});if(pending.length>128000)throw Error('LOCAL_RESPONSE_TOO_LARGE');const lines=pending.split('\n');pending=lines.pop();for(const value of lines)line(value.trim());}if(pending.trim())line(pending.trim());}
   finally{await reader.cancel().catch(()=>{});}
   signal?.throwIfAborted();
   if(responseSchema&&finishReason!=='stop')throw Error('LOCAL_INVALID_PLAN');
-  if(!done||!output.trim())throw Error('LOCAL_EMPTY_RESPONSE');return {output:output.trim(),metrics:{milliseconds:Date.now()-started,tokens}};
+  if(!done||!output.trim())throw Error('LOCAL_EMPTY_RESPONSE');return {output:output.trim(),metrics:{milliseconds:Date.now()-started,tokens,...(promptTokens?{promptTokens}:{})}};
  }
  return {status,installAll,cancelInstall,importModel,chat,stop,dispose:()=>{disposed=true;install?.controller.abort();stop();},isBusy:()=>Boolean(install||startPromise)};
 }

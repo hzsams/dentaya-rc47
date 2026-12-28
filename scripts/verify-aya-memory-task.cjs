@@ -49,6 +49,19 @@ const update={answer:'Memory updated',goal:keep,decisions:{operation:'replace',v
  mode='partial';result=await api.chat({...input,prompt:'Şimdilik yalnız hedefi kaldır ve geri kalanını koru.'},7);
  assert.deepEqual(result.workingMemory,{...memory,goal:''},'A partial clear preserves existing decisions and questions');
  mode='custom';
+ const preserve={...input,prompt:'Hedefi kaldır. Verdiğim kararları ve açık soruları aynen koru.'};
+ customReply={...update,goal:clear,decisions:keep,openQuestions:keep};
+ result=await api.chat(preserve,7);
+ assert.deepEqual(result.workingMemory,{...memory,goal:''});
+ for(const field of ['decisions','openQuestions']){
+  assert.deepEqual(payload.format.properties[field].properties.operation.enum,['keep']);
+  customReply={...update,goal:clear,decisions:keep,openQuestions:keep,[field]:empty};
+  assert.equal((await api.chat(preserve,7)).error,'LOCAL_INVALID_PLAN','A model cannot edit an explicitly retained list');
+  assert.equal((await api.chat({...input,prompt:'Clear the goal. Leave decisions and questions unchanged.'},7)).error,'LOCAL_INVALID_PLAN');
+ }
+ customReply={...update,goal:keep,decisions:keep,openQuestions:keep};
+ await api.chat({...input,prompt:'Önceki soruyu yanıtlarken kole hattını aynen koru.'},7);
+ assert.ok(payload.format.properties.decisions.oneOf, 'Preserving the contour does not lock the decision list');
  for(const change of [
   {goal:{operation:'keep',value:'Contradictory goal'}},
   {goal:{operation:'set'}},

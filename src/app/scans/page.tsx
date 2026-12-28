@@ -1,4 +1,5 @@
 "use client";
+import { tableRowNavigation } from '@/lib/table-row-navigation';
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UiMessage from "@/lib/i18n/UiMessage";
@@ -239,10 +240,10 @@ export default function ScansPage() {
                             <UiNode as="th" scope="col">Bütünlük</UiNode>
                         </UiNode></UiNode>
                         <UiNode as="tbody">
-                            {filtered.map(scan => <UiNode as="tr" key={scan.id} data-selected={scan.id === selectedScan?.id}
+                            {filtered.map((scan, index) => <UiNode as="tr" key={scan.id} data-selected={scan.id === selectedScan?.id}
                                 onDoubleClick={() => { if (scan.storage_path) setViewerScan(scan); }}>
                                 <UiNode as="th" scope="row">
-                                    <UiNode as="button" type="button" aria-pressed={scan.id === selectedScan?.id} onClick={() => setSelectedScanId(scan.id)}>
+                                    <UiNode as="button" type="button" aria-pressed={scan.id === selectedScan?.id} {...tableRowNavigation(filtered, index, selectedScan?.id, setSelectedScanId)} onClick={() => setSelectedScanId(scan.id)}>
                                         <CadIcon name="scan" size={16}/><UserText>{scan.scan_ref}</UserText>
                                     </UiNode>
                                 </UiNode>

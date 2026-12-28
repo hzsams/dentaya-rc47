@@ -12,18 +12,41 @@
         "bvhTriangles": 695206,
         "bvhNodes": 82697,
         "sectionSegments": 690,
+        "frames": [
+          {
+            "width": 1610,
+            "height": 910,
+            "pair": false,
+            "vertices": 347577,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 360,
+            "height": 700,
+            "pair": false,
+            "vertices": 347577,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 1920,
+            "height": 900,
+            "pair": true,
+            "vertices": 695154,
+            "ndcMax": 0.86
+          }
+        ],
         "preview": [
           0.298142396999972,
           -0.3770624432646704,
           0.8768894029410941
         ],
         "bufferBytes": 16684320,
-        "rssBytes": 175779840,
-        "arrayBufferBytes": 24512373,
-        "peakRssKiB": 221068,
-        "milliseconds": 2162,
-        "retainedArrayBufferBytes": 4352039,
-        "retainedHeapBytes": 11151056
+        "rssBytes": 189263872,
+        "arrayBufferBytes": 24577925,
+        "peakRssKiB": 205284,
+        "milliseconds": 20312,
+        "retainedArrayBufferBytes": 4352055,
+        "retainedHeapBytes": 11559096
       }
     ],
     [
@@ -34,18 +57,41 @@
         "bvhTriangles": 669912,
         "bvhNodes": 80469,
         "sectionSegments": 704,
+        "frames": [
+          {
+            "width": 1610,
+            "height": 910,
+            "pair": false,
+            "vertices": 334938,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 360,
+            "height": 700,
+            "pair": false,
+            "vertices": 334938,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 1920,
+            "height": 900,
+            "pair": true,
+            "vertices": 669876,
+            "ndcMax": 0.86
+          }
+        ],
         "preview": [
           0.298142396999972,
           -0.3770624432646704,
           0.8768894029410941
         ],
         "bufferBytes": 16077456,
-        "rssBytes": 162422784,
+        "rssBytes": 164139008,
         "arrayBufferBytes": 23779039,
-        "peakRssKiB": 211624,
-        "milliseconds": 2182,
+        "peakRssKiB": 237368,
+        "milliseconds": 11190,
         "retainedArrayBufferBytes": 4352039,
-        "retainedHeapBytes": 11168224
+        "retainedHeapBytes": 10845600
       }
     ],
     [
@@ -56,18 +102,41 @@
         "bvhTriangles": 351517,
         "bvhNodes": 42585,
         "sectionSegments": 640,
+        "frames": [
+          {
+            "width": 1610,
+            "height": 910,
+            "pair": false,
+            "vertices": 175657,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 360,
+            "height": 700,
+            "pair": false,
+            "vertices": 175657,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 1920,
+            "height": 900,
+            "pair": true,
+            "vertices": 351314,
+            "ndcMax": 0.86
+          }
+        ],
         "preview": [
           0.298142396999972,
           -0.3770624432646704,
           -0.8768894029410941
         ],
         "bufferBytes": 8433972,
-        "rssBytes": 139812864,
+        "rssBytes": 156250112,
         "arrayBufferBytes": 14543580,
-        "peakRssKiB": 169672,
-        "milliseconds": 1509,
+        "peakRssKiB": 195000,
+        "milliseconds": 5092,
         "retainedArrayBufferBytes": 4352039,
-        "retainedHeapBytes": 11127608
+        "retainedHeapBytes": 10904896
       }
     ],
     [
@@ -78,18 +147,41 @@
         "bvhTriangles": 499284,
         "bvhNodes": 59545,
         "sectionSegments": 701,
+        "frames": [
+          {
+            "width": 1610,
+            "height": 910,
+            "pair": false,
+            "vertices": 249566,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 360,
+            "height": 700,
+            "pair": false,
+            "vertices": 249566,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 1920,
+            "height": 900,
+            "pair": true,
+            "vertices": 499132,
+            "ndcMax": 0.86
+          }
+        ],
         "preview": [
           0.298142396999972,
           -0.3770624432646704,
           0.8768894029410941
         ],
         "bufferBytes": 11980992,
-        "rssBytes": 153792512,
+        "rssBytes": 157401088,
         "arrayBufferBytes": 18829435,
-        "peakRssKiB": 194352,
-        "milliseconds": 1658,
+        "peakRssKiB": 190604,
+        "milliseconds": 4763,
         "retainedArrayBufferBytes": 4352039,
-        "retainedHeapBytes": 11196600
+        "retainedHeapBytes": 10860512
       }
     ],
     [
@@ -100,18 +192,41 @@
         "bvhTriangles": 905782,
         "bvhNodes": 109179,
         "sectionSegments": 1043,
+        "frames": [
+          {
+            "width": 1610,
+            "height": 910,
+            "pair": false,
+            "vertices": 452833,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 360,
+            "height": 700,
+            "pair": false,
+            "vertices": 452833,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 1920,
+            "height": 900,
+            "pair": true,
+            "vertices": 905666,
+            "ndcMax": 0.86
+          }
+        ],
         "preview": [
           0.298142396999972,
           -0.3770624432646704,
           -0.8768894029410941
         ],
         "bufferBytes": 21737376,
-        "rssBytes": 209698816,
+        "rssBytes": 214155264,
         "arrayBufferBytes": 30618309,
-        "peakRssKiB": 204784,
-        "milliseconds": 2802,
+        "peakRssKiB": 209136,
+        "milliseconds": 10616,
         "retainedArrayBufferBytes": 4352039,
-        "retainedHeapBytes": 11373144
+        "retainedHeapBytes": 10884936
       },
       {
         "id": "608",
@@ -120,18 +235,41 @@
         "bvhTriangles": 905782,
         "bvhNodes": 109179,
         "sectionSegments": 1043,
+        "frames": [
+          {
+            "width": 1610,
+            "height": 910,
+            "pair": false,
+            "vertices": 452833,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 360,
+            "height": 700,
+            "pair": false,
+            "vertices": 452833,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 1920,
+            "height": 900,
+            "pair": true,
+            "vertices": 905666,
+            "ndcMax": 0.86
+          }
+        ],
         "preview": [
           0.298142396999972,
           -0.3770624432646704,
           -0.8768894029410941
         ],
         "bufferBytes": 21737376,
-        "rssBytes": 410378240,
+        "rssBytes": 408993792,
         "arrayBufferBytes": 140218031,
-        "peakRssKiB": 400760,
-        "milliseconds": 2731,
+        "peakRssKiB": 400820,
+        "milliseconds": 14047,
         "retainedArrayBufferBytes": 4352039,
-        "retainedHeapBytes": 11358008
+        "retainedHeapBytes": 11583928
       },
       {
         "id": "608",
@@ -140,18 +278,41 @@
         "bvhTriangles": 905782,
         "bvhNodes": 109179,
         "sectionSegments": 1043,
+        "frames": [
+          {
+            "width": 1610,
+            "height": 910,
+            "pair": false,
+            "vertices": 452833,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 360,
+            "height": 700,
+            "pair": false,
+            "vertices": 452833,
+            "ndcMax": 0.86
+          },
+          {
+            "width": 1920,
+            "height": 900,
+            "pair": true,
+            "vertices": 905666,
+            "ndcMax": 0.86
+          }
+        ],
         "preview": [
           0.298142396999972,
           -0.3770624432646704,
           -0.8768894029410941
         ],
         "bufferBytes": 21737376,
-        "rssBytes": 422313984,
+        "rssBytes": 418807808,
         "arrayBufferBytes": 140218031,
-        "peakRssKiB": 412416,
-        "milliseconds": 2003,
+        "peakRssKiB": 410108,
+        "milliseconds": 12861,
         "retainedArrayBufferBytes": 4352039,
-        "retainedHeapBytes": 10788880
+        "retainedHeapBytes": 11703112
       }
     ]
   ]

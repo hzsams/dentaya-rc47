@@ -1,3 +1,4 @@
+import { checkRowNavigation } from './check-row-navigation.mjs';
 import assert from "node:assert/strict";
 import path from "node:path";
 
@@ -44,6 +45,7 @@ export async function checkScanHistory({page, base, backend, evidence, record, i
     await page.setViewportSize({width:1920,height:1080});
     await page.goto(base+'/scans');
     const row=name=>page.locator('.scan-history-table').getByRole('button',{name,exact:true});
+  await checkRowNavigation(page.locator('.scan-history-table'));
     await row('SCAN-B').click();
     const details=page.locator('.scan-history-inspector details').filter({hasText:'Tarama Karşılaştırması'});
     assert.equal(await details.count(),0,'The opposite jaw has no corresponding scan');

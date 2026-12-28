@@ -17,12 +17,30 @@ const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 function base64(bytes:Uint8Array){let result='';for(let i=0;i<bytes.length;i+=3){const a=bytes[i],b=bytes[i+1],c=bytes[i+2];result+=alphabet[a>>2]+alphabet[((a&3)<<4)|((b??0)>>4)]+(b===undefined?'=':alphabet[((b&15)<<2)|((c??0)>>6)])+(c===undefined?'=':alphabet[c&63]);}return result;}
 function unbase64(value:string){if(value.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw Error('CAD_RECORD_INVALID');const bytes=new Uint8Array(value.length/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0));let k=0;for(let i=0;i<value.length;i+=4){const a=alphabet.indexOf(value[i]),b=alphabet.indexOf(value[i+1]),c=alphabet.indexOf(value[i+2]),d=alphabet.indexOf(value[i+3]);bytes[k++]=(a<<2)|(b>>4);if(k<bytes.length)bytes[k++]=((b&15)<<4)|(c>>2);if(k<bytes.length)bytes[k++]=((c&3)<<6)|d;}return bytes;}
 async function readBounded(stream:ReadableStream<Uint8Array>,limit:number){const reader=stream.getReader(),chunks:Uint8Array[]=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit)throw Error('CAD_RECORD_TOO_LARGE');chunks.push(value);}const result=new Uint8Array(size);let offset=0;for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length;}return result;}finally{await reader.cancel().catch(()=>{});}}
-function validGeometry(value:unknown):value is CadGeometryState{const g=value as CadGeometryState;return Boolean(g&&Array.isArray(g.positions)&&g.positions.length>=12&&g.positions.length<=300000&&g.positions.length%3===0&&g.positions.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&Array.isArray(g.indices)&&g.indices.length>=12&&g.indices.length<=1800000&&g.indices.length%3===0&&g.indices.every(v=>Number.isInteger(v)&&v>=0&&v<g.positions.length/3));}
+// The record budget applies only to editable geometry. The original clinical
+// scans are separate source assets and never need to fit inside this limit.
+const maxPositions = 300_000, maxIndices = 1_800_000;
+export function fitsCadGeometryRecord(geometry: THREE.BufferGeometry) {
+ const position = geometry.getAttribute('position');
+ if(!position || position.itemSize!==3 || position.count<4 || position.count*3>maxPositions)return false;
+ const count=geometry.index?.count??position.count;
+ if(count<12||count>maxIndices||count%3!==0)return false;
+ for(let i=0;i<position.count;i++){
+  if(!(Math.abs(position.getX(i))<1e6&&Math.abs(position.getY(i))<1e6&&Math.abs(position.getZ(i))<1e6))return false;
+ }
+ if(geometry.index)for(let i=0;i<count;i++){
+  const index=geometry.index.getX(i);
+  if(!Number.isInteger(index)||index<0||index>=position.count)return false;
+ }
+ return true;
+}
+function validGeometry(value:unknown):value is CadGeometryState{const g=value as CadGeometryState;return Boolean(g&&Array.isArray(g.positions)&&g.positions.length>=12&&g.positions.length<=maxPositions&&g.positions.length%3===0&&g.positions.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&Array.isArray(g.indices)&&g.indices.length>=12&&g.indices.length<=maxIndices&&g.indices.length%3===0&&g.indices.every(v=>Number.isInteger(v)&&v>=0&&v<g.positions.length/3));}
 function validShellReport(report: unknown): report is CrownShellReport {
  const r=report as CrownShellReport;
  if(!r||typeof r!=='object'||!r.qc||typeof r.qc.watertight!=='boolean')return false;
  const strings=(values:unknown)=>Array.isArray(values)&&values.length<=32&&values.every(v=>typeof v==='string'&&v.length<=2000);
  const numeric=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<1e12;
+ if(r.shellOffsetMm!==undefined&&(!numeric(r.shellOffsetMm)||r.shellOffsetMm<.25||r.shellOffsetMm>3.5))return false;
  const summary=['outerVertexCount','innerVertexCount','triangleCount','boundaryEdgeCountBeforeStitch','fittedInnerVertices','averageFitGapMm','minimumWallEstimateMm','maximumWallEstimateMm'] as const;
  const qc=['vertexCount','uniqueVertexCount','triangleCount','degenerateTriangles','boundaryEdges','nonManifoldEdges','surfaceAreaMm2','boundaryLoops','openBoundaryChains','connectedComponents','inconsistentWindingEdges','isolatedVertices','eulerCharacteristic'] as const;
  return summary.every(k=>numeric(r[k]))&&qc.every(k=>numeric(r.qc[k]))&&r.qc.boundingSizeMm&&['x','y','z'].every(k=>numeric(r.qc.boundingSizeMm[k as 'x'|'y'|'z']))&&strings(r.warnings)&&strings(r.qc.warnings);

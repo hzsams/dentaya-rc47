@@ -73,22 +73,12 @@ export default function ScanViewer({ path, arch = 'upper' }: {
                 const preview = scanPreviewDirection(geometry) ?? new THREE.Vector3(0, .85, arch === "lower" ? 1.05 : -1.05).normalize();
                 mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xd8dfdd, roughness: .67, metalness: .03, side: THREE.DoubleSide }));
                 scene.add(mesh);
-                const fit = () => {
-                    const r = Math.max(size.length() / 2, 1);
-                    const halfFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect));
-                    camera.position.copy(preview).multiplyScalar(1.02 * r / Math.sin(halfFov));
-                    camera.near = r / 1000;
-                    camera.far = Math.max(r * 20, camera.position.length() + 2 * r);
-                    camera.updateProjectionMatrix();
-                    orbit.target.set(0, 0, 0);
-                    orbit.update();
-                    frame.request();
-                };
+                const active = mesh;
+                const fit = () => frame.fit(preview, [active]);
                 controls.current = {
                     mesh, fit, request: frame.request,
                     opposite: () => {
-                        camera.position.sub(orbit.target).negate().add(orbit.target);
-                        orbit.update();
+                        frame.fit(orbit.target.clone().sub(camera.position).normalize(), [active]);
                     }
                 };
                 fit();

@@ -1,0 +1,163 @@
+{
+  "platform": "Linux x64",
+  "node": "24.22.3",
+  "fixture": "Seven FDI starting forms at 12 mm, natural, balanced, cut 0.18, wall 0.9 mm, innerFitBlend 0. The cut error is rounded to 0.00001 mm.",
+  "beforeRevision": "4842b62",
+  "before": [
+    {
+      "code": "11",
+      "tri": 15256,
+      "rim": 88,
+      "edges": 0,
+      "wrong": 176,
+      "degenerate": 0,
+      "watertight": false,
+      "cutErrorMm": 0.00026
+    },
+    {
+      "code": "14",
+      "tri": 15456,
+      "rim": 84,
+      "edges": 0,
+      "wrong": 168,
+      "degenerate": 0,
+      "watertight": false,
+      "cutErrorMm": 0.07281
+    },
+    {
+      "code": "16",
+      "tri": 15456,
+      "rim": 84,
+      "edges": 0,
+      "wrong": 168,
+      "degenerate": 0,
+      "watertight": false,
+      "cutErrorMm": 0.06799
+    },
+    {
+      "code": "33",
+      "tri": 15120,
+      "rim": 84,
+      "edges": 0,
+      "wrong": 168,
+      "degenerate": 0,
+      "watertight": false,
+      "cutErrorMm": 0.11586
+    },
+    {
+      "code": "36",
+      "tri": 15480,
+      "rim": 85,
+      "edges": 0,
+      "wrong": 170,
+      "degenerate": 0,
+      "watertight": false,
+      "cutErrorMm": 0.00014
+    },
+    {
+      "code": "46",
+      "tri": 15480,
+      "rim": 85,
+      "edges": 0,
+      "wrong": 170,
+      "degenerate": 0,
+      "watertight": false,
+      "cutErrorMm": 0.00014
+    },
+    {
+      "code": "47",
+      "tri": 15480,
+      "rim": 86,
+      "edges": 0,
+      "wrong": 172,
+      "degenerate": 0,
+      "watertight": false,
+      "cutErrorMm": 0.00319
+    }
+  ],
+  "after": [
+    {
+      "code": "11",
+      "tri": 15960,
+      "rim": 176,
+      "edges": 0,
+      "wrong": 0,
+      "degenerate": 0,
+      "watertight": true,
+      "cutErrorMm": 0
+    },
+    {
+      "code": "14",
+      "tri": 16128,
+      "rim": 168,
+      "edges": 0,
+      "wrong": 0,
+      "degenerate": 0,
+      "watertight": true,
+      "cutErrorMm": 0
+    },
+    {
+      "code": "16",
+      "tri": 16128,
+      "rim": 168,
+      "edges": 0,
+      "wrong": 0,
+      "degenerate": 0,
+      "watertight": true,
+      "cutErrorMm": 0
+    },
+    {
+      "code": "33",
+      "tri": 15792,
+      "rim": 168,
+      "edges": 0,
+      "wrong": 0,
+      "degenerate": 0,
+      "watertight": true,
+      "cutErrorMm": 0
+    },
+    {
+      "code": "36",
+      "tri": 16160,
+      "rim": 170,
+      "edges": 0,
+      "wrong": 0,
+      "degenerate": 0,
+      "watertight": true,
+      "cutErrorMm": 0
+    },
+    {
+      "code": "46",
+      "tri": 16160,
+      "rim": 170,
+      "edges": 0,
+      "wrong": 0,
+      "degenerate": 0,
+      "watertight": true,
+      "cutErrorMm": 0
+    },
+    {
+      "code": "47",
+      "tri": 16168,
+      "rim": 172,
+      "edges": 0,
+      "wrong": 0,
+      "degenerate": 0,
+      "watertight": true,
+      "cutErrorMm": 0
+    }
+  ],
+  "tests": "node --import tsx scripts/verify-crown-shell.ts",
+  "validation": {
+    "pass": true,
+    "tested": 53,
+    "clippedRimEdges": 8941,
+    "maximumPlaneErrorMm": 9.536743172944284e-08,
+    "maximumOffsetErrorMm": 4.915936564486856e-07,
+    "fittedVertices": 526,
+    "shellOffsetMm": 0.9,
+    "minimumThresholdMm": 1.2,
+    "closure": "boundary=0, winding=0, nonmanifold=0, degenerate=0, Euler=2, components=1",
+    "clinicalValidation": false
+  }
+}

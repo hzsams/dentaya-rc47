@@ -1,4 +1,5 @@
 "use client";
+import { tableRowNavigation } from '@/lib/table-row-navigation';
 import { useRecordDialog } from "@/lib/use-record-dialog";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
@@ -453,16 +454,7 @@ export default function PatientsPage() {
             <UiNode as="tbody">{filtered.map((patient, index) => (
               <UiNode as="tr" key={patient.id} className="patient-card patient-row" data-selected={selected?.id === patient.id} onClick={() => setSelectedId(patient.id)}>
                 <UiNode as="td"><UiNode as="button" type="button" aria-controls="patient-record-pane" aria-pressed={selected?.id === patient.id}
-                    tabIndex={selected?.id === patient.id ? 0 : -1}
-                    onKeyDown={event => {
-                        const next = event.key === "Home" ? 0 : event.key === "End" ? filtered.length - 1 :
-                            event.key === "ArrowDown" ? index + 1 : event.key === "ArrowUp" ? index - 1 : null;
-                        if (next === null) return;
-                        event.preventDefault();
-                        if (!filtered[next]) return;
-                        setSelectedId(filtered[next].id);
-                        event.currentTarget.closest("tbody")?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-                    }}>
+                    {...tableRowNavigation(filtered, index, selected?.id, setSelectedId)}>
                   <UserText>{patient.first_name}</UserText> <UserText>{patient.last_name}</UserText>
                 </UiNode></UiNode>
                 <UiNode as="td"><UserText>{patient.external_ref ?? "—"}</UserText></UiNode>

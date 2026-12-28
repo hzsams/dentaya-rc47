@@ -1,4 +1,5 @@
 "use client";
+import { tableRowNavigation } from '@/lib/table-row-navigation';
 import { workflowText, type WorkflowMessage } from "@/lib/i18n/workflow-safety";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import {vehicleLabel} from '@/lib/display-labels';
@@ -791,13 +792,7 @@ function LogisticsWorkspace() {
                     data-locked={busy || deliveryFormOpen} translateChildren={false}
                     onClick={() => { if (!busy && !deliveryFormOpen) setPreferredId(shipment.id); }}>
                     <UiNode as="th" scope="row"><UiNode as="button" type="button" aria-pressed={shipment.id === selectedId} disabled={busy || deliveryFormOpen}
-                        onKeyDown={event => {
-                          const next = index + (event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0);
-                          if (next === index || !filtered[next] || busy || deliveryFormOpen) return;
-                          event.preventDefault();
-                          setPreferredId(filtered[next].id);
-                          event.currentTarget.closest('tbody')?.querySelectorAll<HTMLButtonElement>('th button')[next]?.focus();
-                        }}><UserText>{shipment.tracking_code || shortId(shipment.id)}</UserText></UiNode></UiNode>
+                        {...tableRowNavigation(filtered, index, selectedId, setPreferredId)}><UserText>{shipment.tracking_code || shortId(shipment.id)}</UserText></UiNode></UiNode>
                     {view !== 'map' && <>
                       {scope.mode === 'participant' && <UiNode as="td"><UserText>{caseMap.get(shipment.case_id)?.case_number ?? '—'}</UserText></UiNode>}
                       <UiNode as="td" className="logistics-route-cell"><UserText>{shipment.pickup_label || orgMap.get(shipment.from_org_id)?.name || '—'}</UserText></UiNode>

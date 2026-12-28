@@ -1,5 +1,6 @@
 'use client';
 
+import { tableRowNavigation } from '@/lib/table-row-navigation';
 import { useState } from 'react';
 import UiNode from '@/lib/i18n/UiNode';
 import Link from '@/lib/i18n/UiLink';
@@ -72,13 +73,7 @@ export default function AcademicHome() {
                                     <UiNode as="td">{item.id}</UiNode>
                                     <UiNode as="td" translateChildren={false}>
                                         <UiNode as="button" type="button" className="academic-select" aria-pressed={selected.id === item.id}
-                                            onKeyDown={event => {
-                                                const next = index + (event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0);
-                                                if (next === index || !rows[next]) return;
-                                                event.preventDefault();
-                                                setChosenId(rows[next].id);
-                                                event.currentTarget.closest('tbody')?.querySelectorAll<HTMLButtonElement>('.academic-select')[next]?.focus();
-                                            }} translateChildren={false}>{t(item.title)}</UiNode>
+                                            {...tableRowNavigation(rows, index, selected.id, setChosenId)} translateChildren={false}>{t(item.title)}</UiNode>
                                     </UiNode>
                                     <UiNode as="td">{labels[item.arch]}</UiNode>
                                     <UiNode as="td">{item.teeth.join(', ') || '—'}</UiNode>

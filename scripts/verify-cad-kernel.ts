@@ -108,6 +108,8 @@ assert.ok(shell.report.outerVertexCount > 100);
 assert.equal(shell.report.outerVertexCount, shell.report.innerVertexCount);
 assert.ok(shell.report.triangleCount > 200);
 assert.equal(shell.report.qc.nonManifoldEdges, 0);
+assert.equal(shell.report.qc.inconsistentWindingEdges, 0);
+assert.equal(shell.report.qc.watertight, true);
 assert.ok(shell.report.minimumWallEstimateMm > 0.5);
 
 const reference = new THREE.TorusKnotGeometry(4, 1.2, 80, 12);

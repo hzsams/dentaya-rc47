@@ -1,0 +1,30 @@
+{
+  "platform": "Linux x64",
+  "node": "24.22.3",
+  "tests": "node --import tsx scripts/verify-scan-comparison.ts",
+  "source": "public/training-scans/provenance.json",
+  "results": {
+    "scan": 608,
+    "referenceFaces": 905782,
+    "distances": [
+      1.2560739454502297e-15,
+      0.25,
+      1.5,
+      250,
+      5
+    ],
+    "knownOffsetRms": 0.002579729648498617,
+    "identity": {
+      "mean": 0,
+      "rms": 0,
+      "p95": 0,
+      "max": 0,
+      "scale": 0.0001,
+      "vertexCount": 452833,
+      "registrationRms": 0,
+      "registrationPairs": 3484
+    },
+    "peakRssKiB": 331344,
+    "milliseconds": 19833
+  }
+}

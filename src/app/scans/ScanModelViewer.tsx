@@ -256,7 +256,7 @@ export default function ScanModelViewer({ scanId, bucket, path, fileName, scanRe
                 scene.add(fill);
                 const preview = scanPreviewDirection(geometry) ?? new THREE.Vector3(1.9, 1.25, 1.9);
                 camera.position.copy(preview.normalize()).multiplyScalar(radius * 3.1);
-                fitRef.current = () => renderRef.current?.fit(preview, radius);
+                fitRef.current = () => renderRef.current?.fit(preview, [mesh]);
                 controls = new OrbitControls(camera, renderer.domElement);
                 controls.enableDamping = true;
                 controls.dampingFactor = 0.08;
