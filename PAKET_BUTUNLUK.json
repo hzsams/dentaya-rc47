@@ -1,7 +1,7 @@
 {
   "release": "1.0.0-rc.65",
   "status": "development-candidate-desktop-cad",
-  "date": "2026-12-28",
+  "date": "2026-12-29",
   "baseRelease": "1.0.0-rc.64",
   "baseCommit": "4519eea682cdaacf66ae632e66ea039ccede5585",
   "branch": "codex/rc65-masaustu-cad",
@@ -226,8 +226,8 @@
     },
     {
       "path": "HANDOFF_RC65.md",
-      "size": 10696,
-      "sha256": "43723fef21a1251a2615b90acfc3f509a0d2557f24790862c096ee7d62bce427"
+      "size": 13366,
+      "sha256": "5f04c853276d24d54ac5bb4d6d6fd285669ce373ced23c08cf9a9ff10df28c51"
     },
     {
       "path": "KURULUM.txt",
@@ -8180,6 +8180,11 @@
       "sha256": "82e3577f8efef0226ca24fa1b59bd017c1cc6d9543235173b0703da2d0d8a703"
     },
     {
+      "path": "scripts/support/cad-scan-pair.mjs",
+      "size": 1090,
+      "sha256": "629263bc26d35d36a466963a36a8f2bb7f4503ce6af6b2f8c457ff40c1fbb4f5"
+    },
+    {
       "path": "scripts/support/check-row-navigation.mjs",
       "size": 1759,
       "sha256": "7acd32e703c528635b59ee649d5d5f95bf00619c9705c2cd0424d160529569c7"
@@ -8421,8 +8426,8 @@
     },
     {
       "path": "scripts/verify-cad-browser.mjs",
-      "size": 27060,
-      "sha256": "48b68a1782002522dc32f1d4138d236ecca059ca0c286ce01877330394ca6c10"
+      "size": 27514,
+      "sha256": "2d8de5ae7bacc1b3bde5871988a709a27394da318f6986e33a023bcace3ba0e3"
     },
     {
       "path": "scripts/verify-cad-daily-browser.mjs",
@@ -8461,8 +8466,8 @@
     },
     {
       "path": "scripts/verify-cad-inspection-browser.mjs",
-      "size": 35712,
-      "sha256": "69036a44f583e4b8550411caa59988fb54dafec366ca93bb14348bd5035292ae"
+      "size": 35766,
+      "sha256": "6faaa5989c10040d9c241aa62779b20b7ea443e3749917da6e4494eb843e0e08"
     },
     {
       "path": "scripts/verify-cad-inspection.ts",
@@ -8476,8 +8481,8 @@
     },
     {
       "path": "scripts/verify-cad-job-center-browser.mjs",
-      "size": 18591,
-      "sha256": "547d946decf57b519682f0635b0984aa5166b184783957e7abdec723d15a0105"
+      "size": 19261,
+      "sha256": "0edbb1c4d7f237fd7618f5ca01ce34a469ceaafb51f5a08e4fe04d63167a7177"
     },
     {
       "path": "scripts/verify-cad-job-setup.ts",
@@ -8591,8 +8596,8 @@
     },
     {
       "path": "scripts/verify-desktop-shell-browser.mjs",
-      "size": 53032,
-      "sha256": "d825691f37fb99d62ce3714b6f2dea9d33708fcd9d65b9faa620e36eed4471b3"
+      "size": 54813,
+      "sha256": "49b95a4b1b4dd6f3fec0036b4673ba3661e711a852b71a276ff9e22dfd872fa2"
     },
     {
       "path": "scripts/verify-desktop-surfaces.mjs",

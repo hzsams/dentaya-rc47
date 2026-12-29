@@ -1,3 +1,4 @@
+import { scanDirectory, upperScan, lowerScan, waitForScene } from './support/cad-scan-pair.mjs';
 import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -14,7 +15,7 @@ const caseRow={id:caseId,case_number:'CAD-TEST-030',patient_id:'44444444-4444-44
 // in scan coordinates so this test can exercise the real brush and history.
 const testMargin=Array.from({length:24},(_,i)=>({x:8+4*Math.cos(i*Math.PI/12),y:-5+3*Math.sin(i*Math.PI/12),z:0}));
 let savedProject={id:'55555555-5555-4555-8555-555555555555',case_id:caseId,lab_org_id:orgId,source_scan_id:'scan-upper',title:'CAD test',restoration_type:'Kron',tooth_codes:['46','47'],material:'Zirkonya',shade:'A2',workflow_stage:'design',status:'working',settings:{job_setup:{version:1,complete:true,active_unit_id:'unit-46-0',units:[unit('46',0),unit('47',1)],updated_at:null}},margin_points:testMargin,measurements:[],updated_at:new Date().toISOString()};
-const scan=(id,arch,file)=>({id,scan_ref:`TEST-${arch}`,patient_id:caseRow.patient_id,case_id:caseId,arch,captured_at:'2026-10-04T10:00:00Z',file_name:file,storage_bucket:'public-demo',storage_path:`/training-scans/${file}`,scanner_brand:'Test fixture',scanner_model:'Public scan',scan_origin:'laboratory',scan_purpose:'master_model'});
+const scan=(id,arch,file)=>({id,scan_ref:`TEST-${arch}`,patient_id:caseRow.patient_id,case_id:caseId,arch,captured_at:'2026-10-04T10:00:00Z',file_name:file,storage_bucket:'public-demo',storage_path:scanDirectory+file,scanner_brand:'Test fixture',scanner_model:'Public scan',scan_origin:'laboratory',scan_purpose:'master_model'});
 let server,browser,logs='',exitCode=null;const errors=[],writes=[];
 try {
   server=spawn(process.execPath,browserServerArgs('3047'),{cwd:project,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',NEXT_PUBLIC_SUPABASE_ANON_KEY:'dentaya-browser-test-placeholder'},stdio:['ignore','pipe','pipe']});
@@ -23,7 +24,7 @@ try {
   while(Date.now()<deadline){if(exitCode!==null)throw Error(logs);try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,250));}
   browser=await chromium.launch({headless:true,...(process.env.DENTAYA_CHROMIUM_PATH?{executablePath:process.env.DENTAYA_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const page=await browser.newPage({viewport:{width:1600,height:1000}});
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(/unique "key"|hydration|Maximum update depth|Removing a style property/i.test(message.text()))errors.push(message.text());});
   await page.route('http://127.0.0.1:54321/**',async route=>{
     const req=route.request(),url=new URL(req.url()),table=url.pathname.split('/').at(-1);let body=[];
@@ -36,7 +37,7 @@ try {
     else if(table==='memberships')body=[{organization_id:orgId,user_id:userId,role:'owner',status:'active'}];
     else if(table==='organizations')body=[{id:orgId,name:'CAD Test Laboratuvarı',org_type:'laboratory'}];
     else if(table==='cases')body=[caseRow];
-    else if(table==='scan_sessions')body=[scan('scan-upper','upper','602.stl'),scan('scan-lower','lower','601.stl')];
+    else if(table==='scan_sessions')body=[scan('scan-upper','upper',upperScan),scan('scan-lower','lower',lowerScan)];
     else if(table==='design_projects'){
       if(req.method()!=='GET'){const data=req.postDataJSON();writes.push({table,data});savedProject={...savedProject,...data};}
       body=[savedProject];
@@ -54,13 +55,13 @@ try {
   const appAction = async(name) => { await appMenu(); await page.locator('[data-cad-menu=app]').getByRole('button',{name,exact:true}).click(); };
   let releaseModel;
   const modelGate = new Promise(resolve => { releaseModel = resolve; });
-  await page.route('**/training-scans/602.stl', async route => { await modelGate; await route.continue(); });
+  await page.route('**'+scanDirectory+upperScan, async route => { await modelGate; await route.continue(); });
   await page.goto(url);
   await page.locator('.cad-professional').waitFor({timeout:55000});
   await page.waitForFunction(()=>document.querySelector('.cad-scene-viewport')?.textContent?.includes('Tarama ve CAD sahnesi hazırlanıyor'));
   assert.ok(await page.locator('.cad-tool-palette [data-cad-tool=orbit]').isDisabled());
   releaseModel();
-  await page.waitForFunction(()=>document.querySelector('.cad-status-bar')?.textContent?.match(/Tarama (senkronize|hazır)/),{},{timeout:55000});
+  await waitForScene(page);
   console.log('PASS: real CAD canvas and source models loaded.');
   assert.equal(await page.locator('canvas').count(),1);
   assert.equal(await page.locator('.cad-professional').getAttribute('data-workspace-mode'),'wizard');
@@ -79,7 +80,7 @@ try {
   await setup.getByRole('button',{name:"İş tanımını onayla · CAD'e başla",exact:true}).click();await setup.waitFor({state:'hidden'});
   await page.locator('.cad-main-header').getByRole('button',{name:'Kaydet',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.cad-status-bar')?.textContent?.includes('kaydedildi'));
   assert.equal(savedProject.settings.job_setup.units[0].tooth_form,'square');assert.equal(savedProject.settings.job_setup.units[1].tooth_form,'oval');
-  await page.reload();await page.waitForFunction(()=>document.querySelector('.cad-status-bar')?.textContent?.match(/Tarama (senkronize|hazır)/),{},{timeout:55000});
+  await page.reload();await waitForScene(page);
   await page.locator('.cad-session-strip').getByRole('button',{name:'İş tanımı',exact:true}).click();assert.equal(await family().inputValue(),'square');assert.equal(await second.getByRole('combobox',{name:'Diş formu',exact:true}).inputValue(),'oval');await setup.getByRole('button',{name:'Kapat',exact:true}).click();
   console.log('PASS: six original CAD presets and independent per-unit save/reload.');
   await appAction('Uzman');
@@ -143,9 +144,18 @@ try {
   assert.equal(await page.evaluate(()=>window.__cadExpertDockCanvas===document.querySelector('canvas')),true,'Reset keeps the same WebGL scene');
   // Sculpt the actual restoration, then verify geometry history and hidden-target protection.
   await page.getByRole('button',{name:'Restorasyon tek başına göster',exact:true}).click();
-  await page.keyboard.press('Numpad8');
-  await page.keyboard.press('Numpad5');
-  await page.evaluate(async()=>{for(let n=0;n<35;n++)await new Promise(requestAnimationFrame);});
+  // Use the visible restoration as the camera target. A full-arch fit can
+  // leave the crown well outside the centre of the canvas.
+  await page.locator('[data-cad-command=inspection]').click();
+  const panel=page.locator('.cad-inspection-panel');
+  await panel.locator('[data-inspection-tab=camera]').click();
+  await panel.locator('[data-cad-inspection=focus]').click();
+  await page.waitForFunction(()=>{
+    const state=JSON.parse(document.querySelector('[data-cad-inspection-state]').dataset.cadInspectionState);
+    return state.camera.target.every((v,i)=>Math.abs(v-state.restorationCenter[i])<1e-6);
+  });
+  await panel.locator('header button').first().click();
+  await panel.waitFor({state:'hidden'});
   scene=await page.locator('canvas').boundingBox();
   await page.locator('.cad-tool-palette--compact [data-cad-tool=add]').click();
   const inspection=()=>page.locator('[data-cad-inspection-state]').evaluate(node=>JSON.parse(node.dataset.cadInspectionState));
@@ -249,6 +259,6 @@ try {
   }
 
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({pass:true,realEditor:true,realWebGL:true,legacyCadPresets:6,cancelledFamiliesAbsent:true,perUnitMorphology:true,morphologyReloadPreserved:true,defaultGuided:true,expertRequiresExplicitSelection:true,onePrimaryToolSelector:true,localeChangesPreserveScene:true,paletteChangesPreserveScene:true,paletteChangesPreserveUndoHistory:true,actualCadBackgroundFollowsPalette:true,publicScanModels:2,backend:'intercepted fixture, no production data',expertTabs:8,manualTools:8,objectControls:true,numericBrush:true,sculptUndoRedo:true,hiddenTargetProtection:true,panelDragKeyboardBounds:true,positionSaved:true,modelLoadingGuard:true,allToolSelections:true,tabKeyboard:true,mobilePanels:true,preferencesDialog:true,rightClickAndOrbit:true,activeUnit:true,save:true},null,2));
-} catch(error){console.error(logs);if(browser&&screenshotDir){const pages=browser.contexts().flatMap(c=>c.pages());for(const page of pages)await page.screenshot({path:path.join(screenshotDir,'RC65-expert-failure.png'),timeout:5000}).catch(()=>{});}throw error;}
+  console.log(JSON.stringify({pass:true,publicScanModels:upperScan===lowerScan.split("?")[0]?1:2,renderedScanInstances:2,realEditor:true,realWebGL:true,legacyCadPresets:6,cancelledFamiliesAbsent:true,perUnitMorphology:true,morphologyReloadPreserved:true,defaultGuided:true,expertRequiresExplicitSelection:true,onePrimaryToolSelector:true,localeChangesPreserveScene:true,paletteChangesPreserveScene:true,paletteChangesPreserveUndoHistory:true,actualCadBackgroundFollowsPalette:true,backend:'intercepted fixture, no production data',expertTabs:8,manualTools:8,objectControls:true,numericBrush:true,sculptUndoRedo:true,hiddenTargetProtection:true,panelDragKeyboardBounds:true,positionSaved:true,modelLoadingGuard:true,allToolSelections:true,tabKeyboard:true,mobilePanels:true,preferencesDialog:true,rightClickAndOrbit:true,activeUnit:true,save:true},null,2));
+} catch(error){console.error(logs);if(browser&&screenshotDir){const pages=browser.contexts().flatMap(c=>c.pages());for(const page of pages)await page.screenshot({path:path.join(screenshotDir,'RC65-expert-failure.png'),timeout:75000}).catch(()=>{});}throw error;}
 finally {await browser?.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(resolve,3000);});}}

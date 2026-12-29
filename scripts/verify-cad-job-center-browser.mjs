@@ -96,7 +96,10 @@ async function seed(context, type) {
 
 async function screenshot(page, name) {
     if (!evidence) return;
-    await page.screenshot({ timeout:120000, path: path.join(evidence, name + '.png'), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
+    // A 4K software WebGL readback can be slower than the interaction itself.
+    // Retrying one capture still runs every geometry and navigation assertion.
+    if (process.env.DENTAYA_CAPTURE_NAME && process.env.DENTAYA_CAPTURE_NAME !== name) return;
+    await page.screenshot({ timeout:name.endsWith('-3840') ? 300000 : 120000, path: path.join(evidence, name + '.png'), animations: 'disabled', style: 'nextjs-portal { display: none !important; }' });
 }
 
 if (evidence) await mkdir(evidence, { recursive: true });
@@ -194,9 +197,14 @@ async function run() {
         await page.locator('[data-cad-menu=app]>summary').click();
         await page.getByRole('button',{name:'Uzman',exact:true}).click();
         await page.getByRole('tab',{name:'İç yüzey',exact:true}).click();
-        await page.getByRole('button',{name:'Undercut haritası',exact:true}).click();
+        const axis=page.locator('.cad-inspector-section').filter({has:page.locator('summary',{hasText:/Giriş ekseni/i})});
+        const toggle=axis.locator('summary');
+        if (await axis.getAttribute('open') === null) await toggle.click();
+        await axis.getByRole('button',{name:'Undercut haritası',exact:true}).click();
+        await page.locator('.cad-analysis-key').waitFor();
         await expectColors(true);
-        await page.getByRole('button',{name:'Doğal görünüm',exact:true}).click();
+        await axis.getByRole('button',{name:'Doğal görünüm',exact:true}).click();
+        await page.locator('.cad-analysis-key').waitFor({state:'detached'});
         await expectColors(true);
         await screenshot(page,'DentAYA-PLY-restore-1920');
         await palette.selectOption('technical');

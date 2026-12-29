@@ -1,3 +1,4 @@
+import { scanDirectory, upperScan, lowerScan, waitForScene } from './support/cad-scan-pair.mjs';
 import { browserServerArgs } from './support/browser-server.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -16,7 +17,7 @@ const caseRow={id:caseId,case_number:'CAD-TEST-030',patient_id:'44444444-4444-44
 // RC55 intentionally hides a starter until a target margin exists.
 const inspectionMargin=Array.from({length:24},(_,i)=>({x:8+4*Math.cos(i*Math.PI/12),y:-5+3*Math.sin(i*Math.PI/12),z:0}));
 let savedProject={id:'55555555-5555-4555-8555-555555555555',case_id:caseId,lab_org_id:orgId,source_scan_id:'scan-upper',title:'CAD test',restoration_type:'Kron',tooth_codes:['46','47'],material:'Zirkonya',shade:'A2',workflow_stage:'design',status:'working',settings:{job_setup:{version:1,complete:true,active_unit_id:'unit-46-0',units:[unit('46',0),unit('47',1)],updated_at:null}},margin_points:inspectionMargin,measurements:[],updated_at:new Date().toISOString()};
-const scan=(id,arch,file)=>({id,scan_ref:`TEST-${arch}`,patient_id:caseRow.patient_id,case_id:caseId,arch,captured_at:'2026-10-04T10:00:00Z',file_name:file,storage_bucket:'public-demo',storage_path:`/training-scans/${file}`,scanner_brand:'Test fixture',scanner_model:'Public scan',scan_origin:'laboratory',scan_purpose:'master_model'});
+const scan=(id,arch,file)=>({id,scan_ref:`TEST-${arch}`,patient_id:caseRow.patient_id,case_id:caseId,arch,captured_at:'2026-10-04T10:00:00Z',file_name:file,storage_bucket:'public-demo',storage_path:scanDirectory+file,scanner_brand:'Test fixture',scanner_model:'Public scan',scan_origin:'laboratory',scan_purpose:'master_model'});
 let server,browser,logs='',exitCode=null;const errors=[],writes=[];
 try {
   server=spawn(process.execPath,browserServerArgs('3053'),{cwd:project,env:{...process.env,NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',NEXT_PUBLIC_SUPABASE_ANON_KEY:'dentaya-browser-test-placeholder'},stdio:['ignore','pipe','pipe']});
@@ -38,7 +39,7 @@ try {
     else if(table==='memberships')body=[{organization_id:orgId,user_id:userId,role:'owner',status:'active'}];
     else if(table==='organizations')body=[{id:orgId,name:'CAD Test Laboratuvarı',org_type:'laboratory'}];
     else if(table==='cases')body=[caseRow];
-    else if(table==='scan_sessions')body=[scan('scan-upper','upper','602.stl'),scan('scan-lower','lower','601.stl')];
+    else if(table==='scan_sessions')body=[scan('scan-upper','upper',upperScan),scan('scan-lower','lower',lowerScan)];
     else if(table==='design_projects'){
       if(req.method()!=='GET'){const data=req.postDataJSON();writes.push({table,method:req.method(),data});savedProject={...savedProject,...data};}
       body=[savedProject];
@@ -71,13 +72,13 @@ try {
   const appAction = async(name) => { await appMenu(); await page.locator('[data-cad-menu=app]').getByRole('button',{name,exact:true}).click(); };
   let releaseModel;
   const modelGate = new Promise(resolve => { releaseModel = resolve; });
-  await page.route('**/training-scans/602.stl', async route => { await modelGate; await route.continue(); });
+  await page.route('**'+scanDirectory+upperScan, async route => { await modelGate; await route.continue(); });
   await page.goto(url);
   await page.locator('.cad-professional').waitFor({timeout:55000});
   await page.waitForFunction(()=>document.querySelector('.cad-scene-viewport')?.textContent?.includes('Tarama ve CAD sahnesi hazırlanıyor'));
   assert.ok(await page.locator('.cad-tool-palette [data-cad-tool=orbit]').isDisabled());
   releaseModel();
-  await page.waitForFunction(()=>document.querySelector('.cad-status-bar')?.textContent?.match(/Tarama (senkronize|hazır)/),{},{timeout:55000});
+  await waitForScene(page);
 
   const state=()=>page.locator('[data-cad-inspection-state]').evaluate(node=>JSON.parse(node.dataset.cadInspectionState));
   const waitState=async(predicate)=>page.waitForFunction(predicate);
@@ -301,6 +302,6 @@ try {
   await page.reload();await page.waitForFunction(()=>{const node=document.querySelector('[data-cad-inspection-state]');if(!node)return false;const current=JSON.parse(node.dataset.cadInspectionState);return current.flashlight.visible&&current.geometry.hash&&current.geometry.sourceHash;},{},{timeout:55000});
   const reloaded=await state();assert.equal(reloaded.flashlight.intensity,3.2);assert.equal(reloaded.geometry.hash,baseline.geometry.hash);assert.equal(reloaded.geometry.sourceHash,baseline.geometry.sourceHash);
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({pass:true,realWebGL:true,flashlightPixelsChanged:true,clickedAyaInspection:true,clickedAyaFlashlightOnOff:true,hostCapabilitiesChecked:true,unavailableAndForeignScopeRejected:true,modeRevokesExpertProposals:true,syntheticLocalModelBridge:true,pointerAim:true,powerConeExposure:true,restorationEdges:true,boundedWorldNormals:true,facetedAndInterior:true,sectionAxesCenterInvert:true,actualSectionEvidenceToModel:true,modelFailureInterpretsRealContours:true,identicalContourNewPlaneRefreshesReceipt:true,sectionOffRemovesEvidence:true,restorationFocus:true,realQuarterTurns:true,sourceAndRestorationFingerprintsPreserved:true,historyPreserved:true,singleCanvas:true,mobileBounds:true,newControlsEnglishFallback:true,savedInspectionSettings:true,referenceApplicationPalettes:4,referencePalettesActualWebGLBackground:true,referencePalettesPreserveSceneGeometryHistoryAndUnit:true,backend:'intercepted synthetic fixture'},null,2));
+  console.log(JSON.stringify({pass:true,publicScanModels:upperScan===lowerScan.split("?")[0]?1:2,renderedScanInstances:2,realWebGL:true,flashlightPixelsChanged:true,clickedAyaInspection:true,clickedAyaFlashlightOnOff:true,hostCapabilitiesChecked:true,unavailableAndForeignScopeRejected:true,modeRevokesExpertProposals:true,syntheticLocalModelBridge:true,pointerAim:true,powerConeExposure:true,restorationEdges:true,boundedWorldNormals:true,facetedAndInterior:true,sectionAxesCenterInvert:true,actualSectionEvidenceToModel:true,modelFailureInterpretsRealContours:true,identicalContourNewPlaneRefreshesReceipt:true,sectionOffRemovesEvidence:true,restorationFocus:true,realQuarterTurns:true,sourceAndRestorationFingerprintsPreserved:true,historyPreserved:true,singleCanvas:true,mobileBounds:true,newControlsEnglishFallback:true,savedInspectionSettings:true,referenceApplicationPalettes:4,referencePalettesActualWebGLBackground:true,referencePalettesPreserveSceneGeometryHistoryAndUnit:true,backend:'intercepted synthetic fixture'},null,2));
 } catch(error){console.error(logs);throw error;}
 finally {await browser?.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(resolve,3000);});}}

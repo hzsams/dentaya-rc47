@@ -6,6 +6,21 @@
 - Önceki devir kayıtları ve `HANDOFF_RC64.md` incelendi. `DentAYA_RC65_Master_Prompt_v2.md` erişilebilen dosyalarda bulunamadı. Çalışma, kullanıcının mesajındaki kapsam ve mevcut proje kurallarıyla yürütüldü. Eksik belgenin kabul maddeleri açık kalıyor.
 - Geliştirme adayıdır. Üretim veritabanına değişiklik uygulanmadı. Gerçek kurum hesabı, hasta verisi, cihaz erişimi veya üretim yetkisi kullanılmadı. Canlı klinik doğrulama yapılmadı.
 
+### Windows ve yerel model kanıtları
+
+[Windows koşusu 52306948804](https://github.com/hzsams/dentaya-rc47/actions/runs/52306948804), `c069d7209d95613899de452de8c9cf4cb29eb9fe` uygulama koduna aittir. Kurucu, model ve tarayıcı sonuçları ayrı değerlendirilir. Sonraki test betiği ve belge değişiklikleri için yeni bir derleme alındığında onun makbuzunu kullanın.
+
+- Windows x64 üzerinde kaynak doğrulaması, NSIS kurulumu, kurulu EXE ve ASAR eşleşmesi, temiz profille açılış ve kaldırma başarılı. Bu koşunun EXE özeti SHA-256 `7c354a7c9e60c52924b7d765a00145476b6292ea9e2969085537cfdc548c807e`. Gerçek kurum bağlantısı ve mevcut kullanıcı profilinin yerinde yükseltmesi denenmedi.
+- Yönetilen Qwen3 1.7B Q8_0, 17 otomatik davranış kontrolünü geçti. Kimlik kontrolünde DentAYA içindeki AYA eşleşmesi yeterli sayılmış. Hedef temizlendiğinde kararlar içinde benzer bir cümle kalmış. Bu sonuçlar insan değerlendirmesi gerektiriyor.
+- Deneysel Qwen3.5 4B Q4_K_M, 17 ölçütten 14'ünü geçti ve iş akışının genel sonucu başarısız oldu. Planı gerçekleşmiş işlem gibi aktardı. Başarısız kayıt ve korunan yerel kopyayı yanıtında atladı. Bu model varsayılan değildir.
+- Ayrı 4K WebGL2 denemesinde yerel modelin önerdiği kabuk ve ardından geometri kontrolü ayrı ayrı onaylandı. Sentetik vakadaki 16.800 üçgenli kapalı kabuğun ofseti 0,90 mm, hedefi 0,80 mm, tahmini ölçümü 0,57 mm. Karşı çene olmadan kapanış doğrulanamaz.
+
+### Tekrarlanabilir masaüstü testleri
+
+- `node scripts/verify-cad-job-center-browser.mjs` varsayılan olarak 608 STL'yi okur. `--ply` seçeneği renkli sentetik yüzeyde Giriş ekseni bölümünü açar, alt kesim haritasından doğal görünüme geçer ve malzeme durumunu sınar. Köşe renklerinin özgün dizisi ayrıca `verify:cad-dense` ile denetlenir.
+- Uzman CAD ve inceleme testlerinde iki gerçek tarama varsayılandır. `DENTAYA_SMALL_SCAN=1` yalnız arayüz denetimi için sağlam demo dosyasını iki ayrı istekle yükler. Bu ayar gerçek iki çene veya yoğun ağ testi için kullanılamaz. Eski `DentAYA_DemoScan_Old.stl` eksik bir üçgende kesiliyor. Özgün dosya korunmuştur.
+- Linux yazılım tabanlı WebGL oturumunda 601 ve 602 birlikte açıkken diş formunun kaydı ve yeniden yüklenmesi, elle şekillendirme, geri alma ve yineleme geçti. 47'den 46'ya dönüş sırasında tıklama 30 saniyede tamamlanmadı. Tek sağlam demo dosyasıyla iki ayrı model açılarak uzman akışındaki işlemler tamamlandı. Donanım hızlandırmalı Windows ortamında yoğun çift çeneyle süre ve bellek kontrolü tekrarlanmalıdır.
+
 ## CAD ve yüzey bütünlüğü
 
 CAD İş Merkezi, kurum kapsamında vaka aramayı, teslim tarihi ve durum filtrelerini, ok tuşlarıyla seçimi ve açık bir komutla yeni proje başlatmayı destekler. Ctrl+F aramaya, F8 model odaklı görünüme geçer. Altı kamera yönü için doğrudan komutlar vardır. Tasarım ve SCAN kendi başlıklarını kullanır. Kaydet ve çık başarısız olursa çalışma korunur ve yeniden deneme sunulur. Bozuk bir kaydın üstüne boş bir proje yazılmamalıdır. Form düzenlemesi, geri alma, yerel kurtarma ve dışa aktarma sınırları korunur.

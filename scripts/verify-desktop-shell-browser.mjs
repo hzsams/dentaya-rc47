@@ -22,7 +22,12 @@ const caseRow = { id: ids.case, case_number: 'DESKTOP-ONLY-001', clinic_org_id: 
 // test independently covers the single write after choosing a brand new case.
 const savedProject = { id:id(48), case_id:ids.case, lab_org_id:ids.lab, source_scan_id:null, title:caseRow.title,
   restoration_type:'crown', tooth_codes:['11'], material:'Zirconia', shade:'A2', workflow_stage:'scan',
-  status:'working', updated_at:timestamp, settings:{}, margin_points:[], measurements:[] };
+  status:'working', updated_at:timestamp, margin_points:[], measurements:[],
+  settings:{job_setup:{version:1, complete:true, active_unit_id:'unit-11', units:[{
+    id:'unit-11', tooth_code:'11', anatomy_code:'11', role:'single', design_type:'anatomic_crown',
+    material:caseRow.material, tooth_form:'natural', morphology_style:'balanced',
+    attachment_type:'none', temporary:false, notes:''
+  }]}} };
 const organizations = [{ id: ids.clinic, name: 'Sentetik Masaüstü Kliniği', org_type: 'clinic', demo_mode: false, country: 'TR' }, { id: ids.lab, name: 'Sentetik Laboratuvar', org_type: 'laboratory', demo_mode: false, country: 'TR' }];
 const finance = { id: id(7), case_id: ids.case, patient_price: 1250.5, discount_amount: 0, paid_amount: 250, currency: 'EUR', payment_status: 'partial', overhead_pct: 20, target_margin_pct: 35, notes: null, updated_at: timestamp };
 const conversation = { id: ids.conversation, clinic_org_id: ids.clinic, lab_org_id: ids.lab, status: 'active', last_message_at: timestamp, clinic_last_read_at: timestamp, lab_last_read_at: timestamp, created_at: timestamp };
@@ -52,7 +57,10 @@ async function installFixture(context, authenticated = true, { locale = 'tr', th
     let rows = [];
     if (url.pathname.includes('/auth/')) rows = authenticated ? { user } : { user: null };
     else {
-      if (!['GET', 'HEAD'].includes(method)) interceptedWrites.push({ table, method, payload: request.postDataJSON() });
+      if (!['GET', 'HEAD'].includes(method)) interceptedWrites.push({
+        table, method, payload: request.postDataJSON(),
+        project: url.searchParams.get('id'), version: url.searchParams.get('updated_at')
+      });
       if (table === 'memberships') rows = authenticated ? [{ id: id(8), organization_id: organizationType === 'laboratory' ? ids.lab : ids.clinic, user_id: ids.user, role: role(), status: 'active' }] : [];
       else if (table === 'profiles') rows = [{ id: ids.user, full_name: 'Sentetik Kullanıcı', email: user.email, phone: '' }];
       else if (table === 'organizations') rows = organizations.filter(row => !url.searchParams.get('id')?.startsWith('eq.') || url.searchParams.get('id') === `eq.${row.id}`);
@@ -270,6 +278,8 @@ async function cadFolderNavigation(context) {
   await page.waitForURL('**/design?case=' + ids.case);
   const trigger = page.locator('.cad-main-header .cad-module-command');
   await trigger.waitFor({ state: 'visible' });
+  await page.locator('.cad-object-panel').waitFor();
+  assert.equal(await page.locator('.cad-job-overlay').count(), 0, 'A confirmed case must open without the job setup dialog');
   assert.equal(await page.locator('.desktop-titlebar').count(), 0, 'CAD retains its existing header without shared application chrome');
   assert.equal(await page.locator('.module-navigation').count(), 0, 'CAD receives no extra module sidebar');
   await trigger.click();
@@ -286,11 +296,28 @@ async function cadFolderNavigation(context) {
   await page.keyboard.press('Alt+m');
   await menu.waitFor({ state: 'visible' });
   await menu.locator('input[type="search"]').fill('İş Yöneticisi');
+  assert.equal(interceptedWrites.filter(write => write.table === 'design_projects').length, 0, 'Opening the menu cannot create or save a job');
   await menu.locator('a[href="/lab"]').click();
   await page.waitForURL('**/lab');
+  // CAD module navigation is a save-and-exit operation. Permit exactly
+  // that write, with the optimistic version and the unchanged selected unit.
+  const saves = interceptedWrites.filter(write => write.table === 'design_projects');
+  assert.equal(saves.length, 1);
+  const [exitSave] = saves;
+  assert.equal(exitSave.method, 'PATCH');
+  assert.equal(exitSave.project, 'eq.' + savedProject.id);
+  assert.equal(exitSave.version, 'eq.' + savedProject.updated_at);
+  assert.equal(exitSave.payload.updated_by, ids.user);
+  for (const key of ['status','workflow_stage','source_scan_id','tooth_codes','margin_points','measurements','material','shade','restoration_type']) {
+    assert.deepEqual(exitSave.payload[key], savedProject[key], key);
+  }
+  assert.equal(exitSave.payload.settings.job_setup.complete, true);
+  assert.deepEqual(exitSave.payload.settings.job_setup.units, savedProject.settings.job_setup.units);
+  assert.equal(exitSave.payload.settings.cad_workspace, undefined);
   await page.locator('.desktop-titlebar').waitFor();
   await menu.waitFor({ state: 'hidden' });
   checks.push('existing CAD module command shares folder menu; CAD retains its own header and no sidebar; CAD Escape focus and Alt+M; real lab work manager navigation');
+  return exitSave;
 }
 
 async function contextualAyaNavigation() {
@@ -670,12 +697,12 @@ try {
 
   const cadContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   await installFixture(cadContext, true, { organizationType: 'laboratory', emptyCases: false });
-  await cadFolderNavigation(cadContext);
+  const exitSave = await cadFolderNavigation(cadContext);
   await cadContext.close();
   await contextualAyaNavigation();
   debugPage = page;
 
-  const submissions = interceptedWrites.filter(write => !(
+  const submissions = interceptedWrites.filter(write => write !== exitSave && !(
     write.table === 'organization_conversations' && write.method === 'PATCH' && Object.keys(write.payload).every(key => key === 'clinic_last_read_at')
     || write.table === 'user_onboarding' && write.method === 'PATCH' && Number.isInteger(write.payload.current_step) && Object.keys(write.payload).every(key => ['current_step', 'updated_at'].includes(key))
   ));
