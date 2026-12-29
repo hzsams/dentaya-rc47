@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {beginAyaMemoryEdit,checkAyaMemoryEdit,createAyaStatusRefreshGate,selectAyaModel} from '../src/lib/aya-ui-state';
 import {addAyaMemory,importAyaKnowledgeFile,readAyaKnowledge,saveAyaKnowledge} from '../src/lib/aya-knowledge';
 import {ayaSessionRevision,readAyaState,saveAyaOptions,saveAyaSessionIfCurrent,deleteAyaSession,type AyaSession} from '../src/lib/aya-local-state';
-import {ayaScopedKey,enterAyaWorkspace} from '../src/lib/aya-storage-scope';
+import {ayaCadSessionScope,ayaScopedKey,enterAyaWorkspace} from '../src/lib/aya-storage-scope';
+import {ayaProposalBlock} from '../src/lib/aya-cad-agent';
 
 const memory={goal:'Cuma teslim',decisions:['Önce prova'],openQuestions:['Kurye saati?']};
 const draft={...beginAyaMemoryEdit('session-a',memory),goal:'Kullanıcının tamamlanmamış taslağı'};
@@ -141,6 +142,29 @@ try {
  enterAyaWorkspace(null,null);
  assert.equal(readAyaState().sessions.length,0);
  assert.deepEqual(readAyaKnowledge().items.map(item=>item.id),['same-id'],'Existing guest data stays isolated from authenticated workspaces');
+
+ const cadScope=({user='technician-a',org='shared-lab',job='job-a',scan='scan:master',unit='46'}={})=>ayaCadSessionScope(user,org,job,scan,unit);
+ assert.equal(cadScope(),'','A signed-out renderer cannot open a cached CAD session');
+ enterAyaWorkspace('technician-a','shared-lab');
+ const original=cadScope();
+ assert.ok(original&&!original.includes('technician-a')&&!original.includes('shared-lab'));
+ const decisions=new Map([[original,memory]]);
+ enterAyaWorkspace('technician-a','shared-lab');
+ assert.equal(decisions.get(cadScope()),memory,'A session refresh keeps the current CAD decisions');
+ for(const key of [cadScope({job:'job-b'}),cadScope({scan:'scan:other'}),cadScope({unit:'47'})]){
+  assert.ok(key&&!decisions.has(key),'Another case, scan or unit cannot inherit a decision');
+ }
+ assert.equal(cadScope(),original,'Returning to the original unit in the same session keeps its decisions');
+ assert.equal(cadScope({job:'x'.repeat(201)}),'','Do not truncate a scope to the bridge limit');
+ for(const [user,org] of [['technician-b','shared-lab'],['technician-a','other-lab'],['technician-a','shared-lab']]){
+  enterAyaWorkspace(user,org);
+  const next=cadScope({user,org});
+  assert.ok(next&&!decisions.has(next),'Account or workspace changes invalidate previous transient CAD sessions');
+  if(user!=='technician-a'||org!=='shared-lab')assert.equal(cadScope(),'','An older editor cannot bind to a newer workspace');
+  assert.equal(ayaProposalBlock({tool:'save',reason:'Save',scope:original,snapshot:'same'},
+   {scope:next,snapshot:'same',availableTools:['save'],unit:'46',restoration:'crown',stage:'review',setupComplete:true,
+    sourceReady:true,modelReady:true,marginPoints:22,placed:true,visible:true,unsaved:true,saveFailed:false}),'stale');
+ }
 } finally {
  if(oldWindow)Object.defineProperty(globalThis,'window',oldWindow);else Reflect.deleteProperty(globalThis,'window');
  if(oldStorage)Object.defineProperty(globalThis,'localStorage',oldStorage);else Reflect.deleteProperty(globalThis,'localStorage');

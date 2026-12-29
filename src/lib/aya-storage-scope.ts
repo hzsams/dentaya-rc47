@@ -19,3 +19,18 @@ export function ayaScopedKey(key: string) {
 export function ayaScopeRevision() {
     return revision;
 }
+
+// CAD messages and proposals live only in this renderer. Bind them to the
+// current authenticated workspace without sending account IDs to inference.
+export function ayaCadSessionScope(
+    userId: string | undefined,
+    organizationId: string | undefined,
+    projectId: string | undefined,
+    sourceKey: string,
+    unitId: string | undefined,
+) {
+    if (!userId || !organizationId || !projectId || scope !== `:${userId}:${organizationId}`) return '';
+    const key = JSON.stringify([revision, projectId, sourceKey, unitId ?? '']);
+    // The native bridge bounds scope strings. Never allow a truncated key.
+    return key.length <= 200 ? key : '';
+}

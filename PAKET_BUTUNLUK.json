@@ -226,8 +226,8 @@
     },
     {
       "path": "HANDOFF_RC65.md",
-      "size": 13366,
-      "sha256": "5f04c853276d24d54ac5bb4d6d6fd285669ce373ced23c08cf9a9ff10df28c51"
+      "size": 14606,
+      "sha256": "e6a69323b14677db46c2e4cef82e7e4646b9e96f807b2064bb061722e4c911a6"
     },
     {
       "path": "KURULUM.txt",
@@ -1156,8 +1156,8 @@
     },
     {
       "path": "electron/aya-local.cjs",
-      "size": 16002,
-      "sha256": "4edea6e26e19f3b01cfc95754f0899597f1ea7bf3e900e2708b13ee31e3d0f4e"
+      "size": 16385,
+      "sha256": "069b6db45b715d7cd08c5727c92eec646f56a406bcdfec8aec269a1923c1d1ee"
     },
     {
       "path": "electron/aya/acceptance.cjs",
@@ -1171,8 +1171,8 @@
     },
     {
       "path": "electron/aya/agent.cjs",
-      "size": 25986,
-      "sha256": "a2158c0a5811d9f8d2da3ce0736baae8db326ab0492e75e69e3e51e6ea78127f"
+      "size": 26133,
+      "sha256": "e5b5499e7ead85222577ec072f39ea76907e8aae095898499a75c2b7146652e7"
     },
     {
       "path": "electron/aya/agent.d.cts",
@@ -1291,8 +1291,8 @@
     },
     {
       "path": "electron/aya/memory-task.cjs",
-      "size": 5788,
-      "sha256": "54f2080b40cf293321b38ecdb682c091cd85b03d21ce9652e123cc0d8312d51e"
+      "size": 9379,
+      "sha256": "6acb6945a286861d0d891a94e8b3e8dd3eef3c9248734952405a3753b9caf981"
     },
     {
       "path": "electron/aya/model-catalog.json",
@@ -1588,6 +1588,11 @@
       "path": "electron/aya/ui-seed.json",
       "size": 147485,
       "sha256": "796f386ffa3a7ef9839b89222615fef6c5a600327c2e8f7db9cb49e7bcb2da2b"
+    },
+    {
+      "path": "electron/aya/verified-output.cjs",
+      "size": 6327,
+      "sha256": "9dd68677e80b309d1b5d5c98a3db645260f502670d0c028e3581c804603f5673"
     },
     {
       "path": "electron/aya/work-tools.cjs",
@@ -2281,8 +2286,8 @@
     },
     {
       "path": "package.json",
-      "size": 11989,
-      "sha256": "3a11ec42d8e1f0de5cd1d3cf6bbef2a7d151a3e2457e634410bf9835468c1613"
+      "size": 12073,
+      "sha256": "38b126a4ea21ddba98a7404080bf691c0bc0c280a1ac8539dc4aef3564cbeefd"
     },
     {
       "path": "public/brand/DentAYA_Premium_Atelier.svg",
@@ -8300,6 +8305,11 @@
       "sha256": "8647499954369bf85dce9968f028e4457edae66730c0a1f17a16c13cda76f385"
     },
     {
+      "path": "scripts/verify-aya-evidence.cjs",
+      "size": 4893,
+      "sha256": "5b93e19373d03970c99953d56dd7afcf9fe40a29c95698456d110363b5213eec"
+    },
+    {
       "path": "scripts/verify-aya-guide.ts",
       "size": 2332,
       "sha256": "dde4d39d764bcb619324ebf5d36122d9d9b4034682451cfd259585cd9feae87a"
@@ -8313,6 +8323,11 @@
       "path": "scripts/verify-aya-managed.cjs",
       "size": 22630,
       "sha256": "909ad452ca01731bcf783637cf311f6bef2bef2fca5ff207df5ec546f00d0aeb"
+    },
+    {
+      "path": "scripts/verify-aya-memory-state.cjs",
+      "size": 3836,
+      "sha256": "a2ed9fcc9bd8a72e946ede8b60ef463246162d6be286de88f45849c72600f34d"
     },
     {
       "path": "scripts/verify-aya-memory-task.cjs",
@@ -8391,8 +8406,8 @@
     },
     {
       "path": "scripts/verify-aya-ui-state.ts",
-      "size": 13136,
-      "sha256": "02b1cd993c1a1ad31467c54ecfdee945611a6d509901715f3028e05f9ff43fa6"
+      "size": 14976,
+      "sha256": "8a0befaf58381da1f3f935f6e46435044a3dc776c21c398ed68b846629f74d4e"
     },
     {
       "path": "scripts/verify-aya-work-browser.mjs",
@@ -9391,8 +9406,8 @@
     },
     {
       "path": "src/app/design/DesignStudioClient.tsx",
-      "size": 176376,
-      "sha256": "748fc3641f6809c087b46ee6ff1a009680072feab834ccfbddd665010e85e655"
+      "size": 176550,
+      "sha256": "28396f93013f0bd630fe80fe496ab31896d788e4e28b325ffbb8d92414048d35"
     },
     {
       "path": "src/app/design/DesignViewport.tsx",
@@ -9961,8 +9976,8 @@
     },
     {
       "path": "src/lib/aya-storage-scope.ts",
-      "size": 669,
-      "sha256": "d0372ffb154f73948e9bc605c78ea6c45e5b04caf5eea3f13e723b1c1e8afff6"
+      "size": 1328,
+      "sha256": "395eb8e34c012be0b6db66d0596bea8459795b4067f18e82124a3c2d4c414806"
     },
     {
       "path": "src/lib/aya-ui-state.ts",

@@ -87,7 +87,7 @@
     "verify:rc44": "node --import tsx scripts/verify-rc44-tools.ts",
     "desktop:package": "node scripts/package-windows.mjs",
     "verify:windows-package": "node --test scripts/verify-windows-packaging.mjs scripts/verify-windows-artifact.test.mjs scripts/verify-windows-ci.mjs && node scripts/verify-windows-native-orchestration.cjs",
-    "verify:aya-agent": "node scripts/verify-aya-agent.cjs",
+    "verify:aya-agent": "node scripts/verify-aya-agent.cjs && node scripts/verify-aya-evidence.cjs && node scripts/verify-aya-memory-state.cjs",
     "verify:aya-cad-agent": "node --import tsx scripts/verify-aya-cad-agent.ts",
     "verify:aya-native": "node scripts/verify-aya-native.cjs",
     "verify:aya-native-grammar": "node scripts/verify-aya-native-grammar.cjs",

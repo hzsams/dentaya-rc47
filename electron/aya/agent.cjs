@@ -1,4 +1,5 @@
 'use strict';
+const {cadReply}=require('./verified-output.cjs');
 // Shared contract: a model may propose these operations; only the CAD host executes them.
 const TOOL_IDS=Object.freeze([
  'inspect','setup','library','place','save','save-exit','undo','redo','fit-camera',
@@ -209,7 +210,9 @@ function readAgentReply(raw,input){
   if(!object(item)||Object.keys(item).some(k=>!['tool','reason'].includes(k))||!cad?.availableTools.includes(item.tool)||!validText(item.reason,500,true))throw Error('LOCAL_INVALID_PLAN');
   if(!proposals.some(p=>p.tool===item.tool))proposals.push({tool:item.tool,reason:text(item.reason,500),scope:cad.scope,snapshot:cad.snapshot});
  }
- return {output:text(value.answer,12000),workingMemory:cad?normalizeMemory(input?.workingMemory):updateMemory(value,input),proposals};
+ const answer=text(value.answer,12000);
+ if(cad)return {...cadReply(answer,proposals,cad,input.locale),workingMemory:normalizeMemory(input.workingMemory)};
+ return {output:answer,workingMemory:updateMemory(value,input),proposals};
 }
 const historyTerms=value=>[...new Set((typeof value==='string'?shortenHistory(value,4000):'').toLocaleLowerCase('tr').normalize('NFKD').replace(/\p{M}/gu,'').replace(/ı/g,'i').match(/[\p{L}\p{N}]{4,}/gu)??[])].filter(w=>!['bunu','bunun','daha','icin','nasil','misin','what','this','that','with','about','please','history','shortened'].includes(w));
 function historyRelevance(content,query){const words=historyTerms(content);return query.reduce((score,term)=>score+(words.some(w=>w===term||Math.min(w.length,term.length)>=5&&(w.startsWith(term)||term.startsWith(w)))?1:0),0);}

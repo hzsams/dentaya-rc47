@@ -11,6 +11,7 @@ import { cadSetupFromCase } from "@/lib/cad-job-setup";
 import { CAD_GUIDED_TASKS, cadStagePolicy, cadViewsForScene, cadTransitionBlock, cadTaskTransitionBlock, cadTaskForStage, cadTaskIndex, CAD_STAGE_ORDER, cadActivationAllowed, uniqueCadCommands, stagePanel, toolPanel, type CadPanelTab, type CadWorkflowStage } from '@/lib/cad-workflow';
 import { LanguageSelect } from '../LanguageSettings';
 import CadAyaPanel from "./CadAyaPanel";
+import {ayaCadSessionScope} from '@/lib/aya-storage-scope';
 import {cadStateToken,summarizeAyaReport,availableAyaTools,createAyaActionDispatcher,createAyaActionReceiptGate,type AyaActionResult} from '@/lib/aya-cad-agent';
 import type {AyaCadContext} from '@/lib/aya-cad-assistance';
 import {summarizeAyaSection,type CadSectionInspectionReceipt} from '@/lib/cad-section-evidence';
@@ -1746,7 +1747,8 @@ export default function DesignStudioClient() {
         else if (action === 'upper' || action === 'lower' || action === 'design')
             setSettings(s => ({ ...s, [`show_${action}`]: !(s[`show_${action}`] ?? true), ...(action !== 'design' ? { show_scan: true } : {}) }));
     }
-    const ayaScope=project?.id?project.id+':'+sourceKey+':'+(activeJobUnit?.id??''):'';
+    const ayaScope=project && org && project.case_id===selectedCaseId && project.lab_org_id===org.id
+        ? ayaCadSessionScope(user?.id,org.id,project.id,sourceKey,activeJobUnit?.id) : '';
     // Asset buffers and saved workspace geometry must never be re-hashed on every UI render.
     const ayaSettings=Object.fromEntries(Object.entries(settings).filter(([key])=>!['cad_library_assets','cad_workspace','unit_margins','source_margins','unit_workflow','unit_parameters'].includes(key)));
     const ayaDataToken=cadStateToken([ayaScope,geometryRevision,ayaSettings,marginPoints,sceneState.upperReady,sceneState.lowerReady,sceneState.antagonistReady]);
@@ -2335,7 +2337,7 @@ export default function DesignStudioClient() {
           </UiNode>
           <UiNode as="div" className="cad-active-display"><CadIcon name={tool} size={19}/><UiNode as="strong">{toolLabel(tool)}</UiNode><UiNode as="span">{viewLabel(viewMode)}</UiNode>{['add', 'reduce', 'smooth', 'flatten'].includes(tool) && <UiNode as="span">Ø {(settings.brush_radius_mm * 2).toFixed(1)} mm</UiNode>}</UiNode>
         </UiNode>
-        {ayaOpen&&<CadAyaPanel key={ayaScope} context={ayaContext} onRun={runAyaAction} onClose={()=>setAyaOpen(false)}/>}
+        {ayaOpen&&ayaScope&&<CadAyaPanel key={ayaScope} context={ayaContext} onRun={runAyaAction} onClose={()=>setAyaOpen(false)}/>}
         <UiNode as="dialog" ref={saveDialogRef} className="cad-save-dialog" aria-label={exitFailure?'CAD projesi kaydedilemedi.':contextLoading?'Vaka yükleniyor…':'Kaydediliyor…'} onCancel={e=>{e.preventDefault();if(!exiting&&!submitting)setExitFailure(false);}}>
           {exitFailure?<><UiNode as="strong">CAD projesi kaydedilemedi.</UiNode><UiNode as="button" type="button" onClick={()=>void saveAndExit(exitDestinationRef.current)}>Kaydet ve çık</UiNode>{localExitReadyRef.current&&<UiNode as="button" type="button" onClick={()=>void exitWithLocalCopy()}>Yerel kaydet ve çık</UiNode>}<UiNode as="button" type="button" onClick={()=>setExitFailure(false)}>Kapat</UiNode></>:<UiNode as="p" role="status">{contextLoading?'Vaka yükleniyor…':'Kaydediliyor…'}</UiNode>}
         </UiNode>

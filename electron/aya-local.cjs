@@ -1,6 +1,7 @@
 'use strict';
 const {prepareContext,retainedReferences,guide}=require('./aya/core.cjs');
-const {readMemoryTaskReply}=require('./aya/memory-task.cjs');
+const {readMemoryTaskReply,goalRemoval}=require('./aya/memory-task.cjs');
+const {planGuard}=require('./aya/verified-output.cjs');
 const {readAgentReply,normalizeHistory,fitMessagesToBudget,CONTEXT_MARKER}=require('./aya/agent.cjs');
 const {requestedModuleActions,allowsAyaModuleActions,parseModuleActionReply,moduleActionStreamText}=require('./aya/module-actions.cjs');
 const ORIGIN='http://127.0.0.1:11434';
@@ -96,9 +97,10 @@ function createLocalAya({fetchImpl=fetch,managed}={}){
    const messages=[{role:'system',content:instructions},{role:'user',content:CONTEXT_MARKER+JSON.stringify(prepared.context)},...history,{role:'user',content:input.prompt.trim()}];
    let references=prepared.references;
    const moduleActions=allowsAyaModuleActions(input);
+   const reviewPlan=prepared.agent?null:planGuard(input,prepared.context.workingMemory,goalRemoval(input));
    let lastVisibleToken='';
    const streamToken=value=>{
-    if(signal.aborted)return;
+    if(signal.aborted||reviewPlan)return;
     const visible=moduleActionStreamText(value);
     if(visible&&visible!==lastVisibleToken){lastVisibleToken=visible;onToken(visible);}
    };
@@ -108,6 +110,12 @@ function createLocalAya({fetchImpl=fetch,managed}={}){
     const action=prepared.agent?null:parseModuleActionReply(result.output);
     if (action?.openModuleId && (!moduleActions || !requestedModuleActions(input).includes(action.openModuleId))) delete action.openModuleId;
     if(action&&!action.output.trim())throw Error('LOCAL_EMPTY_RESPONSE');
+    if(action&&reviewPlan){
+     const reviewed=reviewPlan(action.output);
+     if(reviewed!==action.output)delete action.openModuleId;
+     action.output=reviewed;
+     onToken(reviewed);
+    }
     return {ok:true,output:result.output,...(result.metrics?{metrics:result.metrics}:{}),...structured,...action,model:input.model,references};
    };
    // Structured replies are displayed after validation, never streamed as executable JSON.

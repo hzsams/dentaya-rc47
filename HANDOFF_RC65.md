@@ -6,7 +6,18 @@
 - Önceki devir kayıtları ve `HANDOFF_RC64.md` incelendi. `DentAYA_RC65_Master_Prompt_v2.md` erişilebilen dosyalarda bulunamadı. Çalışma, kullanıcının mesajındaki kapsam ve mevcut proje kurallarıyla yürütüldü. Eksik belgenin kabul maddeleri açık kalıyor.
 - Geliştirme adayıdır. Üretim veritabanına değişiklik uygulanmadı. Gerçek kurum hesabı, hasta verisi, cihaz erişimi veya üretim yetkisi kullanılmadı. Canlı klinik doğrulama yapılmadı.
 
-### Windows ve yerel model kanıtları
+### RC65 kapanış kontrolü
+
+`2a3748ba` sonrasındaki değişiklikler AYA ile sınırlıdır. Kayıt hatası ve güncel kurtarma kopyası uygulamanın durumundan okunur. İşlem sonucu için aynı çalışma alanı ve veri sürümündeki başarılı araç kaydı gerekir. Öneri çalıştırmak için kullanıcı onayı gerekir. Hedefin kaldırılması diğer kararları silmez. CAD konuşması hesap, kurum, vaka, proje, tarama ve üniteye göre ayrılır.
+
+Hedefli denetimler için `npm run verify:aya-agent`, `npm run verify:aya-natural`, `npm run verify:aya-state` ve `npm run verify:local-aya` kullanılır. Gerçek modellerin Windows kabulü için aynı commit'in iki ayrı `native-inference-report.json` raporunu ve kurulum kanıtlarını birlikte inceleyin. Aşağıdaki eski koşular yeni paketin kabul kaydı değildir.
+
+### RC66 için ayrılan işler
+
+- Yoğun çift çene geçiş sürelerini ve bellek tüketimini farklı donanımlarda yeniden ölçün. Eski eksik demo STL dosyasını ve dar pencerede araç geçişlerini ayrıca ele alın.
+- Diğer görsel düzenlemeler ve ek model denemeleri RC65 kapsamı dışındadır. Diş Tanımı ayrı prototiptir. Kullanıcı onayı olmadan ana akışa bağlanmamalıdır.
+
+### Önceki Windows ve yerel model kanıtları
 
 [Windows koşusu 52306948804](https://github.com/hzsams/dentaya-rc47/actions/runs/52306948804), `c069d7209d95613899de452de8c9cf4cb29eb9fe` uygulama koduna aittir. Kurucu, model ve tarayıcı sonuçları ayrı değerlendirilir. Sonraki test betiği ve belge değişiklikleri için yeni bir derleme alındığında onun makbuzunu kullanın.
 
