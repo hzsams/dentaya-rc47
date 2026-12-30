@@ -18,3 +18,6 @@ Sürüm 1.0.0-rc.66. Tek CMD, sürüm denetimi, RC64/65 ayarlarını da tanıyan
 
 ### 2 · Yüzeyler ve kontrollere basma geri bildirimi
 Temaya bağlı katman, odak, basılı komut ve iç gölge. Uygulamada 1366×768 gerçek fare basımı gölge değişikliği ve klavye geçişleri geçti. Ayrı CAD tekrarında doğru id, aktör, revizyon, diş, kaynak ve açılmış kayıt içeriğiyle yalnız tek otomatik PATCH doğrulandı. İlk görseller değişmedi.
+
+### 3 · Boyutlandırılabilir CAD araç paneli
+Dışa sürüklenen panelde ve sabit durumdayken klavye, fare, cihazda genişlik, varsayılana dönüş. verify-cad-panel ve sahne testi geçti. 601.stl üzerinde Shift+Sağ, ayırma, sürükleyerek genişletme, katlama, yeniden sabitleme ve genişlik sıfırlama denendi.

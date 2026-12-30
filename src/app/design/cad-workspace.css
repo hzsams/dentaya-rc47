@@ -619,3 +619,14 @@
 @media (max-width: 920px) {
     .cad-professional .cad-camera-direct, .cad-professional .cad-fdi-readout { display: none; }
 }
+
+.cad-panel-splitter {
+  position:absolute; right:0; top:32px; bottom:0; width:6px; z-index:5;
+  cursor:ew-resize; touch-action:none; user-select:none;
+}
+.cad-panel-splitter::after {
+  content:""; position:absolute; right:1px; top:calc(50% - 18px);
+  height:36px; width:4px; border-inline:1px solid var(--cad-muted);
+}
+.cad-panel-splitter:is(:hover,:focus-visible,:active) {background:var(--cad-accent-soft); outline:1px solid var(--cad-accent); outline-offset:-1px}
+.cad-professional .cad-floating-body { margin-right:6px }

@@ -1,6 +1,7 @@
 'use client';
 import UiNode from '@/lib/i18n/UiNode';
 import CadIcon from './CadIcon';
+import CadPanelSplitter from "./CadPanelSplitter";
 import { useTranslation } from '@/lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 const KEY = 'dentaya:cad-floating-panel-v3';
@@ -83,5 +84,6 @@ export default function CadFloatingPanel({ visible, onClose, children, title = '
       <UiNode as="button" type="button" aria-label="Araç panelini gizle" onClick={onClose}><CadIcon name="close" size={18}/></UiNode>
     </UiNode>
     {!collapsed && <UiNode as="div" className="cad-floating-body">{children}</UiNode>}
+    {!collapsed && <CadPanelSplitter docked={docked} />}
   </UiNode>;
 }
