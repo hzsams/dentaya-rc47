@@ -6,6 +6,7 @@ export type FreeformSmoothOptions = {
   preserveShape: boolean;
   occlusalOnly: boolean;
   locked?: Set<number>;
+  weights?: ReadonlyMap<number, number>;
   neighbors?: Map<number, Set<number>>;
 };
 
@@ -65,11 +66,12 @@ export function smoothMeshRegion(
       delta = delta.sub(normalComponent).multiplyScalar(0.78).add(normalComponent.multiplyScalar(0.18));
     }
 
+    const weightedAmount = amount * (options.weights?.get(index) ?? 1);
     const next = vertex.clone();
     if (options.occlusalOnly) {
-      next.z += delta.z * amount;
+      next.z += delta.z * weightedAmount;
     } else {
-      next.addScaledVector(delta, amount);
+      next.addScaledVector(delta, weightedAmount);
     }
 
     position.setXYZ(index, next.x, next.y, next.z);

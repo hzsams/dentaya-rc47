@@ -11,17 +11,18 @@ export function applyBrush(
   settings: CadSettings,
   strengthScale = 1,
   deferNormals = false,
+  strokeStart?: Float32Array,
 ) {
   const geometry = mesh.geometry;
   const position = geometry.getAttribute("position") as THREE.BufferAttribute;
   const normal = geometry.getAttribute("normal") as THREE.BufferAttribute;
-  const before = new Float32Array(position.array);
+  const before = strokeStart ?? new Float32Array(position.array);
   const seams = synchronizeSculptSeams(geometry);
   const localPoint = mesh.worldToLocal(worldPoint.clone());
   const localNormal = localNormalInput.clone().normalize();
   const radius = Math.max(settings.brush_radius_mm, 0.15);
   const strength = Math.max(settings.brush_strength_mm, 0.01) * THREE.MathUtils.clamp(strengthScale, 0.1, 1.5);
-  const affected: number[] = [];
+  const weights = new Map<number, number>();
 
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
@@ -49,19 +50,20 @@ export function applyBrush(
     return false;
   };
 
+  const vertex = new THREE.Vector3(), facing = new THREE.Vector3();
+  const radiusSquared = radius * radius;
   for (let i = 0; i < position.count; i++) {
-    const vertex = new THREE.Vector3(position.getX(i), position.getY(i), position.getZ(i));
-    const distance = vertex.distanceTo(localPoint);
-    if (distance > radius || isLocked(vertex)) continue;
-    const facing = new THREE.Vector3(normal.getX(i), normal.getY(i), normal.getZ(i));
+    vertex.fromBufferAttribute(position, i);
+    const distanceSquared = vertex.distanceToSquared(localPoint);
+    if (distanceSquared >= radiusSquared || isLocked(vertex)) continue;
+    facing.fromBufferAttribute(normal, i);
     if (facing.dot(localNormal) <= 0) continue; // Do not sculpt through the opposite wall.
-    affected.push(i);
-    const falloff = falloffFor(distance);
+    const falloff = falloffFor(Math.sqrt(distanceSquared));
+    if (tool === "smooth") weights.set(i, falloff);
 
     if (tool === "add" || tool === "reduce") {
       const direction = tool === "add" ? 1 : -1;
-      const n = new THREE.Vector3(normal.getX(i), normal.getY(i), normal.getZ(i)).normalize();
-      const delta = n.multiplyScalar(direction * strength * falloff);
+      const delta = facing.normalize().multiplyScalar(direction * strength * falloff);
       if (settings.occlusal_only) {
         vertex.z += delta.z;
       } else {
@@ -83,28 +85,27 @@ export function applyBrush(
     }
   }
 
-  if (tool === "smooth" && affected.length) {
-    const locked = new Set<number>();
-    for (const index of affected) {
-      const vertex = new THREE.Vector3(position.getX(index), position.getY(index), position.getZ(index));
-      if (isLocked(vertex)) locked.add(index);
-    }
-
+  if (weights.size) {
+    const affected = [...weights.keys()];
     smoothMeshRegion(position, normal, affected, {
-      amount: THREE.MathUtils.clamp(settings.smoothing, 0.02, 0.75) * 0.42,
+      // Preserve the default response at 0.16 mm, scale lighter stylus strokes.
+      amount: THREE.MathUtils.clamp(settings.smoothing, 0.02, 0.75) * 0.42 * strength / 0.16,
       neighborhoodRadius: Math.max(radius * 0.42, 0.25),
       preserveShape: settings.preserve_shape,
       occlusalOnly: settings.occlusal_only,
-      locked,
-      neighbors: sculptNeighbors(geometry),
+      weights,
+      neighbors: sculptNeighbors(geometry, new Set(affected)),
     });
   }
 
-  const candidate = new Float32Array(position.array);
-  let accepted = commitSculptDeformation(geometry, before, seams);
+  // A valid hit may have only locked, opposite-facing, or coplanar vertices.
+  if (!before.some((v, i) => v !== position.array[i])) return null;
+  const rejected: { positions?: Float32Array } = {};
+  let accepted = commitSculptDeformation(geometry, before, seams, rejected);
+  const candidate = rejected.positions;
   // Dense anatomical ridges can turn a full-strength stroke inside out. Keep
   // the same topology guard and try smaller displacements before rejecting it.
-  if (!accepted && candidate.every(Number.isFinite)) {
+  if (!accepted && candidate && candidate.every(Number.isFinite)) {
     for (let scale = 0.5; scale >= 1 / 128; scale *= 0.5) {
       for (let i = 0; i < candidate.length; i++) {
         position.array[i] = before[i] + (candidate[i] - before[i]) * scale;
@@ -113,7 +114,8 @@ export function applyBrush(
       if (accepted) break;
     }
   }
-  position.needsUpdate = true;
+  if (!accepted) return false;
+  if (!before.some((v, i) => v !== position.array[i])) return null;
   if (!deferNormals) {
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();

@@ -18,5 +18,6 @@ export default defineConfig([
     files: ["electron/**/*.cjs", "scripts/**/*.cjs"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // Upstream Apache-2.0 distribution, byte-checked by verify-rc66-union.
+  globalIgnores(["public/cad-kernel/manifold.js", ".next/**", "out/**", "build/**", "next-env.d.ts"]),
 ]);

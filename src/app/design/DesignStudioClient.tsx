@@ -1752,6 +1752,27 @@ export default function DesignStudioClient() {
     // Asset buffers and saved workspace geometry must never be re-hashed on every UI render.
     const ayaSettings=Object.fromEntries(Object.entries(settings).filter(([key])=>!['cad_library_assets','cad_workspace','unit_margins','source_margins','unit_workflow','unit_parameters'].includes(key)));
     const ayaDataToken=cadStateToken([ayaScope,geometryRevision,ayaSettings,marginPoints,sceneState.upperReady,sceneState.lowerReady,sceneState.antagonistReady]);
+    const [joining,setJoining]=useState(false);
+    const joinRevision=useRef(0);
+    const joinAllowed=!!ayaScope && cadReady && !saving && !exiting && !submitting && !contextLoading && recoveryLookupReady && !recoveryDecisionPending;
+    useLayoutEffect(()=>()=>{joinRevision.current++;},[ayaDataToken,settings.unit_parameters,settings.unit_margins,joinAllowed]);
+    async function exportStudyUnion(){
+        if(!joinAllowed||joining||!viewportRef.current) return;
+        const revision=joinRevision.current;
+        setJoining(true);
+        try {
+            const blob=await viewportRef.current.studyUnion();
+            if(revision!==joinRevision.current)return;
+            if(!blob) {setStatus(cadSectionText(locale).blocked);return;}
+            const a=document.createElement('a'),url=URL.createObjectURL(blob);
+            a.href=url;a.download='DentAYA_Study_Union.stl';
+            document.body.appendChild(a);a.click();a.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),1000);
+            setStatus(locale==='tr'?'Çalışma kopyası indirildi. Üretim onayı gereklidir.':'Study copy downloaded. Production approval is required.');
+        } catch {
+            if(revision===joinRevision.current)setStatus(cadSectionText(locale).blocked);
+        } finally {setJoining(false);}
+    }
     const ayaSectionKey=cadStateToken([ayaDataToken,viewMode]);
     const currentSection=summarizeAyaSection(sectionReceipt,{key:ayaSectionKey,dataToken:ayaDataToken,ready:cadReady&&!contextLoading&&recoveryLookupReady&&!recoveryDecisionPending,view:viewMode});
     const qcSettings=Object.fromEntries(Object.entries(ayaSettings).filter(([key])=>key!=='guided_task'));
@@ -2240,6 +2261,9 @@ export default function DesignStudioClient() {
 
           {true && (<Section tab={panelTab} category="review" title="Son kontrol">
               <UiNode as="button" type="button" className="cad-action" data-cad-download-stl disabled={!cadReady||saving||exiting||submitting||contextLoading||!recoveryLookupReady||recoveryDecisionPending} onClick={downloadWorkingStl} translateChildren={false}><CadIcon name="export" size={18}/>{cadSectionText(locale).download}</UiNode>
+              {!!settings.connectors?.length && hasBridge && <UiNode as="button" className="cad-action" type="button" data-cad-union
+                disabled={!joinAllowed||joining} onClick={exportStudyUnion} translateChildren={false}><CadIcon name="connector" size={16}/>
+                {locale==='tr'?'Katı birleştir · Çalışma STL':'Union solids · Study STL'}</UiNode>}
               <UiNode as="p" style={ui.helperText} translateChildren={false}>{cadSectionText(locale).downloadHelp}</UiNode>
               <UiNode as="div" style={ui.readinessGrid}>
                 <QualityGate ok={Boolean(activeSource)} title="Çalışma taraması" detail={activeSource?.label ?? "Kaynak yok"}/>

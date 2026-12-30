@@ -30,3 +30,6 @@ Doğal ve seramik opak sahnelerde çok örneklemeli renk/derinlik geçişi, ekra
 
 ### 6 · CAD adım şeridi ve bağlam menüsü
 Mevcut geçiş kurallarıyla sekiz kılavuzlu adım, aktif görev, daha geniş sahne ve klavyeli sağ tık. CAD panel ve guided denetimleri geçti. İlk sekme konum testinde taşma görüldü. Menü boyutu sekme değiştiği anda ölçüldü. Tekrarda 1366×768, 947→970 px sahne genişliği, kilitli adımlar, Görünüm sekmesi, sınırlar ve Escape geçti.
+
+### 7 · Mesh, fırça geçmişi ve katı çalışma çıktısı
+96 kapalı mesh, 768 darbe, 0 dejenere yüz. Etkisiz darbeler geçmişi silmez. Eğik kole merkezleme, hatalı eksen ve kontur kapıları, yoğun preparasyon örneklemesi. 144 günlük CAD, 36 kole, 12 preparasyon örneği geçti. İmplant dayanaklı kuron denendi, cerrahi planlama yapılmadı. Manifold 3.2.1 dağıtımı npm kilidi ve Apache lisansıyla yerel. Ayrı çalışma STL'si için dönüşümlü 2 katı + bağlantı birleşimi 2256 yüz, açık ve kopuk örnek reddi geçti. Chromium işçisinde tek birleşik kutu 20 yüz. Gerçek klinik köprü teslimi sınanmadı. Günlük CAD tarayıcı testinin 121 kontrol satırı korunarak çalışan yerel sunucuda denendi, rapor pass=true. Kayıt, yeniden açma, geçmiş, kurtarma kilidi, vaka geçişi ve simüle AYA onayı dahil.

@@ -16,6 +16,7 @@ import {normalizeCadInspection, cadSectionPlane, createCadNormalLines, cadCamera
 import { playExperienceCue } from '@/lib/experience-audio';
 import * as THREE from "three";
 import {workingJaw,oppositeJaw,cadScanColor,jawOpening,antagonistAutoHidden,unitDisplayState,EMPTY_CAD_SCENE,type CadSceneState} from '@/lib/cad-view-state';
+import { unionForStudy } from '@/lib/cad-solid-union';
 import { createStudioPass } from '@/lib/cad-studio-pass';
 import { frameScanCamera } from "@/lib/scan-camera";
 import { applyScanColors, applyMeshDisplay, createCadLighting, layerState, visibleCadTarget, isContextClick } from "@/lib/cad-display";
@@ -37,6 +38,7 @@ import { analyzeMeshContact, buildContactColors, } from "@/lib/cad-contact-engin
 import { connectorQuality, createConnectorMesh, type CadConnector, } from "@/lib/cad-connector-engine";
 import { analyzeCadMesh, type CadMeshQcReport, } from "@/lib/cad-mesh-qc";
 import { applyBrush } from "@/lib/cad-sculpt-brush";
+import { recordSculptChange } from "@/lib/cad-sculpt-integrity";
 import { buildCrownShell, type CrownShellReport, } from "@/lib/cad-crown-shell-engine";
 import { repairCadMesh, type MeshRepairResult, } from "@/lib/cad-mesh-repair-engine";
 import {captureCadGeometry,restoreCadGeometry,fitsCadGeometryRecord,decodeCadWorkspace,validateCadWorkspace,type CadWorkspaceRecord,type CadWorkspaceSnapshot,type CadUnitGeometryState} from '@/lib/cad-project-state';
@@ -185,6 +187,7 @@ export type DesignViewportHandle = {
     restoreCamera: (value: CadCameraBookmark) => void;
     captureImage: () => Promise<Blob | null>;
     exportStl: () => Blob | null;
+    studyUnion: () => Promise<Blob | null>;
     undo: () => boolean;
     redo: () => boolean;
     fit: () => void;
@@ -453,6 +456,36 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             return; moveCamera(new THREE.Vector3(...value.position), new THREE.Vector3(...value.target), true); playExperienceCue('view'); },
         async captureImage() { const renderer = rendererRef.current, scene = sceneRef.current, camera = cameraRef.current; if (!renderer || !scene || !camera || loading || !designMeshRef.current)
             return null; drawFrameRef.current?.(); return new Promise<Blob | null>(resolve => renderer.domElement.toBlob(resolve, 'image/png')); },
+        async studyUnion() {
+            const live=liveUnitRef.current, mesh=shellMeshRef.current??designMeshRef.current;
+            const config=settingsRef.current, connectors=config.connectors??[], group=connectorGroupRef.current;
+            if (!mesh || !live || live.key!==unitKey()?.key || !anchorRef.current.placed ||
+                anchorRef.current.marginKey!==marginKey() || !group || !connectors.length ||
+                group.children.length!==connectors.length || config.job_setup.units.length<2) return null;
+            const parts: THREE.Mesh[]=[mesh];
+            for(const unit of config.job_setup.units) {
+                if(unit.id===live.id) continue;
+                const frozen=frozenUnitsRef.current.get(unit.id), points=config.unit_margins?.[unit.id];
+                if(!frozen || !points || points.length<3 || !frozen.record.anchor.placed ||
+                    frozen.record.anchor.marginKey!==marginKey(points)) return null;
+                parts.push(frozen.mesh);
+            }
+            for(const [i,item] of connectors.entries()) {
+                const child=group.children[i];
+                if(!(child instanceof THREE.Mesh) || child.userData.connectorId!==item.id ||
+                    !connectorQuality(item,config.connector_min_area_mm2,config.connector_min_width_mm,config.connector_min_height_mm).passes) return null;
+                parts.push(child);
+            }
+            const offset=sourceCenterRef.current.clone();
+            const joined=await unionForStudy(parts);
+            if(!joined) return null;
+            try {
+                const model=new THREE.Mesh(joined,mesh.material);
+                model.position.copy(offset); model.updateMatrixWorld(true);
+                const data=new STLExporter().parse(model,{binary:false});
+                return new Blob([data],{type:'model/stl'});
+            } finally {joined.dispose();}
+        },
         exportStl() {
             const mesh = shellMeshRef.current ?? designMeshRef.current;
             if (!mesh || liveUnitRef.current?.key!==unitKey()?.key || !anchorRef.current.placed || anchorRef.current.marginKey!==marginKey())
@@ -489,7 +522,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         },
         undo() {
             const mesh = designMeshRef.current;
-            if (!mesh || !undoRef.current.length)
+            if (!mesh || !undoRef.current.length || undoRef.current.at(-1)!.positions.length !== mesh.geometry.getAttribute("position").array.length)
                 return false;
             const position = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
             const previous = undoRef.current.pop()!;
@@ -501,6 +534,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             position.array.set(previous.positions);
             position.needsUpdate = true;
             mesh.geometry.computeVertexNormals();
+            mesh.geometry.computeBoundingBox();
             mesh.geometry.computeBoundingSphere();
             lastHistoryActionRef.current = `Geri · ${previous.label}`;
             emitHistoryState();
@@ -512,7 +546,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         },
         redo() {
             const mesh = designMeshRef.current;
-            if (!mesh || !redoRef.current.length)
+            if (!mesh || !redoRef.current.length || redoRef.current.at(-1)!.positions.length !== mesh.geometry.getAttribute("position").array.length)
                 return false;
             const position = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
             const next = redoRef.current.pop()!;
@@ -524,6 +558,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             position.array.set(next.positions);
             position.needsUpdate = true;
             mesh.geometry.computeVertexNormals();
+            mesh.geometry.computeBoundingBox();
             mesh.geometry.computeBoundingSphere();
             lastHistoryActionRef.current = `İleri · ${next.label}`;
             emitHistoryState();
@@ -609,7 +644,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             if (!mesh || !index)
                 return null;
             discardCrownShell(true);
-            snapshotGeometry("Internal Fit");
+            const before = snapshotGeometry("Internal Fit");
             const report = applyInternalFitRelief(mesh, index, {
                 cementGapMm: settingsRef.current.cement_gap_mm,
                 marginGapMm: settingsRef.current.margin_zone_gap_mm,
@@ -619,6 +654,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 millingCompensationMm: settingsRef.current.milling_compensation_mm,
                 strength: settingsRef.current.internal_fit_strength,
             });
+            if (before) rememberGeometry(before, mesh);
+            mesh.geometry.computeBoundingBox();
+            mesh.geometry.computeBoundingSphere();
             applyViewMode();
             onGeometryCommit?.("Internal Fit");
             onStatus?.(`Internal Fit uygulandı · ${report.affectedVertices} vertex · en yüksek düzeltme ${report.maxCorrectionMm.toFixed(2)} mm.`);
@@ -799,11 +837,14 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             const base = designBaseRef.current;
             if (!mesh || !base)
                 return;
-            snapshotGeometry("Geometri sıfırla");
+            const before = snapshotGeometry("Geometri sıfırla");
             const position = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
             position.array.set(base);
             position.needsUpdate = true;
+            if (before) rememberGeometry(before, mesh);
             mesh.geometry.computeVertexNormals();
+            mesh.geometry.computeBoundingBox();
+            mesh.geometry.computeBoundingSphere();
             syncVisualSettings();
             applyViewMode();
             onGeometryCommit?.("Geometri sıfırla");
@@ -1143,11 +1184,16 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             const localNormal = hit.face?.normal?.clone() ?? new THREE.Vector3(0, 0, 1);
             const effectiveTool = effectiveSculptTool(activeTool) ?? activeTool;
             const pressureScale = brushPressureScale(pointerType, pressure);
-            const accepted = applyBrush(design, hit.point, localNormal, effectiveTool, settingsRef.current, pressureScale, true);
+            // The first effective dab owns the stroke snapshot. A miss, lock or
+            // rejected deformation must not evict undo entries or erase redo.
+            const before = strokeChanged ? undefined : snapshotGeometry(cadToolInteractionLabel(activeTool));
+            const accepted = applyBrush(design, hit.point, localNormal, effectiveTool, settingsRef.current, pressureScale, true, before?.positions);
+            if (accepted === null) return false;
             if (!accepted) {
                 onStatus?.("Bu darbe yüzeyi çökerteceği veya ters çevireceği için uygulanmadı. Fırça gücünü azalt.");
                 return false;
             }
+            if (before) rememberGeometry(before, design);
             strokeChanged = true;
             playExperienceCue("brush");
             if (settingsRef.current.symmetry_enabled) {
@@ -1190,11 +1236,8 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             const mesh = designMeshRef.current;
             if (changed && mesh) {
                 mesh.geometry.computeVertexNormals();
+                mesh.geometry.computeBoundingBox();
                 mesh.geometry.computeBoundingSphere();
-            }
-            else if (ended && sculptTools.has(ended) && undoRef.current.length) {
-                undoRef.current.pop();
-                emitHistoryState();
             }
             if (ended && sculptTools.has(ended))
                 applyViewMode();
@@ -1269,7 +1312,6 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 onStatus?.("Sculpt öncesi Crown Shell preview'ını temizle veya yeniden oluştur.");
                 return;
             }
-            snapshotGeometry(cadToolInteractionLabel(activeTool));
             strokeChanged = false;
             activeStrokePointerId = event.pointerId;
             activeStrokeTool = activeTool;
@@ -2157,9 +2199,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const diagnostics=JSON.stringify({placement,restorationMaterial,sectionContours:sectionOverlayRef.current.summary,flashlight:flashlight?{visible:flashlight.visible,intensity:flashlight.intensity,angle:flashlight.angle,position:flashlight.position.toArray(),target:flashlight.target.position.toArray()}:null,edges:cache.edges?.visible?(cache.edges.geometry.getAttribute('position')?.count??0)/2:0,normals:cache.normals?.visible?(cache.normals.geometry.getAttribute('position')?.count??0)/2:0,faceted:material?.flatShading??false,side:material?.side,exposure:renderer.toneMappingExposure,section:section?{normal:plane.normal.toArray(),constant:plane.constant}:null,restorationCenter:mesh?inspectionCenter().toArray():null,camera:{position:camera.position.toArray(),target:controls.target.toArray(),up:camera.up.toArray()},geometry:{id:mesh?.geometry.id,vertices:mesh?.geometry.getAttribute('position')?.count,hash:mesh?inspectionGeometryFingerprint(mesh):null,sourceHash:sourceMeshRef.current?inspectionGeometryFingerprint(sourceMeshRef.current):null},history:{undo:undoRef.current.length,redo:redoRef.current.length}});
         if(diagnostics!==inspectionDiagnosticsRef.current){inspectionDiagnosticsRef.current=diagnostics;if(hostRef.current)hostRef.current.dataset.cadInspectionState=diagnostics;}
     }
-    function marginKey(){
-        let hash=2166136261;for(const p of marginRef.current)for(const value of [p.x,p.y,p.z]){hash^=Math.round(value*10000);hash=Math.imul(hash,16777619);}
-        return (hash>>>0).toString(16)+':'+marginRef.current.length;
+    function marginKey(points=marginRef.current){
+        let hash=2166136261;for(const p of points)for(const value of [p.x,p.y,p.z]){hash^=Math.round(value*10000);hash=Math.imul(hash,16777619);}
+        return (hash>>>0).toString(16)+':'+points.length;
     }
     function registerMargin() {
         const mesh=designMeshRef.current;if(!mesh||marginRef.current.length<3)return false;
@@ -2206,15 +2248,15 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         if (!mesh)
             return;
         const position = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-        undoRef.current.push({
+        return {
             positions: new Float32Array(position.array as ArrayLike<number>),
             label,
             at: Date.now(),
-        });
-        if (undoRef.current.length > 50)
-            undoRef.current.shift();
-        redoRef.current = [];
-        lastHistoryActionRef.current = label;
+        };
+    }
+    function rememberGeometry(before: CadGeometryHistoryEntry, mesh: THREE.Mesh) {
+        if (!recordSculptChange(undoRef.current, redoRef.current, before, mesh.geometry.getAttribute("position").array)) return;
+        lastHistoryActionRef.current = before.label;
         emitHistoryState();
     }
     function syncVisualSettings() {
