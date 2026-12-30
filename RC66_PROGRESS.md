@@ -15,3 +15,6 @@ Kullanıcının doğrudan ilettiği 0–12 sırası geçerlidir. Ana dal ve kuru
 
 ### 1 · Masaüstü kabuğu
 Sürüm 1.0.0-rc.66. Tek CMD, sürüm denetimi, RC64/65 ayarlarını da tanıyan Electron okuması. Gezinme ve durum şeridi, yoğunluk ve F6/Shift+F6 odak döngüsü. verify-release ve uygulamada Hasta paneli, daraltma, oklar, Home, F6/Shift+F6 geçti. 0. aşamada iki çözünürlükte ek CAD (695206) ve SCAN (905782) dosyası açıldı. İlk fikstürdeki sıfır yazma varsayımı CAD otomatik kaydı yüzünden başarısız oldu. İstek yerel ortamda yakalandı.
+
+### 2 · Yüzeyler ve kontrollere basma geri bildirimi
+Temaya bağlı katman, odak, basılı komut ve iç gölge. Uygulamada 1366×768 gerçek fare basımı gölge değişikliği ve klavye geçişleri geçti. Ayrı CAD tekrarında doğru id, aktör, revizyon, diş, kaynak ve açılmış kayıt içeriğiyle yalnız tek otomatik PATCH doğrulandı. İlk görseller değişmedi.

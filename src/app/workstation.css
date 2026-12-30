@@ -45,3 +45,57 @@
 .professional-chrome .desktop-content :is(.patient-table,.case-table,.lab-queue) tr[data-selected=true] {
   box-shadow: inset 3px 0 var(--studio-accent);
 }
+
+/* Raised command surfaces and recessed editors. Keep user density, colours and focus rings. */
+.professional-chrome .desktop-module-navigation .workspace-navigation-controls {
+  background: var(--rail-base);
+  color: var(--studio-text);
+}
+.professional-chrome .desktop-module-navigation .workspace-navigation-controls button {
+  color: #dae6f2;
+}
+.professional-chrome :is(.desktop-titlebar,.desktop-content main,.desktop-statusbar) {
+  font-family: var(--dy-font-family, "Segoe UI", system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.professional-chrome :is(.desktop-titlebar, .patient-workspace-tools, .case-toolbar, .desktop-home-toolbar, thead th) {
+  background-image: linear-gradient(#ffffff0d, #22374e0d);
+  box-shadow: inset 0 1px #ffffff30, inset 0 -1px #1627370b;
+}
+.professional-chrome .desktop-content :is(.patient-record-pane h2,.desktop-home-panel-heading, .case-register-actions) {
+  background-color: var(--studio-chrome);
+  font-weight: 600;
+}
+.professional-chrome .desktop-content .patient-command-primary {
+  background-color: var(--studio-accent);
+  border-color: var(--studio-accent);
+  color: var(--dy-accent-contrast);
+}
+.professional-chrome .desktop-content :is(.patient-command,.case-command,.case-toolbar button,.desktop-home-button,.cad-tool-content button,.cad-view-toolbar button,.scan-tool,.scan-icon-button,.cad-job-center button, .cad-object-panel button):not(:disabled) {
+  background-image: linear-gradient(#ffffff1c, #ffffff04 48%, #0f1e3012);
+  box-shadow: inset 0 1px #ffffff3b, inset 0 -1px #10203814, 0 1px 1px var(--dy-shadow);
+}
+.professional-chrome .desktop-content :is(.patient-command,.case-command,.case-toolbar button,.desktop-home-button,.cad-tool-content button,.cad-view-toolbar button,.scan-tool,.scan-icon-button,.cad-job-center button,.cad-object-panel button):enabled:hover {
+  border-color: var(--studio-accent);
+}
+.professional-chrome .desktop-content :is(button,.patient-command,.desktop-home-button,.case-command):not(:disabled):is(:active,[aria-pressed=true]) {
+  background-image: linear-gradient(#12233721,transparent);
+  box-shadow: inset 0 1px 3px #07162742, inset 0 -1px #ffffff16;
+}
+.professional-chrome .desktop-content button:enabled:active:not([class*="handle"],[role=separator]) {
+  translate: 0 1px;
+}
+.professional-chrome :is(.patient-search,.desktop-home-record-search, .workspace-navigation-controls button:first-child,
+  .desktop-content input:is([type=text],[type=search],[type=number]),.desktop-content textarea,.desktop-content select) {
+  box-shadow: inset 0 1px 2px var(--dy-shadow), 0 1px #ffffff26;
+}
+.professional-chrome .desktop-content :is(.cad-session-strip,.cad-panel-header,.cad-object-panel-title,.scan-header) {
+  background-image: linear-gradient(#ffffff09,#121d2933);
+  box-shadow: inset 0 1px #ffffff23, inset 0 -1px #101c2d70;
+}
+html[data-dy-shadow=none] .professional-chrome :is(button,textarea,input,select,.desktop-titlebar) {
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .professional-chrome .desktop-content button[aria-pressed=true] { outline: 2px solid Highlight; }
+}
