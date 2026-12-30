@@ -24,3 +24,6 @@ Dışa sürüklenen panelde ve sabit durumdayken klavye, fare, cihazda genişlik
 
 ### 4 · İmleç odaklı kamera ve yüzey pivotu
 CAD yakınlaştırması işaretçi ışınında, dönüş başlangıcı görünür kesit/yüzeyde. SCAN için çift tıkla pivot, odaklı tekerlek ve yumuşak geçişler. 36/36 CAD etkileşimi, CAD izdüşümü ve 144 SCAN denetimi geçti. SCAN 905782/905782. CAD ilk koşuda geçti. Eşzamanlı tip denetimi sırasında tekrar ekran alımı zaman aşımına uğradı. Hareket kapalıyken sönümleme ve panelin effect dönüş tipi düzeltildi. Aynı 695206 yüzlü taramada tekrar yakınlaştırma ve sağ sürükleme geçti.
+
+### 5 · Derinlik, temas gölgeleri ve dental yüzey
+Doğal ve seramik opak sahnelerde çok örneklemeli renk/derinlik geçişi, ekran uzayında çevresel örtülme ve yumuşak kısa temas gölgesi. 3 milyon piksel üzerinde, düşük bellek, teknik ve saydam görünümlerde doğrudan PBR/ACES yolu. Restorasyon malzemesi ve katman denetimleri geçti. Gerçek CAD 1366×768 studio-depth etkin, WebGL2, 695206 üçgenlik kaynak, görsel incelendi. Bu ekran uzayı etkisi fiziksel temas ölçümü değildir.

@@ -16,6 +16,7 @@ import {normalizeCadInspection, cadSectionPlane, createCadNormalLines, cadCamera
 import { playExperienceCue } from '@/lib/experience-audio';
 import * as THREE from "three";
 import {workingJaw,oppositeJaw,cadScanColor,jawOpening,antagonistAutoHidden,unitDisplayState,EMPTY_CAD_SCENE,type CadSceneState} from '@/lib/cad-view-state';
+import { createStudioPass } from '@/lib/cad-studio-pass';
 import { frameScanCamera } from "@/lib/scan-camera";
 import { applyScanColors, applyMeshDisplay, createCadLighting, layerState, visibleCadTarget, isContextClick } from "@/lib/cad-display";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
@@ -315,6 +316,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     const orbitAnchorRef = useRef<THREE.Vector3 | null>(null);
     const cameraMotionRef = useRef<ReturnType<typeof createCameraMotion> | null>(null);
     const controlsRef = useRef<OrbitControls | null>(null);
+    const drawFrameRef = useRef<(() => void) | null>(null);
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
     const flashlightRef = useRef<THREE.SpotLight | null>(null);
     const flashlightPointerRef = useRef<THREE.Vector2 | null>(null);
@@ -450,7 +452,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         restoreCamera(value) { if (!value.position.every(Number.isFinite) || !value.target.every(Number.isFinite))
             return; moveCamera(new THREE.Vector3(...value.position), new THREE.Vector3(...value.target), true); playExperienceCue('view'); },
         async captureImage() { const renderer = rendererRef.current, scene = sceneRef.current, camera = cameraRef.current; if (!renderer || !scene || !camera || loading || !designMeshRef.current)
-            return null; renderer.render(scene, camera); return new Promise<Blob | null>(resolve => renderer.domElement.toBlob(resolve, 'image/png')); },
+            return null; drawFrameRef.current?.(); return new Promise<Blob | null>(resolve => renderer.domElement.toBlob(resolve, 'image/png')); },
         exportStl() {
             const mesh = shellMeshRef.current ?? designMeshRef.current;
             if (!mesh || liveUnitRef.current?.key!==unitKey()?.key || !anchorRef.current.placed || anchorRef.current.marginKey!==marginKey())
@@ -915,6 +917,16 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
         controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
         const updateLighting = createCadLighting(scene);
+        const studioPass = createStudioPass(renderer);
+        const drawFrame = () => {
+            const palette = settingsRef.current.render_palette;
+            const opaque = [sourceMeshRef.current, designMeshRef.current, ...Object.values(referenceMeshesRef.current)]
+                .every(mesh => !mesh?.visible || !(mesh.material as THREE.Material).transparent);
+            const mode = studioPass.draw(scene,camera,deviceMemory>4 && opaque && viewModeRef.current==='natural' &&
+                (palette==='natural' || palette==='ceramic'));
+            if (hostElement.dataset.cadSurface !== mode) hostElement.dataset.cadSurface = mode;
+        };
+        drawFrameRef.current = drawFrame;
         const flashlight = new THREE.SpotLight(0xffffff, 2.4, 0, THREE.MathUtils.degToRad(26), .35, 0);
         flashlight.name = 'DentAYA inspection flashlight';
         flashlight.visible = false;
@@ -1601,7 +1613,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             }
             applyLayerDisplay();
             syncInspectionRendering();
-            renderer.render(scene, camera);
+            drawFrame();
             orientation.update(camera);
             frame = requestAnimationFrame(animate);
         }
@@ -1674,6 +1686,8 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             axesRef.current = null;
             controls.dispose();
             orientation.dispose();
+            studioPass.dispose();
+            drawFrameRef.current = null;
             renderer.dispose();
             renderer.forceContextLoss();
             rendererRef.current = null;
