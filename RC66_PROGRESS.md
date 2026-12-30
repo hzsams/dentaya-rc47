@@ -48,3 +48,6 @@ CAD bağlamında bağlı kapanış ile doğrulanmış hizalama ayrıldı. SCAN s
 
 ### 10b · Kayıt ve birim doğrulamasını ayır
 İlk Qwen3 1.7B Q8_0 yerel SCAN denemesinde 1/2 ham yanıt doğruydu. Alt çenede model birim onayını kayıt başarısı sandı, filtre yanıtı engelledi. Kayıt soruları artık model çağırmadan uygulama durumundan yanıtlanıyor. Güncel bağlamla aynı iki ham yerel çıkarım 2/2 geçti. Tarayıcıda simüle IPC testi ek durum sorusuyla 8/8 geçti. Bu sonuç 4B veya klinik kabulü kapsamaz.
+
+### 11 · Kayıt bütünlüğü, kurtarma ve GPU ömrü
+CAD görünürlüğü değişirken bekleyen düzenlemeleri yerel kayda başlatır. Zaman ve işlem sırası korunur. 50 paralel IndexedDB taklidi yazımda son kopya korundu, 46 eski istek reddedildi. v1 açık ve sıkıştırılmış kayıtlarla tam 24.000.000 bayt yeniden açıldı. 12 bayt fazlası hem kayıtta hem okumada reddedildi. Görsel tampon yakalanmadan önce sahne çizilir, işaret ve ölçüm kaynakları temizlenir. Uygulamada 601.stl ile yeniden 695206 yüz, otomatik kayıt içeriği, WebGL2 ve taşma testi geçti. RC66 test komutunda katı birleştirme için eksik tsx yükleyicisi eklendi. npm run verify:rc66 dokuz test dosyası, performans 8/8, sürüm etiketi ve ortam geçişi geçti.

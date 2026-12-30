@@ -855,11 +855,14 @@ export default function DesignStudioClient() {
             recoveryDecisionPending) {
             return;
         }
-        const timer = window.setTimeout(() => {
+        let pending = true;
+        const checkpoint = () => {
+            if (!pending || saveStateRef.current.recoveryRevision!==recoveryRevision) return;
             if (exiting || submitting || dirtyRevisionRef.current===cleanRevisionRef.current) return;
             const geometry = viewportRef.current?.captureRecoveryGeometry();
             if (!geometry?.length)
                 return;
+            pending=false;
             const savedAt = Date.now();
             void persistRecoveryCheckpoint({
                 key: recoveryKey,
@@ -876,10 +879,20 @@ export default function DesignStudioClient() {
                     projectStatus: project.status,
                 },
             },recoveryRevision).catch(() => {
-                // Local recovery is best-effort and must never block CAD editing.
+                // A failed early write may be retried by the regular timer.
+                pending=true;
             });
-        }, 650);
-        return () => window.clearTimeout(timer);
+        };
+        // Start a local transaction before a background tab's timer can be suspended.
+        const onVisibility=()=>{if(document.hidden)checkpoint();};
+        const timer=window.setTimeout(checkpoint,650);
+        window.addEventListener('pagehide',checkpoint);
+        document.addEventListener('visibilitychange',onVisibility);
+        return ()=>{
+            window.clearTimeout(timer);
+            window.removeEventListener('pagehide',checkpoint);
+            document.removeEventListener('visibilitychange',onVisibility);
+        };
     }, [
         contextLoading,
         cadReady,

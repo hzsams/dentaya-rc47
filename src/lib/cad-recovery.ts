@@ -112,16 +112,33 @@ function runTransaction<T>(
 }
 
 export async function saveCadRecoveryDraft(draft: CadRecoveryDraft) {
+  if (!Number.isFinite(draft.savedAt)) throw new Error("CAD recovery kayıt zamanı geçersiz.");
   const safeDraft: CadRecoveryDraft = {
     ...draft,
     geometry: new Float32Array(draft.geometry),
-    savedAt: draft.savedAt || Date.now(),
   };
 
   await runTransaction<void>("readwrite", (store, resolve, reject) => {
-    const request = store.put(safeDraft);
+    // Compare and write in one transaction, including across open studio windows.
+    const request = store.get(safeDraft.key);
     request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve();
+    request.onsuccess = () => {
+      const previous = request.result as CadRecoveryDraft | undefined;
+      if (previous && previous.savedAt > safeDraft.savedAt) {
+        reject(new Error("Daha yeni bir yerel CAD kurtarma kopyası korundu."));
+        return;
+      }
+      // Explicit retention and a retry may refer to the same checkpoint.
+      if (previous?.savedAt === safeDraft.savedAt && previous.retained) safeDraft.retained = true;
+      try {
+        const write = store.put(safeDraft);
+        write.onerror = () => reject(write.error);
+        write.onsuccess = () => resolve();
+      } catch (error) {
+        // A structured-clone error is synchronous, even inside the read callback.
+        reject(error);
+      }
+    };
   });
 }
 

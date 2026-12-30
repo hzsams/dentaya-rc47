@@ -935,7 +935,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         sceneRef.current = scene;
         const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 5000);
         cameraRef.current = camera;
-        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
         rendererRef.current = renderer;
         renderer.localClippingEnabled = true;
         renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1758,6 +1758,13 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             scene.remove(mirrorBrushCursor);
             brushCursorRef.current = null;
             mirrorBrushCursorRef.current = null;
+            for (const group of [markerGroup,measureGroup,connectorGroup]) {
+                clearGroup(group);
+                scene.remove(group);
+            }
+            markerGroupRef.current=null;
+            measureGroupRef.current=null;
+            connectorGroupRef.current=null;
             clearReferences();clearFrozenUnits();
             clearInspectionOverlays();
             scene.remove(flashlight,flashlight.target);
@@ -2733,14 +2740,13 @@ function clearanceColor(distance: number, target: number) {
 function toPoint(v: THREE.Vector3): CadPoint { return { x: v.x, y: v.y, z: v.z }; }
 function clearGroup(group: THREE.Group) {
     while (group.children.length) {
-        const child = group.children.pop();
-        if (!child)
-            continue;
+        const child = group.children[group.children.length-1];
+        group.remove(child);
         if ("geometry" in child && child.geometry instanceof THREE.BufferGeometry)
             child.geometry.dispose();
         const material = "material" in child ? child.material : null;
-        if (material instanceof THREE.Material)
-            material.dispose();
+        if (material instanceof THREE.Material) material.dispose();
+        else if (Array.isArray(material)) for (const m of material) m.dispose();
     }
 }
 const styles: Record<string, CSSProperties> = {

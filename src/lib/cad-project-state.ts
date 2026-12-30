@@ -14,12 +14,44 @@ export function sameCadJson(left:unknown,right:unknown){
  return canonical(left)===canonical(right);
 }
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-function base64(bytes:Uint8Array){let result='';for(let i=0;i<bytes.length;i+=3){const a=bytes[i],b=bytes[i+1],c=bytes[i+2];result+=alphabet[a>>2]+alphabet[((a&3)<<4)|((b??0)>>4)]+(b===undefined?'=':alphabet[((b&15)<<2)|((c??0)>>6)])+(c===undefined?'=':alphabet[c&63]);}return result;}
-function unbase64(value:string){if(value.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw Error('CAD_RECORD_INVALID');const bytes=new Uint8Array(value.length/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0));let k=0;for(let i=0;i<value.length;i+=4){const a=alphabet.indexOf(value[i]),b=alphabet.indexOf(value[i+1]),c=alphabet.indexOf(value[i+2]),d=alphabet.indexOf(value[i+3]);bytes[k++]=(a<<2)|(b>>4);if(k<bytes.length)bytes[k++]=((b&15)<<4)|(c>>2);if(k<bytes.length)bytes[k++]=((c&3)<<6)|d;}return bytes;}
+function base64(bytes:Uint8Array){
+ const parts:string[]=[];
+ // Full groups of three avoid padding in the middle of a large mesh.
+ const chunkSize=3*8192;
+ for(let i=0;i<bytes.length;i+=chunkSize)parts.push(btoa(String.fromCharCode(...bytes.subarray(i,i+chunkSize))));
+ return parts.join('');
+}
+function unbase64(value:string){if(value.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw Error('CAD_RECORD_INVALID');const bytes=new Uint8Array(base64ByteLength(value));let k=0;for(let i=0;i<value.length;i+=4){const a=alphabet.indexOf(value[i]),b=alphabet.indexOf(value[i+1]),c=alphabet.indexOf(value[i+2]),d=alphabet.indexOf(value[i+3]);bytes[k++]=(a<<2)|(b>>4);if(k<bytes.length)bytes[k++]=((b&15)<<4)|(c>>2);if(k<bytes.length)bytes[k++]=((c&3)<<6)|d;}return bytes;}
 async function readBounded(stream:ReadableStream<Uint8Array>,limit:number){const reader=stream.getReader(),chunks:Uint8Array[]=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit)throw Error('CAD_RECORD_TOO_LARGE');chunks.push(value);}const result=new Uint8Array(size);let offset=0;for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length;}return result;}finally{await reader.cancel().catch(()=>{});}}
 // The record budget applies only to editable geometry. The original clinical
 // scans are separate source assets and never need to fit inside this limit.
 const maxPositions = 300_000, maxIndices = 1_800_000;
+const maxArrayBytes = 24_000_000, maxJsonBytes = 40_000_000, maxGzipBytes = 6_000_000;
+const base64ByteLength=(value:string)=>value.length/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0);
+function arrayBudget(){
+ let remaining=maxArrayBytes;
+ return (bytes:number,indices=false)=>{
+  if(bytes<0||bytes%4!==0)throw Error('CAD_RECORD_INVALID');
+  if(bytes>remaining||bytes>4*(indices?maxIndices:maxPositions))throw Error('CAD_RECORD_TOO_LARGE');
+  remaining-=bytes;
+ };
+}
+function checkPackedSize(snapshot:CadWorkspaceSnapshot){
+ const count=arrayBudget();
+ // Count each occurrence, even when the active unit also appears in sources.
+ for(const units of [snapshot.units,...Object.values(snapshot.sources??{})]){
+  for(const u of Object.values(units)){
+   count(4*u.geometry.positions.length);
+   count(4*u.geometry.indices.length,true);
+   count(4*u.base.length);
+   if(u.placementBase)count(4*u.placementBase.length);
+   if(u.shell){
+    count(4*u.shell.positions.length);
+    count(4*u.shell.indices.length,true);
+   }
+  }
+ }
+}
 export function fitsCadGeometryRecord(geometry: THREE.BufferGeometry) {
  const position = geometry.getAttribute('position');
  if(!position || position.itemSize!==3 || position.count<4 || position.count*3>maxPositions)return false;
@@ -60,20 +92,29 @@ function packedSnapshot(snapshot:CadWorkspaceSnapshot):PackedSnapshot{
 function unpackSnapshot(value:unknown):unknown{
  const raw=value as ReturnType<typeof packedSnapshot>;
  if(!raw||raw.arrayEncoding!=='f32-u32-base64')return raw;
- let total=0;
- const numbers=(encoded:string,integer=false)=>{if(typeof encoded!=='string'||encoded.length>9600000)throw Error('CAD_RECORD_INVALID');const bytes=unbase64(encoded);total+=bytes.length;if(bytes.length%4||total>24000000)throw Error('CAD_RECORD_TOO_LARGE');const view=new DataView(bytes.buffer);return Array.from({length:bytes.length/4},(_,i)=>integer?view.getUint32(i*4,true):view.getFloat32(i*4,true));};
+ const count=arrayBudget();
+ const numbers=(encoded:string,integer=false)=>{
+  if(typeof encoded!=='string'||encoded.length%4!==0)throw Error('CAD_RECORD_INVALID');
+  count(base64ByteLength(encoded),integer);
+  const bytes=unbase64(encoded);
+  const view=new DataView(bytes.buffer);
+  return Array.from({length:bytes.length/4},(_,i)=>integer?view.getUint32(i*4,true):view.getFloat32(i*4,true));
+ };
  const geometry=(g:{positions:string;indices:string})=>({positions:numbers(g.positions),indices:numbers(g.indices,true)});
  const units=(values:ReturnType<typeof packedSnapshot>['units'])=>Object.fromEntries(Object.entries(values).map(([id,u])=>[id,{...u,geometry:geometry(u.geometry),base:numbers(u.base),...(u.placementBase?{placementBase:numbers(u.placementBase)}:{}),...(u.shell?{shell:geometry(u.shell)}:{})}]));
  return {version:raw.version,sourceKey:raw.sourceKey,units:units(raw.units),...(raw.sources?{sources:Object.fromEntries(Object.entries(raw.sources).map(([key,u])=>[key,units(u)]))}:{})};
 }
 export async function encodeCadWorkspace(snapshot:CadWorkspaceSnapshot):Promise<CadWorkspaceRecord>{
- if(!validateCadWorkspace(snapshot))throw Error('CAD_RECORD_INVALID');const raw=new TextEncoder().encode(JSON.stringify(packedSnapshot(snapshot)));if(raw.length>40000000)throw Error('CAD_RECORD_TOO_LARGE');
- const data=await readBounded(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip')),6000000);
+ if(!validateCadWorkspace(snapshot))throw Error('CAD_RECORD_INVALID');
+ checkPackedSize(snapshot);
+ const raw=new TextEncoder().encode(JSON.stringify(packedSnapshot(snapshot)));
+ if(raw.length>maxJsonBytes)throw Error('CAD_RECORD_TOO_LARGE');
+ const data=await readBounded(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip')),maxGzipBytes);
  return {version:1,encoding:'gzip-base64',data:base64(data),savedAt:Date.now()};
 }
 export async function decodeCadWorkspace(record:unknown):Promise<CadWorkspaceSnapshot|null>{
- const r=record as CadWorkspaceRecord;if(!r||r.version!==1||r.encoding!=='gzip-base64'||typeof r.data!=='string'||r.data.length>8000000)return null;
- try{const bytes=await readBounded(new Blob([unbase64(r.data)]).stream().pipeThrough(new DecompressionStream('gzip')),40000000);const snapshot=unpackSnapshot(JSON.parse(new TextDecoder().decode(bytes)));return validateCadWorkspace(snapshot)?snapshot:null;}catch{return null;}
+ const r=record as CadWorkspaceRecord;if(!r||r.version!==1||r.encoding!=='gzip-base64'||typeof r.data!=='string'||base64ByteLength(r.data)>maxGzipBytes)return null;
+ try{const bytes=await readBounded(new Blob([unbase64(r.data)]).stream().pipeThrough(new DecompressionStream('gzip')),maxJsonBytes);const snapshot=unpackSnapshot(JSON.parse(new TextDecoder().decode(bytes)));return validateCadWorkspace(snapshot)?snapshot:null;}catch{return null;}
 }
 export function captureCadGeometry(geometry:THREE.BufferGeometry):CadGeometryState{return {positions:Array.from(geometry.getAttribute('position').array),indices:geometry.index?Array.from(geometry.index.array):Array.from({length:geometry.getAttribute('position').count},(_,i)=>i)};}
 export function restoreCadGeometry(state:CadGeometryState){if(!validGeometry(state))throw Error('CAD_RECORD_INVALID');const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(state.positions,3));g.setIndex(state.indices);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;}
