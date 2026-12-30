@@ -112,7 +112,7 @@ function runTransaction<T>(
 }
 
 export async function saveCadRecoveryDraft(draft: CadRecoveryDraft) {
-  if (!Number.isFinite(draft.savedAt)) throw new Error("CAD recovery kayıt zamanı geçersiz.");
+  if (!Number.isFinite(draft.savedAt)) throw new Error("CAD kurtarma kaydının zamanı geçersiz.");
   const safeDraft: CadRecoveryDraft = {
     ...draft,
     geometry: new Float32Array(draft.geometry),

@@ -1,6 +1,6 @@
 {
   "locale": "vi",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(tùy chọn)",
     "(örneklem)": "(mẫu)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "Tìm công việc CAD",
     "Yeni tasarım": "Thiết kế mới",
     "Kayıtlı tasarımlar": "Thiết kế đã lưu",
-    "Tasarıma başla": "Bắt đầu thiết kế"
+    "Tasarıma başla": "Bắt đầu thiết kế",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Đã liên kết bản quét khớp cắn. Chưa xác minh việc căn chỉnh.",
+    "Katı birleştir · Çalışma STL": "Hợp nhất các khối đặc · STL của mẫu hàm nghiên cứu",
+    "Kaydediliyor": "Đang lưu",
+    "Kaydedilmedi": "Chưa lưu",
+    "Tarama hakkında sor…": "Hỏi về bản quét này…",
+    "Durumu göster": "Hiển thị trạng thái",
+    "Yerel modele sor": "Hỏi mô hình cục bộ",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Dấu thời gian khôi phục CAD không hợp lệ.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "Đã giữ lại bản sao khôi phục CAD cục bộ mới hơn.",
+    "Union budget exceeded": "Vượt quá giới hạn hợp nhất (giới hạn lưới)",
+    "Open or inconsistent solid": "Khối đặc không kín hoặc không nhất quán",
+    "CAD kernel unavailable": "Nhân CAD không khả dụng",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Khi đổi bệnh nhân hoặc ca điều trị, các bản quét và ghi chú chưa lưu sẽ bị xóa khỏi màn hình này. Tiếp tục?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Chưa thực hiện thao tác nào. Hãy kiểm tra trạng thái hiện tại.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Mô hình cục bộ không khả dụng. Chưa thực hiện thao tác nào.",
+    "Uygulama durumu": "Trạng thái ứng dụng.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

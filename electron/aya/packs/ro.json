@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "ro",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "Caută lucrări CAD",
     "Yeni tasarım": "Proiect nou",
     "Kayıtlı tasarımlar": "Proiecte salvate",
-    "Tasarıma başla": "Începe proiectarea"
+    "Tasarıma başla": "Începe proiectarea",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Scanarea ocluziei a fost asociată. Alinierea nu a fost verificată.",
+    "Katı birleştir · Çalışma STL": "Unește corpurile solide · STL pentru modelul de studiu",
+    "Kaydediliyor": "Se salvează",
+    "Kaydedilmedi": "Nesalvat",
+    "Tarama hakkında sor…": "Întreabă despre această scanare…",
+    "Durumu göster": "Afișează starea",
+    "Yerel modele sor": "Întreabă modelul local",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Marcaj temporal nevalid pentru recuperarea CAD.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "A fost păstrată o copie locală mai recentă pentru recuperarea CAD.",
+    "Union budget exceeded": "Limita pentru operația de uniune a fost depășită (limita rețelei poligonale)",
+    "Open or inconsistent solid": "Corp solid deschis sau inconsistent",
+    "CAD kernel unavailable": "Nucleul CAD nu este disponibil",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Schimbarea pacientului sau a cazului va elimina de pe acest ecran scanările și notițele nesalvate. Continui?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Nu s-a efectuat nicio acțiune. Verifică starea curentă.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Modelul local nu este disponibil. Nu s-a efectuat nicio acțiune.",
+    "Uygulama durumu": "Starea aplicației.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

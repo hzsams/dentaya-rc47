@@ -26,6 +26,11 @@ async function until(check){for(let i=0;i<10000;i++){if(check())return;await new
  assert.equal((await service.start({locale:'fr',model:local.name},9)).error,'LOCAL_BUSY');service.cancel(9);assert.equal(service.isBusy(),true);service.cancel(7);await until(()=>!service.isBusy());assert.equal(service.status().error,'LOCAL_CANCELLED');
  const partial=await service.get('en');assert.equal(partial.completed,seed.completed+8);assert.equal((await createLanguagePacks({directory,bundledDirectory:null,fetchImpl}).get('en')).completed,partial.completed);
  await fs.writeFile(path.join(directory,'aya-language-packs','de.json'),JSON.stringify({locale:'fr',hash:manifest.hash,entries:{Kaydet:'INCORRECT LANGUAGE'}}));assert.notEqual((await createLanguagePacks({directory,bundledDirectory:null,fetchImpl}).get('de')).entries.Kaydet,'INCORRECT LANGUAGE');
+ await fs.writeFile(path.join(directory,'aya-language-packs','fr.json'),JSON.stringify({locale:'fr',hash:manifest.compatibleLocalHashes[0],entries:{Kaydet:'Enregistrer ma version',Kapat:'<script>invalide</script>'}}));
+ const migrated=await createLanguagePacks({directory}).get('fr');
+ assert.equal(migrated.entries.Kaydet,'Enregistrer ma version');
+ assert.notEqual(migrated.entries.Kapat,'<script>invalide</script>');
+ assert.ok(migrated.ready&&migrated.entries['Yerel modele sor']);
  mode='normal';await service.start({locale:'en',model:local.name},7);await until(()=>!service.isBusy());assert.equal(service.status().error,'');
  const complete=await service.get('en');assert.equal(complete.ready,true);assert.equal(complete.completed,manifest.keys.length);for(const source of manifest.keys)assert.ok(complete.entries[source]);
  for(const scenario of ['cloud-tag','cloud-show','invalid','incomplete']){mode=scenario;const before=calls;await service.start({locale:'mt',model:local.name},7);await until(()=>!service.isBusy());assert.equal(service.status().error,scenario.startsWith('cloud')?'LOCAL_MODEL_REQUIRED':'INVALID_TRANSLATION');if(scenario.startsWith('cloud'))assert.equal(calls,before);}

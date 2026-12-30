@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "mt",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "Fittex xogħlijiet CAD",
     "Yeni tasarım": "Disinn ġdid",
     "Kayıtlı tasarımlar": "Disinji ssejvjati",
-    "Tasarıma başla": "Ibda d-disinn"
+    "Tasarıma başla": "Ibda d-disinn",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "L-iskan tal-okklużjoni ġie assoċjat. L-allinjament għadu ma ġiex ivverifikat.",
+    "Katı birleştir · Çalışma STL": "Għaqqad is-solidi · STL tal-mudell ta’ studju",
+    "Kaydediliyor": "Qed jiġi ssejvjat",
+    "Kaydedilmedi": "Mhux issejvjat",
+    "Tarama hakkında sor…": "Staqsi dwar dan l-iskan…",
+    "Durumu göster": "Uri l-istatus",
+    "Yerel modele sor": "Staqsi lill-mudell lokali",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Il-marka tal-ħin tal-irkupru tal-CAD mhix valida.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "Inżammet kopja lokali aktar reċenti għall-irkupru tal-CAD.",
+    "Union budget exceeded": "Inqabeż il-limitu tal-għaqda (limitu tal-malja)",
+    "Open or inconsistent solid": "Solidu miftuħ jew inkonsistenti",
+    "CAD kernel unavailable": "Il-qalba tal-CAD mhix disponibbli",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Jekk tibdel il-pazjent jew il-każ, l-iskans u n-noti li ma ssejvjajtx jitneħħew minn dan l-iskrin. Trid tkompli?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Ma ttieħdet l-ebda azzjoni. Iċċekkja l-istatus attwali.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Il-mudell lokali mhuwiex disponibbli. Ma ttieħdet l-ebda azzjoni.",
+    "Uygulama durumu": "L-istatus tal-applikazzjoni.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

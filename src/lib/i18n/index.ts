@@ -24,10 +24,12 @@ function updateCoverage(locale:Locale){const keys=new Set([...(bundled.get(local
 export function installLanguagePack(locale:Locale,values:Record<string,string>){const map=new Map<string,string>();for(const [key,value] of Object.entries(values)){const source=known.get(normalize(key));if(source&&validTranslation(source,value))map.set(normalize(source),value);}overrides.set(locale,map);updateCoverage(locale);}
 export function getLanguagePackCoverage(locale:Locale){return coverage.get(locale)!;}
 export function getLanguageEntries(locale:Locale){if(locale==='tr')return Object.fromEntries(manifest.keys.map(key=>[key,key]));return Object.fromEntries(manifest.keys.flatMap(key=>{const value=lookup(key,locale);return value?[[key,value]]:[];}));}
+// Preserve locally validated corrections across the additive RC65 → RC66 catalog update.
+const compatibleLocalPack=(hash:unknown)=>hash===manifest.hash||manifest.compatibleLocalHashes.some(previous=>previous===hash);
 export async function loadLanguagePack(locale:Locale):Promise<void>{
  if(locale==='tr'||bundled.has(locale))return;if(loading.has(locale))return loading.get(locale)!;
  const task=(async()=>{const {default:pack}=await bundledLoaders[locale]();if(pack.locale!==locale||pack.hash!==manifest.hash||Object.keys(pack.entries).length!==manifest.keys.length)throw Error('INVALID_PACK');const map=new Map<string,string>();for(const source of manifest.keys){const value=pack.entries[source];if(!validTranslation(source,value))throw Error('INVALID_PACK');map.set(normalize(source),value);}bundled.set(locale,map);
- if(typeof window!=='undefined')try{const saved=JSON.parse(localStorage.getItem('dentaya:language-corrections:'+locale)||'null');if(saved?.hash===manifest.hash&&saved.entries)installLanguagePack(locale,saved.entries);}catch{}updateCoverage(locale);
+ if(typeof window!=='undefined')try{const saved=JSON.parse(localStorage.getItem('dentaya:language-corrections:'+locale)||'null');if(compatibleLocalPack(saved?.hash)&&saved.entries)installLanguagePack(locale,saved.entries);}catch{}updateCoverage(locale);
  })();loading.set(locale,task);try{await task;}finally{loading.delete(locale);}
 }
 function lookup(source:string,locale:Locale){const key=normalize(source);return overrides.get(locale)?.get(key)||bundled.get(locale)?.get(key)||(normalized.has(key)?entries[normalized.get(key)!]?.[locale]:undefined);}
@@ -39,7 +41,7 @@ export function translate(source:string,locale:Locale):string {
 }
 export function getLocale(){return current;}
 export function currentIntlLocale(){return languageInfo(current).tag;}
-function storage(event:StorageEvent){if(event.key===KEY||event.key===null)void initializeLocale();else if(event.key?.startsWith('dentaya:language-corrections:')){const locale=event.key.slice('dentaya:language-corrections:'.length);if(isLocale(locale))try{const saved=JSON.parse(event.newValue||'null');installLanguagePack(locale,saved?.hash===manifest.hash?saved.entries||{}:{});}catch{}}}
+function storage(event:StorageEvent){if(event.key===KEY||event.key===null)void initializeLocale();else if(event.key?.startsWith('dentaya:language-corrections:')){const locale=event.key.slice('dentaya:language-corrections:'.length);if(isLocale(locale))try{const saved=JSON.parse(event.newValue||'null');installLanguagePack(locale,compatibleLocalPack(saved?.hash)?saved.entries||{}:{});}catch{}}}
 function subscribe(listener:()=>void){listeners.add(listener);if(listeners.size===1)window.addEventListener('storage',storage);return()=>{listeners.delete(listener);if(!listeners.size)window.removeEventListener('storage',storage);};}
 export function useLocale(){return useSyncExternalStore(subscribe,getLocale,()=> 'tr' as Locale);}
 export function useLanguagePackCoverage(){const locale=useLocale();return useSyncExternalStore(subscribe,()=>coverage.get(locale)!,()=>coverage.get('tr')!);}

@@ -1,6 +1,6 @@
 {
   "locale": "az",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(istəyə bağlı)",
     "(örneklem)": "(nümunə)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "CAD işi axtar",
     "Yeni tasarım": "Yeni dizayn",
     "Kayıtlı tasarımlar": "Saxlanılmış dizaynlar",
-    "Tasarıma başla": "Dizayna başla"
+    "Tasarıma başla": "Dizayna başla",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Dişləm skanı əlaqələndirildi. Hizalanma yoxlanılmayıb.",
+    "Katı birleştir · Çalışma STL": "Bərk cisimləri birləşdir · Tədqiqat üçün STL",
+    "Kaydediliyor": "Saxlanılır",
+    "Kaydedilmedi": "Saxlanılmayıb",
+    "Tarama hakkında sor…": "Bu skan haqqında soruşun…",
+    "Durumu göster": "Vəziyyəti göstər",
+    "Yerel modele sor": "Yerli modeldən soruş",
+    "CAD kurtarma kaydının zamanı geçersiz.": "CAD bərpa nüsxəsinin vaxt möhürü etibarsızdır.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "Daha yeni yerli CAD bərpa nüsxəsi qorunub saxlanıldı.",
+    "Union budget exceeded": "Birləşdirmə üçün hədd aşıldı (tor həddi)",
+    "Open or inconsistent solid": "Açıq və ya uyğunsuz bərk cisim",
+    "CAD kernel unavailable": "CAD nüvəsi əlçatan deyil",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Pasiyenti və ya klinik halı dəyişdikdə saxlanılmamış skanlar və qeydlər bu ekrandan silinəcək. Davam edilsin?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Heç bir əməliyyat aparılmadı. Cari vəziyyəti yoxlayın.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Yerli model əlçatan deyil. Heç bir əməliyyat aparılmadı.",
+    "Uygulama durumu": "Tətbiqin vəziyyəti",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

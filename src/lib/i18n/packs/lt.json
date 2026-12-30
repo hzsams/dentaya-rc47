@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "lt",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "Ieškoti CAD darbų",
     "Yeni tasarım": "Naujas projektas",
     "Kayıtlı tasarımlar": "Išsaugoti projektai",
-    "Tasarıma başla": "Pradėti projektavimą"
+    "Tasarıma başla": "Pradėti projektavimą",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Sąkandžio skenavimo duomenys susieti. Lygiavimas nepatikrintas.",
+    "Katı birleştir · Çalışma STL": "Sujungti kietuosius kūnus · Tiriamojo modelio STL",
+    "Kaydediliyor": "Įrašoma",
+    "Kaydedilmedi": "Neįrašyta",
+    "Tarama hakkında sor…": "Klauskite apie šį skenavimą…",
+    "Durumu göster": "Rodyti būseną",
+    "Yerel modele sor": "Klausti vietinio modelio",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Netinkama CAD atkūrimo laiko žyma.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "Išsaugota naujesnė vietinė CAD atkūrimo kopija.",
+    "Union budget exceeded": "Viršyta sujungimo riba (tinklelio apribojimas)",
+    "Open or inconsistent solid": "Neuždaras arba nevientisas kietasis kūnas",
+    "CAD kernel unavailable": "CAD branduolys nepasiekiamas",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Pakeitus pacientą ar atvejį, iš šio ekrano bus pašalinti neįrašyti skenavimo duomenys ir pastabos. Tęsti?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Neatlikta jokių veiksmų. Patikrinkite dabartinę būseną.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Vietinis modelis nepasiekiamas. Neatlikta jokių veiksmų.",
+    "Uygulama durumu": "Programos būsena.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

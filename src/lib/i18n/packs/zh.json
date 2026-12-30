@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "zh",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "搜索 CAD 作业",
     "Yeni tasarım": "新建设计",
     "Kayıtlı tasarımlar": "已保存的设计",
-    "Tasarıma başla": "开始设计"
+    "Tasarıma başla": "开始设计",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "已关联咬合扫描。尚未验证配准结果。",
+    "Katı birleştir · Çalışma STL": "合并实体 · 研究模型 STL",
+    "Kaydediliyor": "正在保存",
+    "Kaydedilmedi": "未保存",
+    "Tarama hakkında sor…": "询问有关本次扫描的问题…",
+    "Durumu göster": "显示状态",
+    "Yerel modele sor": "询问本地模型",
+    "CAD kurtarma kaydının zamanı geçersiz.": "CAD 恢复副本的时间戳无效。",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "已保留较新的本地 CAD 恢复副本。",
+    "Union budget exceeded": "并集运算超出限制（网格上限）",
+    "Open or inconsistent solid": "实体未闭合或几何结构不一致",
+    "CAD kernel unavailable": "CAD 内核不可用",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "切换患者或病例将清除此界面中未保存的扫描和备注。是否继续？",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "未执行任何操作。请检查当前状态。",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "本地模型不可用。未执行任何操作。",
+    "Uygulama durumu": "应用状态。",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

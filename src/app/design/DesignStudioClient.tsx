@@ -2283,7 +2283,7 @@ export default function DesignStudioClient() {
               <UiNode as="button" type="button" className="cad-action" data-cad-download-stl disabled={!cadReady||saving||exiting||submitting||contextLoading||!recoveryLookupReady||recoveryDecisionPending} onClick={downloadWorkingStl} translateChildren={false}><CadIcon name="export" size={18}/>{cadSectionText(locale).download}</UiNode>
               {!!settings.connectors?.length && hasBridge && <UiNode as="button" className="cad-action" type="button" data-cad-union
                 disabled={!joinAllowed||joining} onClick={exportStudyUnion} translateChildren={false}><CadIcon name="connector" size={16}/>
-                {locale==='tr'?'Katı birleştir · Çalışma STL':'Union solids · Study STL'}</UiNode>}
+                Katı birleştir · Çalışma STL</UiNode>}
               <UiNode as="p" style={ui.helperText} translateChildren={false}>{cadSectionText(locale).downloadHelp}</UiNode>
               <UiNode as="div" style={ui.readinessGrid}>
                 <QualityGate ok={Boolean(activeSource)} title="Çalışma taraması" detail={activeSource?.label ?? "Kaynak yok"}/>

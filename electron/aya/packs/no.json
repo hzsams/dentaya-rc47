@@ -1,6 +1,6 @@
 {
   "locale": "no",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(valgfritt)",
     "(örneklem)": "(prøve)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "Søk etter CAD-oppgaver",
     "Yeni tasarım": "Nytt design",
     "Kayıtlı tasarımlar": "Lagrede design",
-    "Tasarıma başla": "Start design"
+    "Tasarıma başla": "Start design",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Bittskann koblet til. Innrettingen er ikke bekreftet.",
+    "Katı birleştir · Çalışma STL": "Slå sammen volumer · STL for studiemodell",
+    "Kaydediliyor": "Lagrer",
+    "Kaydedilmedi": "Ikke lagret",
+    "Tarama hakkında sor…": "Spør om denne skanningen…",
+    "Durumu göster": "Vis status",
+    "Yerel modele sor": "Spør den lokale modellen",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Ugyldig tidsstempel for CAD-gjenoppretting.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "En nyere lokal gjenopprettingskopi for CAD ble beholdt.",
+    "Union budget exceeded": "Grensen for sammenslåing er overskredet (grense for polygonnett)",
+    "Open or inconsistent solid": "Åpent eller inkonsistent volum",
+    "CAD kernel unavailable": "CAD-kjernen er ikke tilgjengelig",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Hvis du bytter pasient eller kasus, fjernes ulagrede skanninger og notater fra denne skjermen. Vil du fortsette?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Ingen handling ble utført. Kontroller gjeldende status.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Den lokale modellen er ikke tilgjengelig. Ingen handling ble utført.",
+    "Uygulama durumu": "Programstatus.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

@@ -1,4 +1,5 @@
 'use client';
+import UiNode from '@/lib/i18n/UiNode';
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
@@ -46,8 +47,8 @@ export default function CadPanelSplitter({ docked }: { docked: boolean }) {
     if (drag.current) setWidth(drag.current.original);
     drag.current = null;
   }
-  const label = locale === 'tr' ? 'Panel genişliği' : 'Panel width';
-  return <div ref={grip} role="separator" aria-orientation="vertical" tabIndex={0}
+  const label = locale === 'tr' ? 'Panel genişliği' : 'Genişlik';
+  return <UiNode as="div" ref={grip} role="separator" aria-orientation="vertical" tabIndex={0}
     className="cad-panel-splitter" aria-label={label} title={label}
     aria-valuemin={Math.min(min,actual)} aria-valuenow={actual} aria-valuemax={Math.max(max,actual)}
     onDoubleClick={() => commit(null)}

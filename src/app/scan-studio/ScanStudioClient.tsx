@@ -123,9 +123,7 @@ export default function ScanStudioClient() {
     function changeSubject(nextPatient: string, nextCase: string) {
         if (saving || saveLock.current || (nextPatient === patientId && nextCase === caseId)) return;
         const pending = Object.values(drafts).some(Boolean) || notes.trim() || shade.trim() || completeness.trim();
-        if (pending && !window.confirm(locale === "tr"
-            ? "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?"
-            : "Changing patient or case clears unsaved scans and notes from this screen. Continue?")) return;
+        if (pending && !window.confirm(uiText("Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?"))) return;
         setPatientId(nextPatient);
         setCaseId(nextCase);
     }

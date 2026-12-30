@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "ru",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "Поиск заданий CAD",
     "Yeni tasarım": "Новый проект",
     "Kayıtlı tasarımlar": "Сохранённые проекты",
-    "Tasarıma başla": "Начать проектирование"
+    "Tasarıma başla": "Начать проектирование",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Скан прикуса привязан. Совмещение не проверено.",
+    "Katı birleştir · Çalışma STL": "Объединить тела · STL диагностической модели",
+    "Kaydediliyor": "Сохранение",
+    "Kaydedilmedi": "Не сохранено",
+    "Tarama hakkında sor…": "Задайте вопрос об этом скане…",
+    "Durumu göster": "Показать состояние",
+    "Yerel modele sor": "Спросить локальную модель",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Недопустимая метка времени копии для восстановления CAD.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "Сохранена более новая локальная копия для восстановления CAD.",
+    "Union budget exceeded": "Превышен лимит операции объединения (ограничение сетки)",
+    "Open or inconsistent solid": "Незамкнутое тело или ошибка геометрии",
+    "CAD kernel unavailable": "Ядро CAD недоступно",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "При смене пациента или клинического случая несохранённые сканы и заметки будут удалены с этого экрана. Продолжить?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Никаких действий не выполнено. Проверьте текущее состояние.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Локальная модель недоступна. Никаких действий не выполнено.",
+    "Uygulama durumu": "Состояние приложения.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

@@ -1,4 +1,5 @@
 'use client';
+import UiNode from '@/lib/i18n/UiNode';
 
 import dynamic from 'next/dynamic';
 import { useLayoutEffect, useRef } from 'react';
@@ -27,11 +28,11 @@ function ArchModel({ selected }: { selected: string[] }) {
         return () => observer.disconnect();
     }, []);
 
-    return <div ref={viewport} className="fdi-arch-preview" data-tooth-style={appearance.style}
+    return <UiNode as="div" ref={viewport} className="fdi-arch-preview" data-tooth-style={appearance.style}
         aria-label={t('DAİMİ DİŞLER · FDI') + ' · ' + selected.join(', ')} role="group" dir="ltr">
         <ToothAnatomyView appearance={appearance} view="occlusal" selected={selected}
             plan={EMPTY_TOOTH_PLAN} onTooth={ignore} onLink={ignore} disabled preview/>
-    </div>;
+    </UiNode>;
 }
 
 export default function FdiArchPreview({ codes }: { codes?: readonly string[] | null }) {

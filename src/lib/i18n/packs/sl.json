@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "sl",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "Poišči CAD opravila",
     "Yeni tasarım": "Nov načrt",
     "Kayıtlı tasarımlar": "Shranjeni načrti",
-    "Tasarıma başla": "Začni načrtovanje"
+    "Tasarıma başla": "Začni načrtovanje",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Posnetek ugriza je povezan. Poravnava ni preverjena.",
+    "Katı birleştir · Çalışma STL": "Združi telesa · STL študijskega modela",
+    "Kaydediliyor": "Shranjevanje",
+    "Kaydedilmedi": "Ni shranjeno",
+    "Tarama hakkında sor…": "Vprašajte o tem posnetku…",
+    "Durumu göster": "Prikaži stanje",
+    "Yerel modele sor": "Vprašaj lokalni model",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Neveljaven časovni žig kopije za obnovitev CAD.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "Ohranjena je bila novejša lokalna kopija za obnovitev CAD.",
+    "Union budget exceeded": "Presežena omejitev združevanja (omejitev mreže)",
+    "Open or inconsistent solid": "Odprto ali neskladno telo",
+    "CAD kernel unavailable": "Jedro CAD ni na voljo",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Če zamenjate pacienta ali primer, bodo neshranjeni posnetki in zapiski odstranjeni s tega zaslona. Želite nadaljevati?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Izvedeno ni bilo nobeno dejanje. Preverite trenutno stanje.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Lokalni model ni na voljo. Izvedeno ni bilo nobeno dejanje.",
+    "Uygulama durumu": "Stanje aplikacije.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Contextual English corrections and dental terminology",
   "translation": "Machine-assisted translation; English interface and dental glossary reviewed. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,6 +4878,26 @@
     "CAD işi ara": "Search CAD jobs",
     "Yeni tasarım": "New design",
     "Kayıtlı tasarımlar": "Saved designs",
-    "Tasarıma başla": "Start design"
+    "Tasarıma başla": "Start design",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Bite scan linked. Alignment unverified.",
+    "Katı birleştir · Çalışma STL": "Union solids · Study STL",
+    "Kaydediliyor": "Saving",
+    "Kaydedilmedi": "Not saved",
+    "Tarama hakkında sor…": "Ask about this scan…",
+    "Durumu göster": "Show status",
+    "Yerel modele sor": "Ask local model",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Invalid CAD recovery timestamp.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "A newer local CAD recovery copy was preserved.",
+    "Union budget exceeded": "Union budget exceeded (mesh limit)",
+    "Open or inconsistent solid": "Open or inconsistent solid",
+    "CAD kernel unavailable": "CAD kernel unavailable",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Changing patient or case clears unsaved scans and notes from this screen. Continue?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "No action taken. Check the current status.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Local model unavailable. No action taken.",
+    "Uygulama durumu": "Application status",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   }
 }

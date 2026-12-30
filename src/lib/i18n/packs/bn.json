@@ -1,6 +1,6 @@
 {
   "locale": "bn",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(ঐচ্ছিক)",
     "(örneklem)": "(নমুনা)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "CAD কাজ খুঁজুন",
     "Yeni tasarım": "নতুন ডিজাইন",
     "Kayıtlı tasarımlar": "সংরক্ষিত ডিজাইন",
-    "Tasarıma başla": "ডিজাইন শুরু করুন"
+    "Tasarıma başla": "ডিজাইন শুরু করুন",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "কামড়ের স্ক্যান সংযুক্ত হয়েছে। অ্যালাইনমেন্ট যাচাই করা হয়নি।",
+    "Katı birleştir · Çalışma STL": "সলিডগুলো একত্র করুন · অধ্যয়নের জন্য STL",
+    "Kaydediliyor": "সংরক্ষণ করা হচ্ছে",
+    "Kaydedilmedi": "সংরক্ষণ করা হয়নি",
+    "Tarama hakkında sor…": "এই স্ক্যান সম্পর্কে জিজ্ঞাসা করুন…",
+    "Durumu göster": "অবস্থা দেখান",
+    "Yerel modele sor": "স্থানীয় মডেলকে জিজ্ঞাসা করুন",
+    "CAD kurtarma kaydının zamanı geçersiz.": "CAD পুনরুদ্ধার কপির টাইমস্ট্যাম্প অবৈধ।",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "CAD পুনরুদ্ধারের সাম্প্রতিকতর স্থানীয় কপিটি রাখা হয়েছে।",
+    "Union budget exceeded": "একত্র করার সীমা অতিক্রম করেছে (মেশের সীমা)",
+    "Open or inconsistent solid": "খোলা বা অসংগত সলিড",
+    "CAD kernel unavailable": "CAD কার্নেল পাওয়া যাচ্ছে না",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "রোগী বা কেস পরিবর্তন করলে এই স্ক্রিন থেকে অসংরক্ষিত স্ক্যান ও নোট মুছে যাবে। চালিয়ে যাবেন?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "কোনো পদক্ষেপ নেওয়া হয়নি। বর্তমান অবস্থা যাচাই করুন।",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "স্থানীয় মডেল পাওয়া যাচ্ছে না। কোনো পদক্ষেপ নেওয়া হয়নি।",
+    "Uygulama durumu": "অ্যাপ্লিকেশনের অবস্থা",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

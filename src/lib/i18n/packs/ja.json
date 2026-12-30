@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "ja",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "CAD作業を検索",
     "Yeni tasarım": "新規設計",
     "Kayıtlı tasarımlar": "保存済みの設計",
-    "Tasarıma başla": "設計を開始"
+    "Tasarıma başla": "設計を開始",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "咬合スキャンを関連付けました。位置合わせは未確認です。",
+    "Katı birleştir · Çalışma STL": "ソリッドを結合 · 研究用模型のSTL",
+    "Kaydediliyor": "保存中",
+    "Kaydedilmedi": "未保存",
+    "Tarama hakkında sor…": "このスキャンについて質問…",
+    "Durumu göster": "状態を表示",
+    "Yerel modele sor": "ローカルモデルに質問",
+    "CAD kurtarma kaydının zamanı geçersiz.": "CAD復元用のタイムスタンプが無効です。",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "より新しいローカルのCAD復元用コピーを保持しました。",
+    "Union budget exceeded": "結合処理の上限を超えました（メッシュ制限）",
+    "Open or inconsistent solid": "ソリッドが閉じていないか、整合性に問題があります",
+    "CAD kernel unavailable": "CADカーネルを利用できません",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "患者または症例を変更すると、この画面から未保存のスキャンとメモが削除されます。続けますか？",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "操作は実行されていません。現在の状態を確認してください。",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "ローカルモデルを利用できません。操作は実行されていません。",
+    "Uygulama durumu": "アプリケーションの状態。",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

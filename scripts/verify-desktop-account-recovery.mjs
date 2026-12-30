@@ -43,11 +43,17 @@ test('recovers only the public pair from the newest valid completed Windows buil
     url:'http://127.0.0.1:54321',key:jwt('anon'),kind:'anon',
   });
   writeBuild(directory,'wrong-receipt',{date:10,release:65,receiptRelease:64});
-  writeBuild(directory,'unsupported',{date:11,release:66});
+  writeBuild(directory,'unsupported',{date:11,release:67});
   assert.equal(readFileSync(path.join(expected.build,'.env.local'),'utf8'), expected.env);
   writeBuild(directory,'newest-valid',{date:8,url:'https://new.example.com/'});
   assert.deepEqual(readDesktopAccountConnection({localAppData:directory}), {
     url:'https://new.example.com',key:publishable,kind:'publishable',
+  });
+  writeBuild(directory,'current',{date:9,release:66,url:'https://current.example.com/'});
+  writeBuild(directory,'mismatched-current',{date:12,release:66,receiptRelease:65});
+  writeBuild(directory,'current-incomplete',{date:13,release:66,complete:false});
+  assert.deepEqual(readDesktopAccountConnection({localAppData:directory}), {
+    url:'https://current.example.com',key:publishable,kind:'publishable',
   });
 });
 

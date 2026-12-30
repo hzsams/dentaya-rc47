@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "ar",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "model": "Offline Marian / M2M100, CTranslate2 INT8",
   "translation": "Machine-assisted translation; glossary reviewed in English. Native-language editorial review is not claimed.",
   "entries": {
@@ -4878,7 +4878,27 @@
     "CAD işi ara": "ابحث عن عمل CAD",
     "Yeni tasarım": "تصميم جديد",
     "Kayıtlı tasarımlar": "التصاميم المحفوظة",
-    "Tasarıma başla": "ابدأ التصميم"
+    "Tasarıma başla": "ابدأ التصميم",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "تم ربط مسح الإطباق. لم يتم التحقق من المحاذاة.",
+    "Katı birleştir · Çalışma STL": "دمج الأجسام الصلبة · STL للدراسة",
+    "Kaydediliyor": "جارٍ الحفظ",
+    "Kaydedilmedi": "لم يتم الحفظ",
+    "Tarama hakkında sor…": "اسأل عن هذا المسح…",
+    "Durumu göster": "عرض الحالة",
+    "Yerel modele sor": "اسأل النموذج المحلي",
+    "CAD kurtarma kaydının zamanı geçersiz.": "الطابع الزمني لاسترداد CAD غير صالح.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "تم الاحتفاظ بنسخة محلية أحدث لاسترداد CAD.",
+    "Union budget exceeded": "تم تجاوز الحد المسموح للدمج (حد الشبكة)",
+    "Open or inconsistent solid": "جسم صلب مفتوح أو غير متسق",
+    "CAD kernel unavailable": "نواة CAD غير متاحة",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "سيؤدي تغيير المريض أو الحالة إلى مسح المسوحات والملاحظات غير المحفوظة من هذه الشاشة. هل تريد المتابعة؟",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "لم يُتخذ أي إجراء. تحقق من الحالة الحالية.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "النموذج المحلي غير متاح. لم يُتخذ أي إجراء.",
+    "Uygulama durumu": "حالة التطبيق",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

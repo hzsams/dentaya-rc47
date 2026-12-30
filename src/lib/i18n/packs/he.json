@@ -1,6 +1,6 @@
 {
   "locale": "he",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(אופציונלי)",
     "(örneklem)": "(דוגמה)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "חיפוש עבודות CAD",
     "Yeni tasarım": "עיצוב חדש",
     "Kayıtlı tasarımlar": "עיצובים שמורים",
-    "Tasarıma başla": "התחלת עיצוב"
+    "Tasarıma başla": "התחלת עיצוב",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "סריקת המנשך קושרה. היישור טרם אומת.",
+    "Katı birleştir · Çalışma STL": "איחוד גופים מוצקים · STL של מודל אבחוני",
+    "Kaydediliyor": "מתבצעת שמירה",
+    "Kaydedilmedi": "לא נשמר",
+    "Tarama hakkında sor…": "אפשר לשאול על הסריקה הזו…",
+    "Durumu göster": "הצגת מצב",
+    "Yerel modele sor": "שאלה למודל המקומי",
+    "CAD kurtarma kaydının zamanı geçersiz.": "חותמת הזמן של שחזור CAD אינה תקינה.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "נשמר עותק שחזור מקומי חדש יותר של CAD.",
+    "Union budget exceeded": "חריגה ממגבלת האיחוד (מגבלת הרשת)",
+    "Open or inconsistent solid": "גוף מוצק פתוח או לא עקבי",
+    "CAD kernel unavailable": "ליבת CAD אינה זמינה",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "החלפת המטופל או המקרה תסיר מהמסך הזה סריקות והערות שלא נשמרו. להמשיך?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "לא בוצעה פעולה. יש לבדוק את המצב הנוכחי.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "המודל המקומי אינו זמין. לא בוצעה פעולה.",
+    "Uygulama durumu": "מצב היישום.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

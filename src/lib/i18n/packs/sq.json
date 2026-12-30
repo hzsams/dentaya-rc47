@@ -1,6 +1,6 @@
 {
   "locale": "sq",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(opsionale)",
     "(örneklem)": "(shembull)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "Kërko punë CAD",
     "Yeni tasarım": "Dizajn i ri",
     "Kayıtlı tasarımlar": "Dizajnet e ruajtura",
-    "Tasarıma başla": "Fillo dizajnin"
+    "Tasarıma başla": "Fillo dizajnin",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Skanimi i kafshimit u lidh. Rreshtimi nuk është verifikuar.",
+    "Katı birleştir · Çalışma STL": "Bashko trupat e ngurtë · STL i modelit të studimit",
+    "Kaydediliyor": "Po ruhet",
+    "Kaydedilmedi": "Nuk është ruajtur",
+    "Tarama hakkında sor…": "Pyet për këtë skanim…",
+    "Durumu göster": "Shfaq gjendjen",
+    "Yerel modele sor": "Pyet modelin lokal",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Vula kohore e rikuperimit të CAD është e pavlefshme.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "U mbajt një kopje lokale më e re për rikuperimin e CAD.",
+    "Union budget exceeded": "U tejkalua kufiri i bashkimit (kufiri i rrjetës)",
+    "Open or inconsistent solid": "Trup i hapur ose me mospërputhje gjeometrike",
+    "CAD kernel unavailable": "Bërthama CAD nuk është e disponueshme",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Ndryshimi i pacientit ose i rastit heq nga ky ekran skanimet dhe shënimet e paruajtura. Të vazhdohet?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Nuk u krye asnjë veprim. Kontrollo gjendjen aktuale.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Modeli lokal nuk është i disponueshëm. Nuk u krye asnjë veprim.",
+    "Uygulama durumu": "Gjendja e aplikacionit.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

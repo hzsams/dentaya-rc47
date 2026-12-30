@@ -1,6 +1,6 @@
 {
   "locale": "hi",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(वैकल्पिक)",
     "(örneklem)": "(नमूना)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "CAD कार्य खोजें",
     "Yeni tasarım": "नया डिज़ाइन",
     "Kayıtlı tasarımlar": "सहेजे गए डिज़ाइन",
-    "Tasarıma başla": "डिज़ाइन शुरू करें"
+    "Tasarıma başla": "डिज़ाइन शुरू करें",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "बाइट स्कैन जोड़ दिया गया है। संरेखण की पुष्टि नहीं हुई है।",
+    "Katı birleştir · Çalışma STL": "ठोस आकृतियाँ मिलाएँ · अध्ययन के लिए STL",
+    "Kaydediliyor": "सहेजा जा रहा है",
+    "Kaydedilmedi": "सहेजा नहीं गया",
+    "Tarama hakkında sor…": "इस स्कैन के बारे में पूछें…",
+    "Durumu göster": "स्थिति दिखाएँ",
+    "Yerel modele sor": "स्थानीय मॉडल से पूछें",
+    "CAD kurtarma kaydının zamanı geçersiz.": "CAD रिकवरी का टाइमस्टैम्प अमान्य है।",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "CAD रिकवरी की अधिक हाल की स्थानीय प्रति सुरक्षित रखी गई है।",
+    "Union budget exceeded": "विलय की क्षमता पार हो गई है (मेश की सीमा)",
+    "Open or inconsistent solid": "खुली या असंगत ठोस आकृति",
+    "CAD kernel unavailable": "CAD कर्नेल उपलब्ध नहीं है",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "मरीज़ या केस बदलने पर इस स्क्रीन से वे स्कैन और नोट हट जाएँगे जो सहेजे नहीं गए हैं। जारी रखें?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "कोई कार्रवाई नहीं की गई। वर्तमान स्थिति जाँचें।",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "स्थानीय मॉडल उपलब्ध नहीं है। कोई कार्रवाई नहीं की गई।",
+    "Uygulama durumu": "ऐप्लिकेशन की स्थिति।",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",

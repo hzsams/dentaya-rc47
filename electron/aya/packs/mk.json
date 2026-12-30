@@ -1,6 +1,6 @@
 {
   "locale": "mk",
-  "hash": "a9454382c0ee5118edb9e03f14e6ec73a26128e001700637e46132aebd37a8e5",
+  "hash": "e06281d98c746f931e1d7b1f0b054e5acc3b339d6abdccc74d33522133f0a530",
   "entries": {
     "(isteğe bağlı)": "(опционо)",
     "(örneklem)": "(пример)",
@@ -4875,7 +4875,27 @@
     "CAD işi ara": "Пребарај CAD задачи",
     "Yeni tasarım": "Нов дизајн",
     "Kayıtlı tasarımlar": "Зачувани дизајни",
-    "Tasarıma başla": "Започни со дизајнирање"
+    "Tasarıma başla": "Започни со дизајнирање",
+    "Kapanış kaydı bağlı. Hizalama doğrulanmadı.": "Скенот на загризот е поврзан. Порамнувањето не е потврдено.",
+    "Katı birleştir · Çalışma STL": "Обедини цврсти тела · STL на студиски модел",
+    "Kaydediliyor": "Се зачувува",
+    "Kaydedilmedi": "Не е зачувано",
+    "Tarama hakkında sor…": "Прашајте за овој скен…",
+    "Durumu göster": "Прикажи статус",
+    "Yerel modele sor": "Прашај го локалниот модел",
+    "CAD kurtarma kaydının zamanı geçersiz.": "Неважечка временска ознака за обновување на CAD.",
+    "Daha yeni bir yerel CAD kurtarma kopyası korundu.": "Задржана е понова локална копија за обновување на CAD.",
+    "Union budget exceeded": "Надмината е границата за обединување (ограничување на мрежата)",
+    "Open or inconsistent solid": "Отворено или недоследно цврсто тело",
+    "CAD kernel unavailable": "Јадрото на CAD не е достапно",
+    "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?": "Со промена на пациентот или случајот, незачуваните скенови и белешки ќе се отстранат од овој екран. Да продолжам?",
+    "İşlem yapılmadı. Güncel durumu kontrol edin.": "Не е извршено никакво дејство. Проверете го тековниот статус.",
+    "Yerel model yanıt vermedi. İşlem yapılmadı.": "Локалниот модел не е достапен. Не е извршено никакво дејство.",
+    "Uygulama durumu": "Статус на апликацијата.",
+    "AYA SCAN": "AYA SCAN",
+    "AYA · SCAN": "AYA · SCAN",
+    "mm ✓": "mm ✓",
+    "mm ?": "mm ?"
   },
   "englishFallbackKeys": [
     "Bu görünümde aktif kayıt bulunmuyor.",
