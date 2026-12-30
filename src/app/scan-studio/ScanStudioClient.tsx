@@ -38,10 +38,11 @@ type Org = {
     org_type: "clinic" | "laboratory" | "courier";
     role: string;
 };
+import ArchSymbol from './ArchSymbol';
 const stages = [
-    { id: "upper", label: "Üst çene", icon: "top" },
-    { id: "lower", label: "Alt çene", icon: "bottom" },
-    { id: "bite", label: "Kapanış", icon: "contacts" },
+    { id: "upper", label: "Üst çene" },
+    { id: "lower", label: "Alt çene" },
+    { id: "bite", label: "Kapanış" },
 ] as const;
 type ScanArch = typeof stages[number]["id"] | "full" | "tooth";
 type ScanDraft = { file: File; stats: LocalScanStats | null; confirmed: boolean; error: string };
@@ -547,15 +548,19 @@ export default function ScanStudioClient() {
             </UiNode>
             <UiNode as="nav" className="scan-stages" aria-label={copy.stages}>
                 {stages.map(stage => <UiNode as="button" className="scan-stage" type="button" key={stage.id}
-                    data-scan-stage={stage.id} aria-current={arch === stage.id ? "step" : undefined}
+                    data-scan-stage={stage.id}
+                    data-slot={savedStages[stage.id]?'saved':drafts[stage.id]?.error?'error':drafts[stage.id]?.confirmed?'confirmed':drafts[stage.id]?'loaded':'empty'}
+                    aria-current={arch === stage.id ? "step" : undefined}
                     disabled={saving} onClick={() => selectArch(stage.id)}>
                     <UiNode as="span" className="scan-stage-symbol" aria-hidden="true">
-                        <CadIcon name={stage.icon} size={19}/>
+                        <ArchSymbol arch={stage.id}/>
                         {savedStages[stage.id]
                             ? <UiNode as="span" className="scan-stage-mark scan-stage-mark--saved"><CadIcon name="check" size={11}/></UiNode>
                             : drafts[stage.id] && <UiNode as="span" className="scan-stage-mark"/>}
                     </UiNode>
-                    <UiNode as="span">{stage.label}</UiNode>
+                    <UiNode as="span" className="scan-slot-label">{stage.label}
+                        <UiNode as="small" aria-hidden="true" translateChildren={false}>{savedStages[stage.id]?copy.saved:drafts[stage.id]?.error?'!':drafts[stage.id]?.file.name??'—'}</UiNode>
+                    </UiNode>
                 </UiNode>)}
             </UiNode>
             <UiNode as="nav" className="scan-header-links" aria-label={copy.navigation}>

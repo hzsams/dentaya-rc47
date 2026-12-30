@@ -36,3 +36,6 @@ Mevcut geçiş kurallarıyla sekiz kılavuzlu adım, aktif görev, daha geniş s
 
 ### 7b · Birden çok ünitede bağlantı ucu
 Bağlantı seçiminde görünür komşu üniteler, kesit, değişen kaynak ve geçersiz ilk uç kontrol edilir. Panel, etkileşim 36/36, katı birleştirme, kamera ve katman testleri tekrar geçti.
+
+### 8 · Tarama stüdyosu
+Bağımsız üst, alt ve kapanış simgeleri, dosya adı, onay/yükleme durumu, kompakt başlık ve araçlar. Gerçek SCAN ekranı, 905782 yüz, beş boyut (1366–3840) ve %125 ölçek geçti. Ayrı STL/PLY taslakları, birim doğrulama, uymayan dosyanın reddi ve tek açık kayıt işlemi yalıtılmış arka uçta geçti.

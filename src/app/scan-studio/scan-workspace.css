@@ -417,3 +417,39 @@
     .scan-file-inspector { display: none; }
     .scan-camera .scan-icon-button { width: 30px; height: 30px; }
 }
+
+/* Keep all three files visible while changing the active arch. */
+.scan-studio .scan-studio-header {
+  --scan-text:#f0f5fb; --scan-muted:#c4d1dc; --scan-tint:#3a5166; --scan-chrome:#2b3947;
+  --scan-line:#ffffff29; --scan-accent:#b8e3ff;
+  background:linear-gradient(#303f4e,#24303d);
+  color:var(--scan-text); box-shadow:inset 0 1px #ffffff20;
+}
+.scan-studio-header .scan-stage { padding:5px 9px; border-radius:0; }
+.scan-studio-header .scan-stage[aria-current=step] { background:#3c566f; color:white; border-color:#91d7ff; }
+.scan-studio-header .scan-stage-symbol { width:38px; height:36px; background:none; }
+.scan-studio-header .scan-stage-mark { background:#ffc069; border-color:#223141; }
+.scan-studio-header .scan-stage-mark--saved { background:#14775c; color:white; }
+.scan-studio-header .scan-stage[data-slot=error] .scan-stage-mark { background:#ff756c; }
+.scan-studio-header .scan-stage[data-slot=confirmed] .scan-stage-mark { background:#86dec5; }
+.scan-slot-label { display:grid; min-width:0; text-align:start; gap:1px; }
+.scan-slot-label small { font-size:10.5px; font-weight:400; max-width:104px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; color:#c7d8e7; }
+.scan-studio-header .scan-icon-button {color:var(--scan-text);background-color:var(--scan-chrome)}
+@media(min-width:901px){
+ .scan-studio .scan-studio-header { min-height:58px; padding-inline:14px; }
+ .scan-studio .scan-stages { gap:20px; align-items:stretch; }
+ .scan-studio .scan-stage { width:clamp(130px,12vw,172px); font-size:13px; }
+ .scan-studio .scan-stage:not(:last-child)::after { inset-inline-end:-11px; }
+ .scan-studio .scan-workbench {grid-template-columns:clamp(196px,14vw,230px) minmax(0,1fr)}
+ .scan-studio .scan-tools {padding:9px;gap:4px;background:var(--scan-chrome)}
+ .scan-studio .scan-tool {min-height:30px;padding:5px 7px;font-size:13px;border-radius:2px;background-color:var(--scan-pane)}
+ .scan-studio .scan-tool-import {background-color:var(--scan-tint)}
+ .scan-studio .scan-file-inspector {padding:8px;background:var(--scan-pane);border:1px solid var(--scan-line);margin-block-start:6px}
+ .scan-studio .scan-footer {padding:6px 12px;min-height:44px;background:var(--scan-chrome)}
+ .scan-studio .scan-footer button {min-height:30px;border-radius:2px;font-size:13px}
+ .scan-studio .scan-camera {bottom:8px;border-radius:2px}
+}
+@media(max-width:900px){
+ .scan-slot-label small { display:none; }
+ .scan-stage-symbol svg {max-width:27px}
+}
