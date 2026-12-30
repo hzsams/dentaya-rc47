@@ -45,3 +45,6 @@ Kayıt numaraları URL ile taşınıyor. CAD yalnız yetkili sorguda aynı vaka,
 
 ### 10 · Yerel AYA ve onaylı tarama araçları
 CAD bağlamında bağlı kapanış ile doğrulanmış hizalama ayrıldı. SCAN seçili aşama, ağ, mm ve kayıt durumunu mevcut yerel modele taşır. Dosya ve hasta bilgileri otomatik bağlama girmez. Araçlar yalnız izinli yerel kümeye ve açık tıklamaya bağlı. İlk uygulama açılışında hatalı UserText importu giderildi. Tarayıcı simüle IPC ile 7/7 (onay, tel kafes, geç gelen yanıt, yazma ve gizlilik). Mevcut AYA agent, cad-agent, work ile 141 oturum bellek örneği ve yeni eylem kontrolleri geçti. Qwen3 1.7B yerel çıkarımının ilk koşusunda üst çene ve onaysız mm doğru tanındı.
+
+### 10b · Kayıt ve birim doğrulamasını ayır
+İlk Qwen3 1.7B Q8_0 yerel SCAN denemesinde 1/2 ham yanıt doğruydu. Alt çenede model birim onayını kayıt başarısı sandı, filtre yanıtı engelledi. Kayıt soruları artık model çağırmadan uygulama durumundan yanıtlanıyor. Güncel bağlamla aynı iki ham yerel çıkarım 2/2 geçti. Tarayıcıda simüle IPC testi ek durum sorusuyla 8/8 geçti. Bu sonuç 4B veya klinik kabulü kapsamaz.

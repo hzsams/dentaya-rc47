@@ -1,7 +1,7 @@
 'use client';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {selectAyaModel} from '@/lib/aya-ui-state';
-import {scanAction,scanPrompt,scanAdvice,type ScanAction,type ScanFacts} from '@/lib/aya-scan';
+import {scanStatusQuery,scanStatusText,scanAction,scanPrompt,scanAdvice,type ScanAction,type ScanFacts} from '@/lib/aya-scan';
 import {useTranslation} from '@/lib/i18n';
 import UserText from '@/lib/i18n/UserText';
 
@@ -29,6 +29,11 @@ export default function ScanAya({facts,file,scope,onApply}:{facts:ScanFacts;file
   useLayoutEffect(()=>{setQuestion('');},[scope]);
   async function ask(){
     if(busy||active.current||!question.trim()||facts.saving)return;
+    if(scanStatusQuery(question)) {
+      setSuggestion(null);allowed.current=null;
+      setAnswer((tr?'Uygulama durumu · ':'Application status · ')+scanStatusText(facts,locale));
+      return;
+    }
     const api=window.dentayaDesktop,id=crypto.randomUUID();
     active.current=id;allowed.current=null;
     setBusy(true);setSuggestion(null);setAnswer('');
@@ -65,7 +70,7 @@ export default function ScanAya({facts,file,scope,onApply}:{facts:ScanFacts;file
         placeholder={tr?'Tarama hakkında sor…':'Ask about this scan…'}
         onChange={e=>{setQuestion(e.currentTarget.value);allowed.current=null;setSuggestion(null);setAnswer('');}}/>
       <button data-scan-ask type="button" disabled={!question.trim()||busy||facts.saving} onClick={ask}>
-        {busy?'…':tr?'Yerel modele sor':'Ask local model'}
+        {busy?'…':scanStatusQuery(question)?(tr?'Durumu göster':'Show status'):tr?'Yerel modele sor':'Ask local model'}
       </button>
       <div role="status">{answer&&<UserText>{answer}</UserText>}</div>
       {suggestion&&<button data-scan-apply type="button" disabled={busy||facts.saving} onClick={apply}>

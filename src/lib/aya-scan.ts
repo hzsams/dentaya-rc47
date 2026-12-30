@@ -5,6 +5,20 @@ export type ScanFacts={
   intake:'pending'|'reject'|'warning'|'ready'; slots:string[];
 };
 export type ScanAction='mesh'|'record'|'frame'|'wire'|'solid'|'upper'|'lower'|'bite';
+export function scanStatusText(s:ScanFacts,locale:string) {
+  const tr=locale==='tr';
+  const arch=tr?({upper:'Üst çene',lower:'Alt çene',bite:'Kapanış',full:'Tam ark',tooth:'Tek diş'})[s.arch]:
+    ({upper:'Upper arch',lower:'Lower arch',bite:'Bite',full:'Full arch',tooth:'Single tooth'})[s.arch];
+  if(!s.loaded&&!s.saved)return arch+(tr?' · Dosya yok.':' · No file.');
+  const state=tr?s.saving?'Kayıt sürüyor.':s.saved?'Dosya kaydedildi.':'Dosya kaydedilmedi.':
+    s.saving?'Save pending.':s.saved?'File saved.':'File not saved.';
+  const unit=tr?s.confirmed?'Milimetre birimi doğrulandı.':'Milimetre birimi doğrulanmadı.':
+    s.confirmed?'Millimetres confirmed.':'Millimetres unconfirmed.';
+  return arch+' · '+state+(s.loaded?' '+unit:'');
+}
+export function scanStatusQuery(question:string){
+  return /kayded|kaydett|kayıt durumu|kayit durumu|kaydı var|milimetre|mm onay|hangi çene|hangi aşama|saved|which arch|unit confirmed|save status/iu.test(question);
+}
 export function scanPrompt(question:string,s:ScanFacts,locale:string){
   const tr=locale==='tr';
   // Deliberately enumerate safe fields. Never serialize files, customer or case data.
@@ -15,11 +29,12 @@ export function scanPrompt(question:string,s:ScanFacts,locale:string){
   return [
     tr?'DentAYA SCAN. Etkin aşama '+jaw+'. Önce mevcut durumu açıkla. Yalnızca aşağıdaki doğrulanmış verilere dayanarak kısa Türkçe öneri ver. İşlem yapamazsın. Kayıt, onay veya araç çalıştırdığını söyleme.':
       'DentAYA SCAN. Summarise the active arch first. Use only these verified facts, give concise advice. You cannot run tools, save or confirm any operation.',
-    JSON.stringify(facts),question.trim().slice(0,1000)
+    JSON.stringify(facts),question.trim().slice(0,1000),
+    (tr?'Güncel uygulama bilgisi. Birim onayı ve kayıt iki bağımsız durumdur. ':'Unit and save states are independent. ')+scanStatusText(s,locale)
   ].join('\n');
 }
 export function scanAction(question:string,s:ScanFacts):ScanAction|null {
-  if(s.saving)return null;
+  if(s.saving||scanStatusQuery(question))return null;
   const q=question.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
   if(/\b(no|not|never|don.t|hayir|iptal|yapma|acma|gecme|istemiyorum|kapatma|sil|kaydet|save|delete|upload|onayla)\b/.test(q))return null;
   const actions:ScanAction[]=[];
