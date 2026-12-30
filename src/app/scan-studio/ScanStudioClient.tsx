@@ -1,4 +1,6 @@
 "use client";
+import ArchSymbol from './ArchSymbol';
+import { captureUrl } from '@/lib/scan-transfer';
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
@@ -38,7 +40,6 @@ type Org = {
     org_type: "clinic" | "laboratory" | "courier";
     role: string;
 };
-import ArchSymbol from './ArchSymbol';
 const stages = [
     { id: "upper", label: "Üst çene" },
     { id: "lower", label: "Alt çene" },
@@ -71,6 +72,17 @@ export default function ScanStudioClient() {
     const [notes, setNotes] = useState("");
     const [drafts, setDrafts] = useState<Partial<Record<ScanArch, ScanDraft>>>({});
     const [savedStages, setSavedStages] = useState<Partial<Record<ScanArch, boolean>>>({});
+    const [committedScans,setCommittedScans]=useState<Partial<Record<ScanArch,string>>>({});
+    const intakeScope=[userId,org?.id,patientId,caseId].join('|');
+    const lastScope=useRef(intakeScope);
+    useEffect(()=>{
+        if(lastScope.current===intakeScope) return;
+        lastScope.current=intakeScope;
+        setCommittedScans({});
+        setSavedStages({});
+        scanRequests.current={};
+        setDrafts(previous=>Object.fromEntries(Object.entries(previous).map(([slot,d])=>[slot,d?{...d,confirmed:false}:undefined])));
+    },[intakeScope]);
     const [dialog, setDialog] = useState<"record" | "mesh" | null>(null);
     const [frame, setFrame] = useState<{view: ScanDirection}>({view: 'iso'});
     const [wireframe, setWireframe] = useState(false);
@@ -272,6 +284,7 @@ export default function ScanStudioClient() {
         delete scanRequests.current[arch];
         setDrafts(current => ({ ...current, [arch]: { file: next, stats: null, confirmed: false, error: "" } }));
         setSavedStages(current => ({ ...current, [arch]: false }));
+        setCommittedScans(current=>({...current,[arch]:undefined}));
         setWireframe(false);
         setFrame({view: "iso"});
         setMessage("");
@@ -346,6 +359,7 @@ export default function ScanStudioClient() {
         if (saveLock.current) {
             return;
         }
+        const keyScope=intakeScope;
         saveLock.current = true;
         const key = `${org.id}:${patientId}:${caseId}`;
         const previous = scanRequests.current[arch];
@@ -491,6 +505,9 @@ export default function ScanStudioClient() {
                 attachmentError = null;
             }
             delete scanRequests.current[arch];
+            if(lastScope.current!==keyScope) return;
+            const completed={...committedScans,[arch]:requestId};
+            setCommittedScans(completed);
             setSavedStages(current => ({ ...current, [arch]: true }));
             setDialog(null);
             setMessage(attachmentError
@@ -507,7 +524,7 @@ export default function ScanStudioClient() {
                 return;
             }
             if (canDesign) {
-                router.push(`/design?case=${caseId}`);
+                router.push(captureUrl(caseId,completed));
             }
             else {
                 router.push(`/scans?patient=${patientId}`);
@@ -565,7 +582,7 @@ export default function ScanStudioClient() {
             </UiNode>
             <UiNode as="nav" className="scan-header-links" aria-label={copy.navigation}>
                 <Link href="/scans">Tarama Geçmişi</Link>
-                {canDesign && caseId && <Link href={`/design?case=${encodeURIComponent(caseId)}`}>CAD</Link>}
+                {canDesign && caseId && <Link href={captureUrl(caseId,committedScans)}>CAD</Link>}
                 {isClinic && caseId && <Link href={`/cases/${encodeURIComponent(caseId)}`}>{copy.caseActions}</Link>}
             </UiNode>
         </UiNode>

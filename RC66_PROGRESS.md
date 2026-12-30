@@ -39,3 +39,6 @@ Bağlantı seçiminde görünür komşu üniteler, kesit, değişen kaynak ve ge
 
 ### 8 · Tarama stüdyosu
 Bağımsız üst, alt ve kapanış simgeleri, dosya adı, onay/yükleme durumu, kompakt başlık ve araçlar. Gerçek SCAN ekranı, 905782 yüz, beş boyut (1366–3840) ve %125 ölçek geçti. Ayrı STL/PLY taslakları, birim doğrulama, uymayan dosyanın reddi ve tek açık kayıt işlemi yalıtılmış arka uçta geçti.
+
+### 9 · SCAN ve CAD arasında vaka ve revizyon aktarımı
+Kayıt numaraları URL ile taşınıyor. CAD yalnız yetkili sorguda aynı vaka, hasta, kurum, mm onayı ve kayıt zamanıyla eşleşen grubu bağlıyor. Kaynak koordinatları korunuyor, kayıtlı proje kaynağı ve açık çene seçimleri öncelikli. Kapanış ana model olamaz, otomatik hizalama varsayılmaz. Hasta/vaka değişiminde mm onayı ve önceki transfer temizlenir. Birim denetimi ve çalışan CAD'de üst, alt ve kapanış referanslarını otomatik kayıt yükünde doğrulayan test geçti.

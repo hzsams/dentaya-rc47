@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {captureUrl,primaryScan,scanTransfer} from '../src/lib/scan-transfer';
+const row=(i:number,arch:string)=>({id:String(i),arch,patient_id:'p',case_id:'c',captured_by_org_id:'o',storage_path:i+'.stl',storage_bucket:'scans',
+  client_request_id:'71713131-0000-4000-8000-00000000000'+i,metrics:{unit_confirmed:true,unit:'mm'},captured_at:'2026-12-30T00:00:00Z',scan_purpose:arch==='bite'?'bite':'master_model'});
+const upper=row(1,'upper'),lower=row(2,'lower'),bite=row(3,'bite');
+const rows=[{...row(4,'lower'),case_id:'other'},bite,upper,row(5,'lower'),lower];
+const url=captureUrl('c',{upper:upper.client_request_id,lower:lower.client_request_id,bite:bite.client_request_id});
+const ids=new URL(url,'http://localhost').searchParams.get('capture')!;
+const bundle=scanTransfer(rows,ids,'c','p','o');
+assert.equal(bundle?.bite?.id,bite.id);
+assert.equal(bundle?.lower?.coordinates,'source');
+assert.equal(primaryScan(rows,'c','p','lower',bundle)?.id,lower.id);
+assert.equal(primaryScan(rows,'c','p','upper',bundle)?.id,upper.id);
+assert.equal(primaryScan([bite,rows[0]],'c','p','lower'),null);
+assert.equal(scanTransfer(rows,ids,'wrong','p','o'),null);
+assert.equal(scanTransfer(rows,ids,'c','wrong','o'),null);
+assert.equal(scanTransfer(rows,ids,'c','p','wrong'),null);
+assert.equal(scanTransfer([...rows,lower],ids,'c','p','o'),null);
+assert.equal(scanTransfer(rows,ids+',invalid','c','p','o'),null);
+assert.equal(scanTransfer(rows.slice(0,-1),ids,'c','p','o'),null);
+assert.equal(scanTransfer([{...lower,metrics:{unit_confirmed:false,unit:'mm'}}],lower.client_request_id,'c','p','o'),null);
+assert.equal(captureUrl('c',{}),'/design?case=c');
+console.log('PASS scope, arch, unit, revision, duplicate, bite, stale and incomplete transfer checks');

@@ -1,4 +1,5 @@
 "use client";
+import { scanTransfer, primaryScan, isBite } from '@/lib/scan-transfer';
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UiMessage from "@/lib/i18n/UiMessage";
 import UserText from '@/lib/i18n/UserText';
@@ -76,6 +77,9 @@ type CaseRow = {
     shade: string | null;
 };
 type ScanRow = {
+    captured_by_org_id?: string;
+    client_request_id?: string|null;
+    metrics?: {unit?:string;unit_confirmed?:boolean}|null;
     id: string;
     scan_ref: string;
     patient_id: string;
@@ -457,10 +461,20 @@ export default function DesignStudioClient() {
         return [...scanSources, ...fileSources];
     }, [scans, attachments, intlLocale]);
     const activeSource = sources.find((item) => item.key === sourceKey) ?? null;
-    const referenceSources = useMemo(() => ({
-        upper: referenceKeys.upper === 'none' ? null : (sources.find(s => referenceKeys.upper ? s.key === referenceKeys.upper : s.source.arch === 'upper')?.source ?? null),
-        lower: referenceKeys.lower === 'none' ? null : (sources.find(s => referenceKeys.lower ? s.key === referenceKeys.lower : s.source.arch === 'lower')?.source ?? null),
-    }), [sources, referenceKeys.upper, referenceKeys.lower]);
+    const referenceSources = useMemo(() => {
+        function reference(arch:'upper'|'lower'){
+            const explicit=arch==='upper'?referenceKeys.upper:referenceKeys.lower;
+            if(explicit==='none')return null;
+            if(explicit)return sources.find(s=>s.key===explicit)?.source??null;
+            const pin=settings.scan_transfer?.[arch];
+            const possible=scans.filter(r=>r.case_id===selectedCase?.id && r.patient_id===selectedCase?.patient_id &&
+                r.storage_path && r.arch===arch && !isBite(r));
+            const row=possible.find(r=>'scan:'+r.id===sourceKey) ??
+                (pin ? possible.find(r=>r.id===pin.id && r.captured_at===pin.captured_at):possible[0]);
+            return row?sources.find(s=>s.scanId===row.id)?.source??null:null;
+        }
+        return {upper:reference('upper'),lower:reference('lower')};
+    }, [sources,scans,sourceKey,selectedCase?.id,selectedCase?.patient_id,settings.scan_transfer,referenceKeys.upper,referenceKeys.lower]);
     const displaySource = activeSource ? { ...activeSource.source, arch: referenceSources.upper?.path === activeSource.source.path && referenceSources.upper?.bucket === activeSource.source.bucket ? 'upper' : referenceSources.lower?.path === activeSource.source.path && referenceSources.lower?.bucket === activeSource.source.bucket ? 'lower' : activeSource.source.arch } : null;
     useEffect(() => {
         setBlockoutPreview(false);
@@ -669,7 +683,7 @@ export default function DesignStudioClient() {
         const [scanResult, attachmentResult, projectResult] = await Promise.all([
             supabase
                 .from("scan_sessions")
-                .select("id,scan_ref,patient_id,case_id,arch,captured_at,file_name,storage_bucket,storage_path,scanner_brand,scanner_model,scan_origin,scan_purpose")
+                .select("id,scan_ref,patient_id,case_id,arch,captured_at,file_name,storage_bucket,storage_path,scanner_brand,scanner_model,scan_origin,scan_purpose,captured_by_org_id,client_request_id,metrics")
                 .eq("patient_id", activeCase.patient_id)
                 .or(`case_id.eq.${activeCase.id},and(case_id.is.null,captured_by_org_id.eq.${activeCase.clinic_org_id}),captured_by_org_id.eq.${activeOrg.id}`)
                 .order("captured_at", { ascending: false }),
@@ -688,16 +702,14 @@ export default function DesignStudioClient() {
         }
         const scanRows = (scanResult.data ?? []) as ScanRow[];
         const fileRows = (attachmentResult.data ?? []) as Attachment[];
+        const incoming=new URLSearchParams(window.location.search);
+        const capture=requestedCadCase(incoming)===activeCase.id && incoming.getAll('capture').length===1 ? incoming.get('capture')??'' : '';
+        const transfer=scanTransfer(scanRows,capture,activeCase.id,activeCase.patient_id,activeOrg.id);
+        const preferredScan=primaryScan(scanRows,activeCase.id,activeCase.patient_id,workingJaw(activeCase.tooth_codes?.[0]),transfer);
         setScans(scanRows);
         setAttachments(fileRows);
         let nextProject = projectResult.data as Project | null;
         if (!nextProject) {
-            const preferredScan = scanRows.find((scan) => scan.case_id === activeCase.id &&
-                scan.storage_path &&
-                scan.scan_purpose === "master_model") ??
-                scanRows.find((scan) => scan.case_id === activeCase.id && scan.storage_path) ??
-                scanRows.find((scan) => scan.storage_path) ??
-                null;
             const result = await supabase
                 .from("design_projects")
                 .insert({
@@ -713,6 +725,7 @@ export default function DesignStudioClient() {
                 status: "working",
                 settings: {
                     ...DEFAULT_SETTINGS,
+                    ...(transfer?{scan_transfer:transfer}:{}),
                     job_setup: cadSetupFromCase(activeCase.tooth_codes, activeCase.case_type, activeCase.material, activeCase.clinical_notes),
                 },
                 margin_points: [],
@@ -738,6 +751,7 @@ export default function DesignStudioClient() {
             ...DEFAULT_SETTINGS,
             ...viewDefaults(nextProject.settings,workingJaw(activeCadUnit(normalizedJobSetup)?.tooth_code)),
             ...(nextProject.settings ?? {}),
+            ...(transfer?{scan_transfer:{...nextProject.settings?.scan_transfer,...transfer}}:{}),
             job_setup: normalizedJobSetup,
         });
         setSetupOpen(!normalizedJobSetup.complete);
@@ -745,20 +759,11 @@ export default function DesignStudioClient() {
         const initialMargin=nextProject.settings?.unit_margins?.[unitId]??(Array.isArray(nextProject.margin_points)?nextProject.margin_points:[]);
         setMarginPoints(initialMargin);
         setMeasurements(Array.isArray(nextProject.measurements) ? nextProject.measurements : []);
-        const preferredKey = nextProject.source_scan_id
-            ? `scan:${nextProject.source_scan_id}`
-            : scanRows.find((scan) => scan.case_id === activeCase.id &&
-                scan.storage_path &&
-                scan.scan_purpose === "master_model")
-                ? `scan:${scanRows.find((scan) => scan.case_id === activeCase.id &&
-                    scan.storage_path &&
-                    scan.scan_purpose === "master_model")!.id}`
-                : scanRows.find((scan) => scan.case_id === activeCase.id && scan.storage_path)
-                    ? `scan:${scanRows.find((scan) => scan.case_id === activeCase.id && scan.storage_path)!.id}`
-                    : fileRows.find((file) => /\.(stl|ply)$/i.test(file.file_name))
-                        ? `file:${fileRows.find((file) => /\.(stl|ply)$/i.test(file.file_name))!
-                            .id}`
-                        : "";
+        const fallbackFile=fileRows.find(file=>/\.(stl|ply)$/i.test(file.file_name) &&
+            !scanRows.some(s=>isBite(s)&&s.storage_bucket===file.storage_bucket&&s.storage_path===file.storage_path));
+        // A saved project must keep its selected source and revision, including when a new scan arrives.
+        const preferredKey=nextProject.source_scan_id ? 'scan:'+nextProject.source_scan_id :
+            preferredScan ? 'scan:'+preferredScan.id : fallbackFile?'file:'+fallbackFile.id:'';
         setSourceKey(preferredKey);
         const { data: versionData } = await supabase
             .from("design_versions")

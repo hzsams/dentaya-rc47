@@ -77,6 +77,7 @@ export type CadSettings = CadColorSettings & Partial<CadInspectionSettings> & {
     minimum_thickness_mm: number;
     smoothing: number;
     opacity: number;
+    scan_transfer?: import('@/lib/scan-transfer').ScanTransfer;
     reference_upper_key?: string;
     reference_lower_key?: string;
     show_upper?: boolean;
