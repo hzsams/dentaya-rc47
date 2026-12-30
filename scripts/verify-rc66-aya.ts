@@ -13,9 +13,16 @@ assert.ok(!prompt.includes('SECRET')&&!prompt.includes('NAME.stl')&&prompt.inclu
 assert.equal(scanAdvice('Dosya kaydedildi.'),'');
 assert.equal(scanAdvice('I saved your file.'),'');
 assert.equal(scanAdvice('Tel kafesi açtım.'),'');
-console.log('PASS SCAN explicit action, no write, stale, quality and identity controls');
+
 
 assert.ok(scanStatusQuery('Hangi çene etkin ve dosya kaydedildi mi?'));
 assert.match(scanStatusText({...facts,arch:'lower',confirmed:true},'tr'),/Alt çene .*Dosya kaydedilmedi.*birimi doğrulandı/);
 assert.match(scanStatusText({...facts,saving:true},'tr'),/Kayıt sürüyor/);
 assert.equal(scanAction('Milimetre birimi doğrulandı mı?',facts),null);
+
+for(const claim of ['Kayıt başarılı.', 'Milimetre birimi doğrulandı.', 'Tarama silindi.',
+  'TARAMA YÜKLENDİ', 'Save successful.', 'The unit is verified.', 'Silindi.']) {
+  assert.equal(scanAdvice(claim),'',claim);
+}
+assert.equal(scanAdvice('Geometriyi kontrol edin.'),'Geometriyi kontrol edin.');
+console.log('PASS SCAN explicit action, no write, stale, quality and identity controls');

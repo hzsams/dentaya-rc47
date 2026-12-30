@@ -60,6 +60,8 @@ export function scanAction(question:string,s:ScanFacts):ScanAction|null {
 // Local inference supplies advice only. No model-produced command, id or completion
 // can enter the dispatcher. Conservatively discard unsupported execution claims.
 export function scanAdvice(text:string){
-  if(/\b(?:saved|confirmed|performed|approved|opened|completed|executed|uploaded|applied|deleted|switched)\b|kayded|kaydett|uygulad|uygulan[dı]|yapt[ıi]|açt[ıi]|onayla(?:d|n)|yükled|çalıştırd|geçtim|tamamla(?:d|n)/iu.test(text))return '';
+  const plain=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+  if(/\b(?:saved|confirmed|verified|performed|approved|opened|completed|executed|uploaded|applied|deleted|switched|successful|success|succeeded|done)\b/.test(plain))return '';
+  if(/basarili|kayded|kaydett|uygulad|uygulandi|yapti|yapildi|acti|acildi|onayla(?:d|n)|yukled|yuklendi|calistird|gectim|gecildi|tamamla(?:d|n)|dogrula(?:d|n)|silindi|sildim|aktarildi|aktardim/.test(plain))return '';
   return text.trim().slice(0,1600);
 }

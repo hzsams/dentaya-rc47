@@ -7,7 +7,7 @@ import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { useTranslation } from '@/lib/i18n';
-import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import Link from "@/lib/i18n/UiLink";
 import { useRouter, useSearchParams, } from "next/navigation";
 import { dentayaError } from "@/lib/dentaya-errors";
@@ -75,15 +75,6 @@ export default function ScanStudioClient() {
     const [savedStages, setSavedStages] = useState<Partial<Record<ScanArch, boolean>>>({});
     const [committedScans,setCommittedScans]=useState<Partial<Record<ScanArch,string>>>({});
     const intakeScope=[userId,org?.id,patientId,caseId].join('|');
-    const lastScope=useRef(intakeScope);
-    useEffect(()=>{
-        if(lastScope.current===intakeScope) return;
-        lastScope.current=intakeScope;
-        setCommittedScans({});
-        setSavedStages({});
-        scanRequests.current={};
-        setDrafts(previous=>Object.fromEntries(Object.entries(previous).map(([slot,d])=>[slot,d?{...d,confirmed:false}:undefined])));
-    },[intakeScope]);
     const [dialog, setDialog] = useState<"record" | "mesh" | null>(null);
     const [frame, setFrame] = useState<{view: ScanDirection}>({view: 'iso'});
     const [wireframe, setWireframe] = useState(false);
@@ -109,6 +100,36 @@ export default function ScanStudioClient() {
     const patientCases = useMemo(() => cases.filter((item) => item.patient_id ===
         patientId), [cases, patientId]);
     const selectedCase = useMemo(() => cases.find((item) => item.id === caseId) ?? null, [cases, caseId]);
+    const lastScope = useRef(intakeScope);
+    const caseMatches = !caseId || selectedCase?.patient_id === patientId;
+
+    // Neither a previous patient's files nor their metadata may be reused by
+    // a new case, even if the user re-confirms the units. Invalidate before paint.
+    useLayoutEffect(() => {
+        if (lastScope.current === intakeScope) return;
+        lastScope.current = intakeScope;
+        scanRequests.current = {};
+        setCommittedScans({});
+        setSavedStages({});
+        setDrafts({});
+        setNotes("");
+        setShade("");
+        setCompleteness("");
+        setWireframe(false);
+        setFrame({view: "iso"});
+        if (patientId) setMessage("");
+    }, [intakeScope, patientId]);
+
+    function changeSubject(nextPatient: string, nextCase: string) {
+        if (saving || saveLock.current || (nextPatient === patientId && nextCase === caseId)) return;
+        const pending = Object.values(drafts).some(Boolean) || notes.trim() || shade.trim() || completeness.trim();
+        if (pending && !window.confirm(locale === "tr"
+            ? "Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?"
+            : "Changing patient or case clears unsaved scans and notes from this screen. Continue?")) return;
+        setPatientId(nextPatient);
+        setCaseId(nextCase);
+    }
+
     useEffect(() => {
         let active = true;
         async function initialize() {
@@ -186,8 +207,7 @@ export default function ScanStudioClient() {
                 setPatients(patientRows);
                 setCases(caseRows);
                 setPatientId(nextPatient);
-                setCaseId(requestedCaseRow
-                    ?.id ?? "");
+                setCaseId(requestedCaseRow?.patient_id === nextPatient ? requestedCaseRow.id : "");
                 setPurpose("intraoral");
             }
             else {
@@ -298,7 +318,7 @@ export default function ScanStudioClient() {
         setMessage("");
     }
     async function saveScan() {
-        if (!canRecord || !org || org.org_type === "courier") {
+        if (!canRecord || !caseMatches || !org || org.org_type === "courier") {
             return;
         }
         if (!patientId) {
@@ -547,7 +567,7 @@ export default function ScanStudioClient() {
     const formatted = (value: number) => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(value);
     const stageIndex = stages.findIndex(stage => stage.id === arch);
     const nextStage = stageIndex >= 0 ? stages[stageIndex + 1] : undefined;
-    const readyToSave = Boolean(canRecord && file && stats && stats.intakeStatus !== "reject" && unitsConfirmed && patientId && (!isLab || caseId));
+    const readyToSave = Boolean(canRecord && caseMatches && file && stats && stats.intakeStatus !== "reject" && unitsConfirmed && patientId && (!isLab || caseId));
     const subject = isLab ? selectedCase?.case_number : patients.find(patient => patient.id === patientId)?.external_ref;
     const register = () => setDialog("record");
     const views: [ScanDirection, string][] = [
@@ -698,10 +718,15 @@ export default function ScanStudioClient() {
                     <UiNode as="li" key={index}><UserText>{warning}</UserText></UiNode>)}</UiNode>}
             </UiNode>}
             {dialog === "record" && <UiNode as="div" className="scan-dialog-content">
-                {isClinic && <Field label="Hasta"><UiNode as="select" value={patientId} onChange={event => setPatientId(event.target.value)}>
+                {isClinic && <Field label="Hasta"><UiNode as="select" value={patientId} disabled={saving} onChange={event => changeSubject(event.target.value, "")}>
                     {patients.map(patient => <UiNode as="option" key={patient.id} value={patient.id}><UserText>{`${patient.first_name} ${patient.last_name}${patient.external_ref ? ` · ${patient.external_ref}` : ""}`}</UserText></UiNode>)}
                 </UiNode></Field>}
-                <Field label={isLab ? "Laboratuvar vakası" : "Vaka bağlantısı"}><UiNode as="select" value={caseId} onChange={event => setCaseId(event.target.value)}>
+                <Field label={isLab ? "Laboratuvar vakası" : "Vaka bağlantısı"}><UiNode as="select" value={caseId} disabled={saving} onChange={event => {
+                    const nextId = event.target.value;
+                    const next = (isLab ? cases : patientCases).find(item => item.id === nextId);
+                    if (next) changeSubject(next.patient_id, next.id);
+                    else if (isClinic && !nextId) changeSubject(patientId, "");
+                }}>
                     {isClinic && <UiNode as="option" value="">Vakasız takip taraması</UiNode>}
                     {(isLab ? cases : patientCases).map(item => <UiNode as="option" key={item.id} value={item.id}><UserText>{`${item.case_number} · ${item.title}`}</UserText></UiNode>)}
                 </UiNode></Field>
