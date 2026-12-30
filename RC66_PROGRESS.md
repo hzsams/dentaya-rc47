@@ -1,0 +1,14 @@
+# DentAYA RC66 çalışma kaydı
+
+Kullanıcının doğrudan ilettiği 0–12 sırası geçerlidir. Ana dal ve kurulu ürün değiştirilmez. Başlangıç `12b4f36f90c195e54424da493b06f1395b22400a` = RC65 `6df8749` + vaka oluşturmadaki 3B anatomik görünümler. Geliştirme dalı `codex/rc66-desktop`. Diş Tanımı önizlemesi bağımsız kalır.
+
+## Tekrar başlatma
+`git status -sb`, `git log -5 --oneline` ve aşağıdaki son kaydı kontrol et. Çalışma kopyasındaki yeni işleri koru. Önceki aşamada kalan hatayı doğrula. Her aşamada uygulamayı çalıştır, ilgili testi tekrar et ve kaydet. Başlangıç verileri /workspace/evidence/rc66-input ve /workspace/evidence/rc66-scenes/before. Yenileri ayrı dizine yaz. Yerel sunucu 127.0.0.1:3078, sadece yalıtılmış örnek veriler 127.0.0.1:54321. Gerçek hesap, Windows ve klinik doğrulamasını ayrı raporla.
+
+## Aşamalar
+0 mimari ve temel ölçümler → 1 masaüstü kabuğu → 2 yüzey ve tipografi → 3 araç panelleri → 4 kamera → 5 ışık ve materyal → 6 CAD → 7 geometri → 8 SCAN → 9 aktarım → 10 yerel AYA → 11 performans ve kurtarma → 12 son kabul ve karşılaştırma.
+
+### 0 · Başlangıç
+- Electron ana süreç ve izinli IPC, Next.js/React çalışma alanı, WorkspaceChrome ve tema değişkenleri. CAD ve SCAN tam ekran bağımsız modüller. Three.js WebGL2 kullanılıyor. DesignStudioClient proje ve kayıt durumunu, DesignViewport sahne ile fırçayı yönetiyor. SCAN dosya bazında kalite ve milimetre onayı tutuyor. Yerel AYA CAD araçları kapsam ve anlık durum doğrulamasıyla çalışıyor.
+- RC65 ve vaka dalı uzak uçları doğrulandı. 3166 kaynak dosyası başlangıç denetiminden geçti. Aynı commit için 57 önceki tarayıcı kontrolü ve 25 PNG korundu. Yeni koşuda Hastalar, beş seçili diş, gezinme panelini daraltma ve açma doğrulandı (Chromium, örnek hesap).
+- Riskler: etkisiz fırça darbesinde geçmiş kaybı, farklı vakadan tarama seçimi ve kodlama/açma bütçesi farkı. Üretim veritabanı kullanılmıyor.
