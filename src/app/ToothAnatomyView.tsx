@@ -20,6 +20,7 @@ type Props = {
     onTooth: (code: string) => void;
     onLink: (a: string, b: string) => void;
     disabled: boolean;
+    preview?: boolean;
 };
 type Tooth = {
     group: THREE.Group;
@@ -121,7 +122,7 @@ export default function ToothAnatomyView(props: Props) {
         resize();
         const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
         const click = (e: PointerEvent) => {
-            if (live.current.disabled)
+            if (live.current.disabled || live.current.preview)
                 return;
             const rect = renderer.domElement.getBoundingClientRect();
             pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
@@ -167,7 +168,9 @@ export default function ToothAnatomyView(props: Props) {
             const style = toothSurface(live.current.appearance);
             renderer.setClearColor(style.background, 1);
             renderer.toneMappingExposure = style.exposure;
-            const h = THREE.MathUtils.lerp(Math.max(48, frontWidth * height / width + 8), archDepth + 29, progress);
+            // Extra clearance for the larger FDI labels in the narrow read-only pane.
+            const archHeight = archDepth + (live.current.preview ? 34 : 29);
+            const h = THREE.MathUtils.lerp(Math.max(48, frontWidth * height / width + 8), archHeight, progress);
             camera.left = -h * width / height;
             camera.right = h * width / height;
             camera.top = h;
@@ -247,7 +250,7 @@ export default function ToothAnatomyView(props: Props) {
         };
     }, []);
     const { points, width, height } = screen, linkedCodes = new Set(props.plan.links.flatMap(l => l.split('-')));
-    const pairs = [UPPER_TEETH, LOWER_TEETH].flatMap(row => row.slice(0, -1).map((a, i) => [a, row[i + 1]])).filter(([a, b]) => props.selected.includes(a) && props.selected.includes(b));
+    const pairs = props.preview ? [] : [UPPER_TEETH, LOWER_TEETH].flatMap(row => row.slice(0, -1).map((a, i) => [a, row[i + 1]])).filter(([a, b]) => props.selected.includes(a) && props.selected.includes(b));
     return <UiNode as="div" className={`anatomy-stage ${props.view === 'occlusal' ? 'is-occlusal' : ''}`} ref={host}>
   <UiNode as="div" className="anatomy-side anatomy-side--right" translateChildren={false}>R<UiNode as="span">Hasta sağı</UiNode></UiNode><UiNode as="div" className="anatomy-side anatomy-side--left" translateChildren={false}>L<UiNode as="span">Hasta solu</UiNode></UiNode>
   <UiNode as="svg" className="anatomy-overlay" viewBox={`0 0 ${width} ${height}`} aria-label="Diş numarası hizaları ve köprü bağlantıları"><defs><UiNode as="pattern" id={patternId} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#448fc9"/><rect x="6" width="6" height="12" fill="#efc461"/></UiNode></defs>
@@ -267,9 +270,10 @@ export default function ToothAnatomyView(props: Props) {
                 }} uiMessages={{ "aria-label": { source: "{0}\u2013{1}: {2}", values: [a, b, linked ? 'Köprüyü ayır' : 'Köprü kur'], userValues: [] } }}><UiNode as="title">{<UiMessage source="{0}–{1}: {2}" values={[a, b, linked ? 'Köprüyü ayır' : 'Köprü kur']} userValues={[]}/>}</UiNode><path className="bridge-band-hit" d={path}/><path className="bridge-band-visible" d={path} stroke={linked ? `url(#${patternId})` : '#98acbd'} strokeDasharray={linked ? undefined : '3 4'}/></UiNode>;
         })}
   </UiNode>
-  {ALL_TEETH.map(code => <UiNode as="button" key={code} data-tooth={code} className={`anatomy-number ${props.selected.includes(code) ? 'is-selected' : ''} ${linkedCodes.has(code) ? 'is-bridge' : ''}`} style={points[code] ? { left: points[code].x, top: points[code].y } : { visibility: 'hidden' }} type="button" disabled={props.disabled} aria-label={fdiToothLabel(code) + (linkedCodes.has(code) ? ' · Köprü üyesi' : '')} aria-pressed={props.selected.includes(code)} onClick={() => props.onTooth(code)}>{code}</UiNode>)}
+  {ALL_TEETH.map(code => <UiNode as="button" key={code} data-tooth={code} className={`anatomy-number ${props.selected.includes(code) ? 'is-selected' : ''} ${linkedCodes.has(code) ? 'is-bridge' : ''}`} style={points[code] ? { left: points[code].x, top: points[code].y } : { visibility: 'hidden' }} type="button" disabled={props.disabled || props.preview} aria-label={fdiToothLabel(code) + (linkedCodes.has(code) ? ' · Köprü üyesi' : '')} aria-pressed={props.selected.includes(code)} onClick={() => props.onTooth(code)}>{code}</UiNode>)}
   {loading && <UiNode as="div" className="anatomy-loading" role="status">Diş modelleri hazırlanıyor…</UiNode>}
-  {failure && <UiNode as="div" className="anatomy-fallback"><UiNode as="p">{failure}</UiNode>{ALL_TEETH.map(c => <UiNode as="button" key={c} onClick={() => props.onTooth(c)} disabled={props.disabled}>{c}</UiNode>)}</UiNode>}
+  {failure && props.preview && <UiNode as="div" className="anatomy-loading" role="status" translateChildren={false}><UiMessage source="Seçilen FDI: {0}" values={[props.selected.join(', ')]} userValues={[]}/></UiNode>}
+  {failure && !props.preview && <UiNode as="div" className="anatomy-fallback"><UiNode as="p">{failure}</UiNode>{ALL_TEETH.map(c => <UiNode as="button" key={c} onClick={() => props.onTooth(c)} disabled={props.disabled}>{c}</UiNode>)}</UiNode>}
   <UiNode as="a" className="anatomy-source" href="/tooth-anatomy/ATTRIBUTION.txt" target="_blank" rel="noreferrer">Anatomik referans · 20 yaş dişleri temsili</UiNode><UiNode as="span" className="anatomy-view-label" translateChildren={false}>{uiText(TOOTH_VIEWS.find(v => v.id === props.view)?.name ?? '').toLocaleUpperCase(intlLocale())} · {uiText('GÖRÜNÜM')}</UiNode>
  </UiNode>;
 }

@@ -58,7 +58,7 @@
   font:inherit;
 }
 .case-register .case-toolbar input { width:min(100%, 390px) }
-.case-register-table { flex:1; min-width:0; overflow:auto; max-height:calc(100dvh - 172px) }
+.case-register-table { flex:1; min-width:0; overflow:auto; max-height:calc(100dvh - 196px) }
 .case-register-table table { width:100%; min-width:790px; border-collapse:collapse; text-align:start }
 .case-register-table :is(th,td) {
   padding:5px 10px;
@@ -119,4 +119,33 @@
 @media(max-width:720px) {
   .case-register-actions { margin-inline-start:0 }
   .case-register .case-modal-grid { grid-template-columns:minmax(0,1fr) !important }
+}
+
+.case-register-body { display:flex; flex:1; min-width:0; }
+.case-register-table .case-row { cursor:pointer }
+.case-register-table .case-row[data-selected=true] { background:var(--dy-accent-soft) }
+.case-register-table .case-row[data-selected=true] > td:first-child { border-inline-start:3px solid var(--dy-accent) }
+.case-tooth-select {
+  padding:3px 0; border:0; background:none; color:inherit; font:inherit;
+  font-variant-numeric:tabular-nums; direction:ltr; text-align:start; min-width:48px;
+  font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer;
+}
+.case-arch {
+  width:clamp(265px,21vw,366px); padding:10px 14px; max-height:calc(100dvh - 196px);
+  overflow:auto; border-inline-start:1px solid var(--dy-border);
+  background:var(--dy-surface2); overflow-wrap:anywhere;
+}
+.case-arch h2 { margin:0; font-size:1.12em; font-weight:650 }
+.case-arch p { margin:3px 0 }
+.case-arch .case-arch-codes { font-weight:600; padding-block-start:6px; font-variant-numeric:tabular-nums }
+@media(max-width:1120px) {
+  .case-register-body { flex-direction:column }
+  .case-register-body .case-register-table { flex:auto; max-height:48dvh }
+  .case-arch { width:100%; border-inline-start:0; border-top:1px solid var(--dy-border); max-height:none }
+}
+@media(min-width:1121px) and (max-width:1550px) {
+  .case-register-table :is(th,td) { padding-inline:5px }
+  .case-register-table td:first-child { min-width:124px; width:16% }
+  .case-register-open { padding-inline:6px }
+  .case-register-table th { white-space:normal }
 }

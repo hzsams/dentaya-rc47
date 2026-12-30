@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import { getActiveMembership } from "@/lib/workspace-membership";
+import FdiArchPreview from '@/app/FdiArchPreview';
 import UiNode from '@/lib/i18n/UiNode';
 import UiLink from '@/lib/i18n/UiLink';
 import UserText from '@/lib/i18n/UserText';
@@ -156,6 +157,7 @@ export default function LaboratoryWorkspacePage(){
     ]).map(([label,value]) => <UiNode as="div" key={label} translateChildren={false}>
      <UiNode as="dt">{label}</UiNode><UiNode as="dd"><UserText>{value || '—'}</UserText></UiNode>
     </UiNode>)}</UiNode>
+    <FdiArchPreview codes={selected.tooth_codes}/>
     <UiLink className="desktop-home-button" href={'/cases/'+encodeURIComponent(selected.id)} translateChildren={false}>{labels.open}</UiLink>
    </UiNode>}
   </UiNode>

@@ -2,6 +2,7 @@
 
 import { tableRowNavigation } from '@/lib/table-row-navigation';
 import { useState } from 'react';
+import FdiArchPreview from '@/app/FdiArchPreview';
 import UiNode from '@/lib/i18n/UiNode';
 import Link from '@/lib/i18n/UiLink';
 import UserText from '@/lib/i18n/UserText';
@@ -93,6 +94,7 @@ export default function AcademicHome() {
                     {selected.teeth.length > 0 && <UiNode as="div" className="academic-teeth" translateChildren={false}>
                         {format.tooth} {selected.teeth.map(tooth => <UiNode as="span" key={tooth}>{tooth}</UiNode>)}
                     </UiNode>}
+                    <FdiArchPreview codes={selected.teeth}/>
                     <UiNode as="p" translateChildren={false}>{t(selected.description)}</UiNode>
                     <UiNode as="h3">{labels.check}</UiNode>
                     <UiNode as="ol" translateChildren={false}>{selected.checks.map(check =>

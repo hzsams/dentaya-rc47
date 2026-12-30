@@ -5,10 +5,13 @@ import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
 import { canManageClinicRecords } from "../../../electron/workspace-policy.cjs";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
+import UiMessage from "@/lib/i18n/UiMessage";
 import UserText from "@/lib/i18n/UserText";
+import FdiArchPreview from '@/app/FdiArchPreview';
 import UiNode from "@/lib/i18n/UiNode";
 import { getLocale, useTranslation } from '@/lib/i18n';
 import { workflowText } from '@/lib/i18n/workflow-safety';
+import { tableRowNavigation } from '@/lib/table-row-navigation';
 import ToothChart from "@/app/ToothChart";
 import { EMPTY_TOOTH_PLAN, writeToothPlan, type ToothPlan } from "@/lib/tooth-plan";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, } from "react";
@@ -107,6 +110,7 @@ export default function CasesPage() {
     const [labs, setLabs] = useState<Lab[]>([]);
     const [labQuotes, setLabQuotes] = useState<LabQuoteMini[]>([]);
     const [clinicFinances, setClinicFinances] = useState<ClinicFinanceMini[]>([]);
+    const [previewId, setPreviewId] = useState<string>();
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState<"all" | CaseStatus>("all");
     const [message, setMessage] = useState("");
@@ -513,6 +517,7 @@ export default function CasesPage() {
         patientMap,
         labMap,
     ]);
+    const preview = filteredCases.find(item => item.id === previewId) ?? filteredCases[0];
     const activeCount = cases.filter((item) => ![
         "delivered",
         "cancelled",
@@ -568,6 +573,7 @@ export default function CasesPage() {
             </UiNode>
         </UiNode>
 
+        <UiNode as="div" className="case-register-body">
         <UiNode as="section" aria-label="Vakalar" className="case-register-table">
             <UiNode as="table">
                 <UiNode as="thead"><UiNode as="tr">
@@ -581,13 +587,14 @@ export default function CasesPage() {
                     <UiNode as="th" scope="col">Son güncelleme</UiNode>
                     <UiNode as="th" scope="col">{isClinic ? "Hasta & Lab Fiyatı" : "Lab fiyatı"}</UiNode>
                 </UiNode></UiNode>
-                <UiNode as="tbody">{filteredCases.map(item => {
+                <UiNode as="tbody">{filteredCases.map((item, index) => {
                     const patient = isClinic ? patientMap.get(item.patient_id) || item.patient_reference : item.patient_reference;
                     const lab = item.lab_org_id ? labMap.get(item.lab_org_id) : null;
                     const finance = financeMap.get(item.id);
                     const quote = quoteMap.get(item.id);
                     return (
-                        <UiNode as="tr" key={item.id} className="case-row">
+                        <UiNode as="tr" key={item.id} className="case-row" data-selected={preview?.id === item.id}
+                            onClick={() => setPreviewId(item.id)}>
                             <UiNode as="td">
                                 <Link href={`/cases/${item.id}`} className="case-register-open">
                                     <UiNode as="strong"><UserText>{item.case_number}</UserText></UiNode>
@@ -595,7 +602,13 @@ export default function CasesPage() {
                                 </Link>
                             </UiNode>
                             <UiNode as="td"><UserText>{patient}</UserText></UiNode>
-                            <UiNode as="td">{item.tooth_codes.join(", ") || "—"}</UiNode>
+                            <UiNode as="td">
+                                <UiNode as="button" className="case-tooth-select" type="button" translateChildren={false}
+                                    aria-controls="case-arch" aria-pressed={preview?.id === item.id}
+                                    {...tableRowNavigation(filteredCases, index, preview?.id, setPreviewId)}>
+                                    {item.tooth_codes.join(", ") || "—"}
+                                </UiNode>
+                            </UiNode>
                             <UiNode as="td"><UserText>{item.material ?? "—"}</UserText></UiNode>
                             {isClinic && <UiNode as="td">{lab ? <UserText>{lab}</UserText> : uiText("Atanmadı")}</UiNode>}
                             <UiNode as="td"><UiNode as="span" className="case-register-state" data-status={item.status}>{uiText(statusLabel(item.status))}</UiNode></UiNode>
@@ -612,6 +625,14 @@ export default function CasesPage() {
             {!filteredCases.length && <UiNode as="div" className="case-register-empty" role="status">
                 {cases.length ? "Sonuç bulunamadı." : isClinic ? "Henüz vaka oluşturulmadı" : "Henüz gelen vaka yok"}
             </UiNode>}
+        </UiNode>
+
+        {preview && <UiNode as="aside" id="case-arch" className="case-arch" aria-labelledby="case-arch-title">
+            <UiNode as="h2" id="case-arch-title"><UserText>{preview.case_number}</UserText></UiNode>
+            <UiNode as="p"><UserText>{isClinic ? patientMap.get(preview.patient_id) || preview.patient_reference : preview.patient_reference}</UserText></UiNode>
+            <UiNode as="p" className="case-arch-codes" translateChildren={false} dir="ltr"><UiMessage source="Seçilen FDI: {0}" values={[preview.tooth_codes.join(', ') || '—']} userValues={[]}/></UiNode>
+            <FdiArchPreview codes={preview.tooth_codes}/>
+        </UiNode>}
         </UiNode>
 
         <UiNode as="footer" className="case-register-status">

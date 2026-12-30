@@ -139,3 +139,8 @@
   .laboratory-workspace .lab-queue-navigation .desktop-lab-navigation { display:flex; flex-wrap:wrap; padding-inline:6px }
   .lab-queue-details { grid-column:auto }
 }
+@media (min-width:1150px) {
+  .laboratory-workspace .lab-queue-workbench:has(.lab-queue-details) {
+    grid-template-columns:minmax(140px,12%) minmax(0,1fr) clamp(248px,19%,356px);
+  }
+}

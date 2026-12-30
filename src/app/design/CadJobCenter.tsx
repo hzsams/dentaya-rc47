@@ -3,6 +3,7 @@
 import { tableRowNavigation } from '@/lib/table-row-navigation';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from '@/lib/i18n/UiLink';
+import FdiArchPreview from '@/app/FdiArchPreview';
 import UiNode from '@/lib/i18n/UiNode';
 import UserText from '@/lib/i18n/UserText';
 import { useTranslation } from '@/lib/i18n';
@@ -219,6 +220,7 @@ function JobRegister({ laboratoryId }: { laboratoryId: string }) {
                         <UiNode as="div"><UiNode as="dt">Termin</UiNode><UiNode as="dd">{dueLabel(selected.due_date, intlLocale())}</UiNode></UiNode>
                         {selectedProject && <UiNode as="div"><UiNode as="dt">Son güncelleme</UiNode><UiNode as="dd">{dateFormatter.format(new Date(selectedProject.updated_at))}</UiNode></UiNode>}
                     </UiNode>
+                    <FdiArchPreview codes={selected.tooth_codes}/>
                     <Link className="cad-job-open" href={`/design?case=${encodeURIComponent(selected.id)}`} onClick={openInDesktop} prefetch={false}>
                         <DentayaIcon name="design" size={16}/>{t(selectedProject ? 'Tasarımı aç' : 'Tasarıma başla')}
                     </Link>

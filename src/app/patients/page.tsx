@@ -3,13 +3,14 @@ import { tableRowNavigation } from '@/lib/table-row-navigation';
 import { useRecordDialog } from "@/lib/use-record-dialog";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
-import { canManageClinicRecords } from "../../../electron/workspace-policy.cjs";
+import { canAccessWorkspaceRoute, canManageClinicRecords } from "../../../electron/workspace-policy.cjs";
 import LoadingExperience from '@/app/loading-play/LoadingExperience';
 import UserText from "@/lib/i18n/UserText";
 import UiNode from "@/lib/i18n/UiNode";
 import { getLocale, useTranslation } from '@/lib/i18n';
 import { workflowText } from '@/lib/i18n/workflow-safety';
 import ToothChart from "@/app/ToothChart";
+import FdiArchPreview from "@/app/FdiArchPreview";
 import { EMPTY_TOOTH_PLAN, writeToothPlan, type ToothPlan } from "@/lib/tooth-plan";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, } from "react";
 import Link from "@/lib/i18n/UiLink";
@@ -93,7 +94,7 @@ export default function PatientsPage() {
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState<User | null>(null);
     const [org, setOrg] = useState<Organization | null>(null);
-    const { workspace } = useWorkspaceSession();
+    const { workspace, userId } = useWorkspaceSession();
     const canEdit = Boolean(org && workspace?.id === org.id && canManageClinicRecords(workspace)
         && canManageClinicRecords({type: org.org_type, role: org.role}));
     const [patients, setPatients] = useState<Patient[]>([]);
@@ -488,6 +489,11 @@ export default function PatientsPage() {
             {canEdit && <><Link href={`/scan-studio?patient=${selected.id}`} className="patient-command">Yeni Tarama</Link>
             <UiNode as="button" type="button" onClick={() => openCase(selected)} className="patient-command"><DentayaIcon name="case" size={15}/>Vaka Aç</UiNode></>}
           </UiNode>
+          {user && userId === user.id && workspace?.userId === user.id && workspace.id === org.id &&
+            workspace.type === "clinic" && canAccessWorkspaceRoute(workspace, "/cases") &&
+            selected.demo_mode === org.demo_mode &&
+            <PatientCaseTeeth key={`${user.id}:${org.id}:${org.demo_mode}:${selected.id}`}
+              clinicId={org.id} patientId={selected.id} demo={org.demo_mode}/>}
         </UiNode>}
       </UiNode>
     </UiNode>
@@ -555,6 +561,55 @@ export default function PatientsPage() {
     </UiNode>}
   </UiNode>;
 }
+type ToothCase = { id: string; case_number: string; tooth_codes: string[] };
+
+// A patient's cases are separate plans. Never combine teeth across visits.
+function PatientCaseTeeth({clinicId, patientId, demo}: {clinicId: string; patientId: string; demo: boolean}) {
+    const [rows, setRows] = useState<ToothCase[] | null>(null);
+    const [choice, setChoice] = useState("");
+    const [failed, setFailed] = useState(false);
+    const [retry, setRetry] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        async function load() {
+            const { data, error } = await supabase.from("cases")
+                .select("id,case_number,clinic_org_id,patient_id,demo_mode,tooth_codes")
+                .eq("clinic_org_id", clinicId).eq("patient_id", patientId).eq("demo_mode", demo)
+                .order("updated_at", { ascending: false }).order("id")
+                .abortSignal(controller.signal);
+            if (controller.signal.aborted) return;
+            if (error) { setFailed(true); return; }
+            setRows((data ?? []).filter(row => row.patient_id === patientId &&
+                row.clinic_org_id === clinicId && row.demo_mode === demo && Array.isArray(row.tooth_codes)));
+        }
+        void load();
+        return () => controller.abort();
+    }, [clinicId, patientId, demo, retry]);
+    if (failed) return <UiNode as="div" className="patient-case-teeth" role="status">
+        <UiNode as="span">Vaka bilgisi yüklenemedi.</UiNode>
+        <UiNode as="button" type="button" className="patient-command"
+            onClick={() => { setFailed(false); setRetry(value => value + 1); }}>Tekrar dene</UiNode>
+    </UiNode>;
+    if (!rows) return <UiNode as="p" role="status" className="patient-case-teeth">Vakalar yükleniyor...</UiNode>;
+    const current = rows.find(row => row.id === choice) ?? rows[0];
+    if (!current) return null;
+    return <UiNode as="section" className="patient-case-teeth">
+        <UiNode as="div" className="patient-case-selector">
+            <UiNode as="span">Vaka</UiNode>
+            {rows.length > 1 ?
+                <UiNode as="select" aria-label="Vaka" translateChildren={false} value={current.id}
+                    onChange={event => setChoice(event.currentTarget.value)}>
+                    {rows.map(row => <UiNode as="option" key={row.id} value={row.id} translateChildren={false}>{row.case_number}</UiNode>)}
+                </UiNode> :
+                <UiNode as="strong"><UserText>{current.case_number}</UserText></UiNode>}
+        </UiNode>
+        <UiNode as="div" dir="ltr" translateChildren={false}>
+            <UserText>{`FDI · ${current.tooth_codes.join(", ") || "—"}`}</UserText>
+        </UiNode>
+        {current.tooth_codes.length > 0 && <FdiArchPreview codes={current.tooth_codes}/>}
+    </UiNode>;
+}
+
 function Field({ label, children, wide = false }: {
     label: string;
     children: React.ReactNode;

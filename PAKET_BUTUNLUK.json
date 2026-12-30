@@ -1,12 +1,12 @@
 {
   "release": "1.0.0-rc.65",
-  "status": "development-candidate-desktop-cad",
-  "date": "2026-12-29",
-  "baseRelease": "1.0.0-rc.64",
-  "baseCommit": "4519eea682cdaacf66ae632e66ea039ccede5585",
-  "branch": "codex/rc65-masaustu-cad",
-  "handoff": "HANDOFF_RC65.md",
-  "windowsBuildEvidence": "Use the exact-commit Windows build receipt, clean install smoke and installer checksum from the branch workflow",
+  "status": "development-case-anatomy-preview",
+  "date": "2026-12-30",
+  "baseRelease": "1.0.0-rc.65",
+  "baseCommit": "6df874914f60ea9286c9654a9cf183d65f7306c9",
+  "branch": "codex/vaka-dis-semasi",
+  "handoff": "DEVIR_3B_VAKA.md",
+  "windowsBuildEvidence": "Development source only. No Windows installer built for this branch.",
   "liveOrganizationBackendVerified": false,
   "nativeModelSemanticAccepted": false,
   "modelWeightsIncluded": false,
@@ -178,6 +178,11 @@
       "path": "DENTAYA_GUNCELLE_DERLE.cmd",
       "size": 4501,
       "sha256": "abad9c2414af42c27f2d87797d0d585d36afefee2030f7547653cc2dd82795ac"
+    },
+    {
+      "path": "DEVIR_3B_VAKA.md",
+      "size": 2229,
+      "sha256": "f4d0ca151a1b13bc29ef650e150eb0ad7ccc7a64c21f0ff5fdb8298e0590d68f"
     },
     {
       "path": "DEVIR_DURUMU.json",
@@ -8945,6 +8950,11 @@
       "sha256": "e2c3a7b2bcb002071b5d493732f7840d3deef174f02f3f549a7e88c9de53a162"
     },
     {
+      "path": "src/app/FdiArchPreview.tsx",
+      "size": 1891,
+      "sha256": "fae40311388125fdbd35eaaf2b8c4282de85f16e72647b084c0b1b61c462be9b"
+    },
+    {
       "path": "src/app/HomeClient.tsx",
       "size": 10883,
       "sha256": "4b3f17e92b895336116e99e7549061cc109587e6780c63375decf37ec3c4fc3a"
@@ -9026,8 +9036,8 @@
     },
     {
       "path": "src/app/ToothAnatomyView.tsx",
-      "size": 18870,
-      "sha256": "88d04de460ad5884f0b7cfe30eece6b4c7ef4da4722d16558b7dd4e90a8d18db"
+      "size": 19352,
+      "sha256": "5e172afc8f7ce22065d66cc98bb7050d38ef3d57f7e18d183b1526da07197ea2"
     },
     {
       "path": "src/app/ToothAppearanceSettings.tsx",
@@ -9061,8 +9071,8 @@
     },
     {
       "path": "src/app/academic/page.tsx",
-      "size": 7223,
-      "sha256": "e746e8bf13980c8c60d21c94fdb087005355a6fa640deaa7a1b8a444723abb34"
+      "size": 7335,
+      "sha256": "6a3d43447946d26a29856a29446985fd8db1080154c8afe6ffc3495a0d152bec"
     },
     {
       "path": "src/app/ai/AyaAcceptancePanel.tsx",
@@ -9266,13 +9276,13 @@
     },
     {
       "path": "src/app/cases/case-register.css",
-      "size": 4129,
-      "sha256": "16076bc025d759de0203f3048a1e6e76768360e5d248d1590802f09ba51f868f"
+      "size": 5670,
+      "sha256": "ba11e95c677c6d4f814fe03c55fcad7996ec7bcf7433618e41daafe43b4a2444"
     },
     {
       "path": "src/app/cases/page.tsx",
-      "size": 36469,
-      "sha256": "2b821089231472323c0979fa98889d5c347f48a631a9bd0ccc9328529ac4f406"
+      "size": 38070,
+      "sha256": "1e8ac55cc9bd2ada08e80fe0622f4ea8232e60156540970f31105b8a50864dd1"
     },
     {
       "path": "src/app/clinic/clinic-workspace.css",
@@ -9376,8 +9386,8 @@
     },
     {
       "path": "src/app/design/CadJobCenter.tsx",
-      "size": 14735,
-      "sha256": "9bdfbcee56311db02e996b1323c235187d20ac122edce2a385fe3d947a40dff4"
+      "size": 14853,
+      "sha256": "cadf8130811c354f8cd6693701c0f0bb2e114fe91e735e057d6e29923b1da254"
     },
     {
       "path": "src/app/design/CadJobSetupPanel.tsx",
@@ -9421,8 +9431,8 @@
     },
     {
       "path": "src/app/design/cad-job-center.css",
-      "size": 6351,
-      "sha256": "401020d78f16321136a62dcd344ca928de89c0edddae80f2dd393313d3717ed8"
+      "size": 6429,
+      "sha256": "d18c6e8dd6e65b59fac3955e21feb8df2ca849472921d64947b55a49091ceb87"
     },
     {
       "path": "src/app/design/cad-job-setup.css",
@@ -9453,6 +9463,11 @@
       "path": "src/app/error.tsx",
       "size": 2035,
       "sha256": "8fa9698a3977355ca6434e1a1eba32963b684125415e7a7944c96d9a351ec199"
+    },
+    {
+      "path": "src/app/fdi-arch-preview.css",
+      "size": 1099,
+      "sha256": "6b1281601a0c2b1891ff48ee9d0894c0ca95844a21249343455c0e02db8a3a39"
     },
     {
       "path": "src/app/finance/finance-workspace.css",
@@ -9486,13 +9501,13 @@
     },
     {
       "path": "src/app/lab/laboratory-queue.css",
-      "size": 5492,
-      "sha256": "b18c0725312239959a0cf37a385312fe6bcd87362ac2a70124d186ccbc2a823e"
+      "size": 5679,
+      "sha256": "c8f1b943d84adfd5929abaf852bdaa72ad98679ac1ae265f785244e3ac8b6381"
     },
     {
       "path": "src/app/lab/page.tsx",
-      "size": 15781,
-      "sha256": "6561d469117789eaef853f9f1b1152cdff4dc1984d5affd441ac2b32d7cfb5c0"
+      "size": 15883,
+      "sha256": "5704090c918e3c3e6520c340d6e972909d57aa52d75122a603fa76f8e689f19d"
     },
     {
       "path": "src/app/labs/laboratory-directory.css",
@@ -9686,13 +9701,13 @@
     },
     {
       "path": "src/app/patients/page.tsx",
-      "size": 36270,
-      "sha256": "ba05a4f16ef5a2998f7c4889db061f65af898916a9e7bce11b32087a808cfe81"
+      "size": 39593,
+      "sha256": "ae897ca190cf735c820fe21d9dc8df5741cbe42d81b8dab6b15c5d528c8a26be"
     },
     {
       "path": "src/app/patients/patients.css",
-      "size": 6859,
-      "sha256": "281a990535844a93f83f499b0e086b9271ce014164a7d47c9f0cfc16a40f54a4"
+      "size": 8355,
+      "sha256": "bbd970d7dbce78ab79ffca3596b7df14adeef56a4d0a4f32e003ab85bb46e1f2"
     },
     {
       "path": "src/app/pilot-check/checks-desktop.css",

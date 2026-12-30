@@ -1,0 +1,38 @@
+.fdi-arch-preview {
+    width:100%;
+    max-width:324px;
+    aspect-ratio:440 / 650;
+    position:relative;
+    margin:10px auto;
+    overflow:hidden;
+    background:var(--dy-surface);
+    border-radius:3px;
+}
+.fdi-arch-preview .anatomy-stage {
+    position:absolute;
+    inset:0 auto auto 0;
+    width:440px;
+    height:650px;
+    min-width:0;
+    transform:scale(var(--arch-scale,1));
+    transform-origin:top left;
+}
+.fdi-arch-preview .anatomy-number:disabled {
+    opacity:1 !important;
+    font-size:16px !important;
+    padding:0 !important;
+    min-width:28px;
+    min-height:0;
+    height:24px;
+    pointer-events:none;
+}
+.fdi-arch-preview .anatomy-number.is-selected {
+    color:white !important;
+    background:#095a9c !important;
+    border-color:#bcddff !important;
+    font-weight:700 !important;
+}
+.fdi-arch-preview .anatomy-side { top:49%; font-size:14px; }
+.fdi-arch-preview .anatomy-side span, .fdi-arch-preview .anatomy-view-label { display:none; }
+.fdi-arch-preview .anatomy-source { bottom:2px; right:8px; font-size:11px; }
+.fdi-arch-preview .anatomy-loading { font-size:17px; }
