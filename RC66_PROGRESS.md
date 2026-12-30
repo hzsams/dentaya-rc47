@@ -27,3 +27,6 @@ CAD yakınlaştırması işaretçi ışınında, dönüş başlangıcı görün�
 
 ### 5 · Derinlik, temas gölgeleri ve dental yüzey
 Doğal ve seramik opak sahnelerde çok örneklemeli renk/derinlik geçişi, ekran uzayında çevresel örtülme ve yumuşak kısa temas gölgesi. 3 milyon piksel üzerinde, düşük bellek, teknik ve saydam görünümlerde doğrudan PBR/ACES yolu. Restorasyon malzemesi ve katman denetimleri geçti. Gerçek CAD 1366×768 studio-depth etkin, WebGL2, 695206 üçgenlik kaynak, görsel incelendi. Bu ekran uzayı etkisi fiziksel temas ölçümü değildir.
+
+### 6 · CAD adım şeridi ve bağlam menüsü
+Mevcut geçiş kurallarıyla sekiz kılavuzlu adım, aktif görev, daha geniş sahne ve klavyeli sağ tık. CAD panel ve guided denetimleri geçti. İlk sekme konum testinde taşma görüldü. Menü boyutu sekme değiştiği anda ölçüldü. Tekrarda 1366×768, 947→970 px sahne genişliği, kilitli adımlar, Görünüm sekmesi, sınırlar ve Escape geçti.

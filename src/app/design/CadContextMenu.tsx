@@ -1,6 +1,6 @@
 'use client';
 import UiNode from '@/lib/i18n/UiNode';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import CadIcon, { type CadIconName } from './CadIcon';
 import { CAD_TOOL_LABELS } from './CadToolPalette';
 import type { CadTool, CadViewMode } from './DesignViewport';
@@ -24,6 +24,19 @@ export default function CadContextMenu({ point, onClose, onTool, onView, onActio
 }) {
     const ref = useRef<HTMLDivElement>(null);
     const [section, setSection] = useState<'tools' | 'views' | 'objects'>('tools');
+    useLayoutEffect(() => {
+        const menu=ref.current;
+        if (!point || !menu) return;
+        const align = () => {
+            menu.style.left=Math.max(8,Math.min(point.x,window.innerWidth-menu.offsetWidth-8))+'px';
+            menu.style.top=Math.max(8,Math.min(point.y,window.innerHeight-menu.offsetHeight-8))+'px';
+        };
+        align();
+        const observer=new ResizeObserver(align);
+        observer.observe(menu);
+        window.addEventListener('resize',align);
+        return () => { observer.disconnect(); window.removeEventListener('resize',align); };
+    },[point,section]);
     useEffect(() => {
         if (!point)
             return;
@@ -34,6 +47,12 @@ export default function CadContextMenu({ point, onClose, onTool, onView, onActio
             if (e.key === 'Escape') {
                 e.preventDefault();
                 onClose();
+                return;
+            }
+            if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
+                e.preventDefault();
+                const sections=['tools','views','objects'] as const;
+                setSection(value=>sections[(sections.indexOf(value)+(e.key==='ArrowRight'?1:2))%3]);
                 return;
             }
             if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {

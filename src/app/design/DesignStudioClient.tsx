@@ -1841,6 +1841,18 @@ export default function DesignStudioClient() {
         {workspaceMode === 'expert' && <UiNode as="div" className="cad-document-task" aria-current="step"><CadIcon name={activeStepId} size={15}/><UiNode as="span">{activeTaskLabel}</UiNode></UiNode>}
         {activeJobUnit && <UiNode as="span" className="cad-fdi-readout" translateChildren={false}>{uiText("FDI:")} {activeJobUnit.tooth_code}</UiNode>}
         <UiNode as="div" className="cad-case-material"><UiNode as="span">{selectedCase?.material || '—'}</UiNode><UiNode as="b">{selectedCase?.shade || '—'}</UiNode><StatusBadge value={project?.status ?? 'draft'}/></UiNode>
+        {workspaceMode==='wizard' && <UiNode as="nav" className="cad-steps-inline" aria-label="Tasarım adımları">
+            {CAD_GUIDED_TASKS.map((task,index) => {
+                const current=task.tab===panelTab;
+                const label=uiText(cadTaskLabel(task.tab));
+                return <UiNode as="button" key={task.tab} type="button" title={label} aria-label={`${index+1} · ${label}`}
+                    aria-current={current?'step':undefined} data-previous={index<activeTaskIndex}
+                    disabled={!project || saving || submitting || exiting || contextLoading || index>activeTaskIndex+1 || (!cadReady && index>activeTaskIndex)}
+                    onClick={()=>{ if (!current) void setStage(task.stage,task.tab); setFocusMode(false); setToolPanelVisible(true); }}>
+                    <CadIcon name={task.stage} size={15}/><UiNode as="span" translateChildren={false}>{current?label:index+1}</UiNode>
+                </UiNode>;
+            })}
+        </UiNode>}
         <UiNode as="span" className="cad-save-state" data-save-state={saving?'saving':hasUnsavedChanges?'dirty':'saved'} translateChildren={false} title={saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:cadCopy.saved}><CadIcon name={saving?'save':hasUnsavedChanges?'save':'check'} size={14}/><UiNode as="span">{saving?uiText('Kaydediliyor…'):hasUnsavedChanges?cadCopy.unsaved:uiText('Kaydedildi')}</UiNode></UiNode>
       </UiNode>
       <UiNode as="header" className="cad-main-header" data-rail-pinned={commandRailPinned} data-rail-overlay={toolLibraryOpen||libraryTarget!==null||ayaOpen||workspaceMode==='expert'&&inspectionOpen}>

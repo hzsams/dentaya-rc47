@@ -630,3 +630,39 @@
 }
 .cad-panel-splitter:is(:hover,:focus-visible,:active) {background:var(--cad-accent-soft); outline:1px solid var(--cad-accent); outline-offset:-1px}
 .cad-professional .cad-floating-body { margin-right:6px }
+
+/* The stage strip uses the same transition checks as the command menu. */
+.cad-professional .cad-steps-inline {
+  display:flex; min-width:0; align-items:stretch; margin-inline:auto; height:28px;
+  border:1px solid var(--cad-chrome-line); background:#111b264d;
+}
+.cad-professional .cad-steps-inline button {
+  display:flex; align-items:center; gap:5px; justify-content:center;
+  min-width:26px; padding:0 8px; border:0; border-inline-end:1px solid var(--cad-chrome-line);
+  background:none; color:var(--cad-on-chrome); font-size:11px; font-variant-numeric:tabular-nums;
+}
+.cad-professional .cad-steps-inline button[aria-current] {
+  background:#385877; font-weight:600; box-shadow:inset 0 -2px #88c9ff;
+}
+.cad-professional .cad-steps-inline button[data-previous=true] svg { color:#75cfb5; }
+.cad-professional .cad-steps-inline button:enabled:hover { background:#456787; }
+.cad-professional .cad-steps-inline button:disabled { opacity:.59; }
+.cad-professional .cad-steps-inline span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.cad-professional .cad-session-strip .cad-case-material>:last-child {
+  border-radius:2px; font-size:11px; background:#ffffff12; color:inherit; padding:3px 6px;
+}
+.cad-professional .cad-panel-header,.cad-professional .cad-object-panel-title { background-color:#283749; }
+.cad-professional .cad-panel-header { border-bottom:2px solid #608cb3; }
+.cad-professional .cad-main-header { background-color:#222d38; }
+.cad-professional .cad-main-header :is(.cad-button,.cad-chrome-menu>summary) { min-height:32px; }
+.cad-professional .cad-tool-content select { min-height:28px; padding-block:4px; }
+@media(min-width:1121px) {
+  .cad-professional { --cad-inspector-width:clamp(254px,16vw,275px); --cad-command-width:136px; }
+}
+@media(min-width:1350px) { .cad-professional { --cad-command-width:142px; } }
+@media(max-width:1530px) {
+  .cad-professional .cad-steps-inline button:not([aria-current]) svg { display:none; }
+}
+@media(max-width:1230px) { .cad-professional .cad-steps-inline { display:none; } }
+.cad-professional .cad-main-header .cad-button>span {font-size:11px}
+.cad-professional .cad-object-panel label {font-size:11px}
