@@ -20,6 +20,7 @@ import { workspaceText } from '@/lib/i18n/workspace-rc64';
 import { isStandaloneWorkspacePage, useWorkspaceSession } from './WorkspaceSession';
 import { requestedCadCase } from '../../electron/cad-route.cjs';
 import './desktop-shell.css';
+import './workstation.css';
 type Preferences = {
     compact: boolean;
     navigation: boolean;
@@ -136,6 +137,31 @@ export default function WorkspaceChrome({ children }: {
         const unsubscribe = window.dentayaDesktop?.onOpenPreferences?.(open);
         return () => { window.removeEventListener("keydown", keyboard); window.removeEventListener("dentaya:open-preferences", open); unsubscribe?.(); };
     }, [isDesktop]);
+    // F6 cycles the three window regions without taking over a modal's focus.
+    useEffect(() => {
+        if (!isDesktop || isWorkbench) return;
+        function focusRegion(event: KeyboardEvent) {
+            if (event.key !== 'F6' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+                document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')) return;
+            const regions = ['.desktop-titlebar', '.desktop-module-navigation', '.desktop-document']
+                .map(selector => document.querySelector<HTMLElement>(selector))
+                .filter((el): el is HTMLElement => !!el && !!el.getClientRects().length);
+            const current = regions.findIndex(el => el.contains(document.activeElement));
+            for (let i = 1; i <= regions.length; i++) {
+                const region = regions[(Math.max(0, current) + (event.shiftKey ? -i : i) + regions.length) % regions.length];
+                const target = region.querySelector<HTMLElement>('.workspace-module-link[aria-current]') ??
+                    Array.from(region.querySelectorAll<HTMLElement>('a[href],button:enabled,input:enabled,select:enabled,[tabindex="0"]'))
+                        .find(el => !el.closest('[inert]') && el.getClientRects().length && el.tabIndex >= 0);
+                if (target) {
+                    event.preventDefault();
+                    target.focus();
+                    return;
+                }
+            }
+        }
+        document.addEventListener('keydown', focusRegion);
+        return () => document.removeEventListener('keydown', focusRegion);
+    }, [isDesktop, isWorkbench]);
     function update(patch: Partial<Preferences>) {
         const next = { ...preferences, ...patch };
         setPreferences(next);

@@ -1,0 +1,47 @@
+/* Fixed window chrome. The document and tools retain their own colour palettes. */
+.professional-chrome {
+  --rail-base: color-mix(in srgb, #202932 87%, var(--studio-accent));
+  --rail-edge: #ffffff26;
+  --rail-key: color-mix(in srgb, var(--studio-accent) 45%, #84d2ff);
+}
+.professional-chrome .desktop-module-navigation {
+  --studio-text: #e1e8f0;
+  --studio-muted: #b5c6d5;
+  --studio-accent: #fff;
+  --studio-accent-soft: #375675;
+  --studio-panel: #ffffff16;
+  --studio-inset: #0003;
+  --studio-border: var(--rail-edge);
+  background: var(--rail-base);
+  scrollbar-color: #758596 transparent;
+}
+.professional-chrome .desktop-module-navigation a.workspace-module-link {
+  padding-block: 4px;
+  gap: 10px;
+  font-size: calc(12.5px * var(--dy-custom-text-scale, 1));
+}
+@media(min-width:801px) and (max-width:2199px) {
+  html:not([data-workspace-compact=false]) .professional-chrome .desktop-module-navigation a.workspace-module-link { min-height: 30px; }
+}
+.professional-chrome .desktop-module-navigation a.workspace-module-link[aria-current] {
+  border-inline-start-color: var(--rail-key);
+  background-color: #365776;
+}
+.professional-chrome .desktop-module-navigation a.workspace-module-link[aria-current] svg { color: #afe1ff; }
+.professional-chrome .workspace-rail-separator { margin: 5px 12px; }
+.professional-chrome .desktop-statusbar {
+  background: var(--rail-base);
+  color: #d5dee7;
+  border-color: #0f1922;
+  font-variant-numeric: tabular-nums;
+}
+.professional-chrome .desktop-network-status { border-color: var(--rail-edge); }
+.professional-chrome .desktop-network-status i[data-online=true] { background: #67d6a3; }
+.professional-chrome .desktop-statusbar code { font-size: 11px; }
+.professional-chrome .desktop-titlebar { background-color: var(--studio-chrome); }
+.professional-chrome .desktop-content :is(.patient-record-pane,.desktop-home-inspector) {
+  background: color-mix(in srgb,var(--studio-panel) 56%,var(--studio-chrome));
+}
+.professional-chrome .desktop-content :is(.patient-table,.case-table,.lab-queue) tr[data-selected=true] {
+  box-shadow: inset 3px 0 var(--studio-accent);
+}

@@ -5,7 +5,7 @@ const path = require('node:path');
 const {parseEnv} = require('node:util');
 const {normalizeDesktopAccountConnection} = require('./account-public-config.cjs');
 
-const supportedBuilds = new Map([['rc64', '1.0.0-rc.64'], ['rc65', '1.0.0-rc.65']]);
+const supportedBuilds = new Map([['rc64', '1.0.0-rc.64'], ['rc65', '1.0.0-rc.65'], ['rc66', '1.0.0-rc.66']]);
 const maxConfigBytes = 128 * 1024;
 
 function isWithin(parent, candidate) {

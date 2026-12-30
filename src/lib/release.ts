@@ -1,12 +1,12 @@
 export const DENTAYA_RELEASE = {
-  version: "1.0.0-rc.65",
+  version: "1.0.0-rc.66",
   channel:
     process.env.NEXT_PUBLIC_DENTAYA_RELEASE_CHANNEL ??
     "staging",
   buildLabel:
     process.env.NEXT_PUBLIC_DENTAYA_BUILD_LABEL ??
-    "DentAYA RC65",
-  targetDate: "2026-12-27",
+    "DentAYA RC66",
+  targetDate: "2026-12-30",
   targetLabel:
     "Doğrulama kayıtları",
 } as const;
