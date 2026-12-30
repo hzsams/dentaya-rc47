@@ -33,3 +33,6 @@ Mevcut geçiş kurallarıyla sekiz kılavuzlu adım, aktif görev, daha geniş s
 
 ### 7 · Mesh, fırça geçmişi ve katı çalışma çıktısı
 96 kapalı mesh, 768 darbe, 0 dejenere yüz. Etkisiz darbeler geçmişi silmez. Eğik kole merkezleme, hatalı eksen ve kontur kapıları, yoğun preparasyon örneklemesi. 144 günlük CAD, 36 kole, 12 preparasyon örneği geçti. İmplant dayanaklı kuron denendi, cerrahi planlama yapılmadı. Manifold 3.2.1 dağıtımı npm kilidi ve Apache lisansıyla yerel. Ayrı çalışma STL'si için dönüşümlü 2 katı + bağlantı birleşimi 2256 yüz, açık ve kopuk örnek reddi geçti. Chromium işçisinde tek birleşik kutu 20 yüz. Gerçek klinik köprü teslimi sınanmadı. Günlük CAD tarayıcı testinin 121 kontrol satırı korunarak çalışan yerel sunucuda denendi, rapor pass=true. Kayıt, yeniden açma, geçmiş, kurtarma kilidi, vaka geçişi ve simüle AYA onayı dahil.
+
+### 7b · Birden çok ünitede bağlantı ucu
+Bağlantı seçiminde görünür komşu üniteler, kesit, değişen kaynak ve geçersiz ilk uç kontrol edilir. Panel, etkileşim 36/36, katı birleştirme, kamera ve katman testleri tekrar geçti.

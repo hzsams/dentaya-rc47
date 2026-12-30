@@ -368,7 +368,9 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     const redoRef = useRef<CadGeometryHistoryEntry[]>([]);
     const lastHistoryActionRef = useRef<string | null>(null);
     const measurePendingRef = useRef<CadPoint | null>(null);
-    const connectorPendingRef = useRef<CadPoint | null>(null);
+    const connectorPendingRef = useRef<{
+        point: THREE.Vector3; unitId: string; geometry: number; version: number; matrix: THREE.Matrix4;
+    } | null>(null);
     const settingsRef = useRef(settings);
     const toolRef = useRef(tool);
     const viewModeRef = useRef(viewMode);
@@ -959,10 +961,15 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
         const updateLighting = createCadLighting(scene);
         const studioPass = createStudioPass(renderer);
+        function visibleSurfaces() {
+            return [sourceMeshRef.current, designMeshRef.current, shellMeshRef.current,
+                ...Object.values(referenceMeshesRef.current), ...Array.from(frozenUnitsRef.current.values(), item => item.mesh)]
+                .filter((mesh): mesh is THREE.Mesh => !!mesh?.visible);
+        }
         const drawFrame = () => {
             const palette = settingsRef.current.render_palette;
-            const opaque = [sourceMeshRef.current, designMeshRef.current, ...Object.values(referenceMeshesRef.current)]
-                .every(mesh => !mesh?.visible || !(mesh.material as THREE.Material).transparent);
+            const opaque = visibleSurfaces().every(({material}) =>
+                Array.isArray(material) ? material.every(m => !m.transparent) : !material.transparent);
             const mode = studioPass.draw(scene,camera,deviceMemory>4 && opaque && viewModeRef.current==='natural' &&
                 (palette==='natural' || palette==='ceramic'));
             if (hostElement.dataset.cadSurface !== mode) hostElement.dataset.cadSurface = mode;
@@ -1343,12 +1350,36 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         } | null = null;
         const previousRotation = new THREE.Quaternion();
         let zoomMotion: ReturnType<typeof createCameraMotion> | null = null;
+        function inSection(point: THREE.Vector3) {
+            return viewModeRef.current !== 'section' || clippingPlaneRef.current.distanceToPoint(point) >= 0;
+        }
         function hitForCamera(x: number, y: number) {
             camera.updateMatrixWorld();
             updateRay(x,y);
-            const visible = [sourceMeshRef.current, designMeshRef.current, ...Object.values(referenceMeshesRef.current)].filter(visibleCadTarget) as THREE.Object3D[];
-            return raycaster.intersectObjects(visible, false).find(hit =>
-                viewModeRef.current !== 'section' || clippingPlaneRef.current.distanceToPoint(hit.point) >= 0)?.point;
+            return raycaster.intersectObjects(visibleSurfaces(), false).find(hit => inSection(hit.point))?.point;
+        }
+        function connectorTargets() {
+            // Frozen neighbours share the active scan's frame, but scans and overlays
+            // must never be accepted as restoration endpoints.
+            const live = liveUnitRef.current;
+            const config = settingsRef.current;
+            const targets = new Map<string, THREE.Mesh>();
+            if (!live || live.key !== unitKey()?.key || loadingRef.current || sourceLoadingRef.current ||
+                !sourceFingerprintRef.current || !loadedSourceOriginRef.current) return targets;
+            for (const unit of config.job_setup.units) {
+                if (unit.id === live.id) {
+                    const mesh = shellMeshRef.current ?? designMeshRef.current;
+                    if (mesh && anchorRef.current.placed && anchorRef.current.marginKey === marginKey()) targets.set(unit.id, mesh);
+                } else {
+                    const frozen = frozenUnitsRef.current.get(unit.id);
+                    const points = config.unit_margins?.[unit.id];
+                    if (frozen && frozen.record === unitCacheRef.current[unit.id] && frozen.record.anchor.placed &&
+                        points && points.length >= 3 && frozen.record.anchor.marginKey === marginKey(points)) {
+                        targets.set(unit.id, frozen.mesh);
+                    }
+                }
+            }
+            return targets;
         }
         function keepAnchor() {
             const anchor = orbitAnchorRef.current;
@@ -1416,26 +1447,38 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 onStatus?.(`Ölçüm: ${distance.toFixed(2)} mm`);
                 return;
             }
-            const design = designMeshRef.current;
-            if (!design)
-                return;
-            if (!design.visible || !layerState(settingsRef.current, "design").visible)
-                return;
-            const hit = raycaster.intersectObject(design, false)[0];
-            if (!hit)
-                return;
             if (activeTool === "connector") {
-                const point = toPoint(hit.point);
+                const placed = connectorTargets();
+                const visible = Array.from(placed).filter(([id, mesh]) => mesh.visible && unitDisplayState(settingsRef.current, id).visible);
+                for (const [,mesh] of visible) mesh.updateWorldMatrix(true, false);
+                const hit = raycaster.intersectObjects<THREE.Mesh>(visible.map(([,mesh]) => mesh), false).find(h => inSection(h.point));
+                if (!hit) return;
+                const unitId = visible.find(([,mesh]) => mesh === hit.object)?.[0];
+                if (!unitId) return;
                 const first = connectorPendingRef.current;
-                if (!first) {
-                    connectorPendingRef.current = point;
+                const start = first && visible.find(([id]) => id === first.unitId)?.[1];
+                if (!first || !start || !inSection(first.point) || start.geometry.id !== first.geometry ||
+                    (start.geometry.getAttribute('position') as THREE.BufferAttribute).version !== first.version ||
+                    !start.matrixWorld.equals(first.matrix)) {
+                    connectorPendingRef.current = {
+                        point: hit.point.clone(), unitId, geometry: hit.object.geometry.id,
+                        version: (hit.object.geometry.getAttribute('position') as THREE.BufferAttribute).version,
+                        matrix: hit.object.matrixWorld.clone(),
+                    };
                     onStatus?.("Connector ilk docking noktası seçildi.");
                     return;
                 }
+                if (placed.size > 1 && first.unitId === unitId) {
+                    onStatus?.(currentIntlLocale().startsWith('tr')
+                        ? 'Bağlantının ikinci noktasını farklı bir ünitede seçin.'
+                        : 'Select the second connector point on another unit.');
+                    return;
+                }
+                if (first.point.distanceToSquared(hit.point) < 1e-6) return;
                 const connector: CadConnector = {
                     id: `conn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                    a: first,
-                    b: point,
+                    a: toPoint(first.point),
+                    b: toPoint(hit.point),
                     diameterMm: settingsRef.current.connector_diameter_mm,
                     shape: settingsRef.current.connector_shape,
                 };
@@ -1890,6 +1933,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     }
     async function loadSource(input: ModelSource | null, identity: string) {
         const sequence = ++loadSequenceRef.current;sourceLoadingRef.current=true;
+        connectorPendingRef.current = null;
         unitLoadSequenceRef.current++;
         loadedSourceOriginRef.current=null;clearSectionEvidence();
         redrawRef.current = true;
@@ -2030,6 +2074,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     function activateUnit(notify=true) {
         const scene=sceneRef.current;if(!scene||!sourceFingerprintRef.current)return;
         const live=unitKey();if(!live||live.key===liveUnitRef.current?.key)return;
+        connectorPendingRef.current = null;
         cacheLiveUnit();discardCrownShell(true);
         if(designMeshRef.current){scene.remove(designMeshRef.current);designMeshRef.current.geometry.dispose();const m=designMeshRef.current.material;if(m instanceof THREE.Material)m.dispose();}
         const unit=activeCadUnit(settingsRef.current.job_setup)!;
