@@ -42,3 +42,6 @@ Bağımsız üst, alt ve kapanış simgeleri, dosya adı, onay/yükleme durumu, 
 
 ### 9 · SCAN ve CAD arasında vaka ve revizyon aktarımı
 Kayıt numaraları URL ile taşınıyor. CAD yalnız yetkili sorguda aynı vaka, hasta, kurum, mm onayı ve kayıt zamanıyla eşleşen grubu bağlıyor. Kaynak koordinatları korunuyor, kayıtlı proje kaynağı ve açık çene seçimleri öncelikli. Kapanış ana model olamaz, otomatik hizalama varsayılmaz. Hasta/vaka değişiminde mm onayı ve önceki transfer temizlenir. Birim denetimi ve çalışan CAD'de üst, alt ve kapanış referanslarını otomatik kayıt yükünde doğrulayan test geçti.
+
+### 10 · Yerel AYA ve onaylı tarama araçları
+CAD bağlamında bağlı kapanış ile doğrulanmış hizalama ayrıldı. SCAN seçili aşama, ağ, mm ve kayıt durumunu mevcut yerel modele taşır. Dosya ve hasta bilgileri otomatik bağlama girmez. Araçlar yalnız izinli yerel kümeye ve açık tıklamaya bağlı. İlk uygulama açılışında hatalı UserText importu giderildi. Tarayıcı simüle IPC ile 7/7 (onay, tel kafes, geç gelen yanıt, yazma ve gizlilik). Mevcut AYA agent, cad-agent, work ile 141 oturum bellek örneği ve yeni eylem kontrolleri geçti. Qwen3 1.7B yerel çıkarımının ilk koşusunda üst çene ve onaysız mm doğru tanındı.

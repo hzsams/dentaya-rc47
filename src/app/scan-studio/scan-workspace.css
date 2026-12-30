@@ -453,3 +453,12 @@
  .scan-slot-label small { display:none; }
  .scan-stage-symbol svg {max-width:27px}
 }
+.scan-aya {position:absolute;z-index:21;top:72px;inset-inline-start:clamp(210px,15vw,244px);display:grid;gap:9px;
+  width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 152px);overflow:auto;padding:12px;
+  background:var(--scan-pane);border:1px solid var(--scan-line);box-shadow:0 5px 22px #14233440;
+  color:var(--scan-text);font-size:13px;overflow-wrap:anywhere}
+.scan-aya header {display:flex;align-items:center;justify-content:space-between}
+.scan-aya :is(button,textarea){padding:6px;border:1px solid var(--scan-line);background:var(--scan-chrome);color:var(--scan-text);min-width:0}
+.scan-aya [data-scan-apply]{background:var(--scan-accent);color:var(--dy-accent-contrast)}
+.scan-studio .scan-tool.scan-aya-toggle{min-height:26px;font-weight:650;color:var(--scan-accent);justify-content:center}
+@media(max-width:900px){.scan-aya{inset-inline-start:12px;top:110px}}

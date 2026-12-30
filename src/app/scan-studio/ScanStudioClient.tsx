@@ -1,4 +1,5 @@
 "use client";
+import ScanAya from './ScanAya';
 import ArchSymbol from './ArchSymbol';
 import { captureUrl } from '@/lib/scan-transfer';
 import { useWorkspaceSession } from "@/app/WorkspaceSession";
@@ -609,6 +610,19 @@ export default function ScanStudioClient() {
                 <UiNode as="button" type="button" className="scan-tool" onClick={removeFile} disabled={!file || saving}>
                     <CadIcon name="close" size={19}/>{copy.remove}
                 </UiNode>
+                <ScanAya facts={{arch,loaded:!!file,triangles:stats?.triangleCount??null,degenerate:stats?.degenerateTriangleCount??null,
+                    confirmed:unitsConfirmed,saving,saved:!!savedStages[arch],wireframe,intake:stats?.intakeStatus??'pending',
+                    slots:Object.keys(drafts).filter(k=>!!drafts[k as ScanArch])}} scope={intakeScope} file={file}
+                    onApply={action=>{
+                        if(saveLock.current||saving)return;
+                        switch(action){
+                            case 'mesh': if(stats)setDialog('mesh'); break;
+                            case 'record': register();break;
+                            case 'wire': case 'solid': setWireframe(action==='wire'); break;
+                            case 'frame':setFrame({view:'iso'});break;
+                            default:selectArch(action);
+                        }
+                    }}/>
                 {file && stats && <UiNode as="section" className="scan-file-inspector">
                     <UiNode as="h2">{copy.quality}</UiNode>
                     <UiNode as="dl">

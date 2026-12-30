@@ -224,6 +224,7 @@ export default function CadAyaPanel({context,onClose,onRun,onPlace,onSave,onSetu
   <UiNode as="p" className="aya-agent-status" translateChildren={false}>{guideMode?copy.guide:model?copy.model:copy.fallback}</UiNode>
   <UiNode as="ul" className="cad-aya-live-facts" data-aya-live-facts aria-label={copy.liveFacts} translateChildren={false}>
    <UiNode as="li" data-aya-fact="antagonist" data-state={antagonistState}>{antagonistState==='loaded'?copy.antagonistLoaded:antagonistState==='missing'?copy.antagonistMissing:copy.antagonistUnknown}</UiNode>
+   {context.biteScanLinked && <UiNode as="li" data-aya-fact="bite">{locale==='tr'?'Kapanış kaydı bağlı. Hizalama doğrulanmadı.':'Bite scan linked. Alignment unverified.'}</UiNode>}
    <UiNode as="li" data-aya-fact="report" data-state={currentReport?'current':'missing'}>{currentReport?copy.reportCurrent:copy.noReport}</UiNode>
    <UiNode as="li" data-aya-fact="save" data-state={saveState}>{saveLabel}</UiNode>
   </UiNode>

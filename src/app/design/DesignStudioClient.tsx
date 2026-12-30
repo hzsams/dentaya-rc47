@@ -1792,6 +1792,8 @@ export default function DesignStudioClient() {
     const ayaContext:AyaCadContext={
         sectionToken:ayaSectionKey,section:currentSection,
         inspectionFlashlight:inspectionContext.inspection_flashlight,inspectionFlashlightTarget:inspectionContext.inspection_flashlight_target,
+        biteScanLinked:scans.some(r=>r.case_id===selectedCase?.id&&r.patient_id===selectedCase?.patient_id&&isBite(r)&&
+            r.id===settings.scan_transfer?.bite?.id&&r.captured_at===settings.scan_transfer?.bite?.captured_at),
         scope:ayaScope,dataToken:ayaDataToken,snapshot:cadStateToken([ayaDataToken,ayaEpoch,activeStepId,panelTab,tool,viewMode,historyState,saving,exiting,submitting,contextLoading,cadReady,sceneState,currentSection,currentAyaReport,exitFailure,currentSaveFailure,localRecoveryReady,crownShellAllowed]),
         unit:activeJobUnit?.tooth_code??'',restoration:activeJobUnit?cadRestorationLabel(activeJobUnit.design_type):'',
         stage:activeStepId,task:panelTab,upperReady:sceneState.upperReady,lowerReady:sceneState.lowerReady,antagonistReady:sceneState.antagonistReady,openingMm:sceneState.openingMm,
