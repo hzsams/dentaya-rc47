@@ -1,5 +1,29 @@
 import { Matrix4, Vector3, type Mesh, type PerspectiveCamera } from 'three';
 
+/** Convert wheel lines/pages and high-resolution trackpad deltas to the same scale. */
+export function scanWheelScale(event: Pick<WheelEvent, 'deltaMode' | 'deltaY' | 'ctrlKey'>, height: number) {
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : event.ctrlKey ? 6 : 1;
+    const pixels = event.deltaY * unit;
+    if (!Number.isFinite(pixels)) return 1;
+    return Math.exp(Math.max(-.65, Math.min(.65, .0018 * pixels)));
+}
+
+/** Translate along the pointer ray without turning the camera. All surface
+ * points on that ray stay under the cursor, even at different depths.
+ * This needs no mesh traversal on a wheel event. x and y are NDC.
+ */
+export function scanZoomAt(camera: PerspectiveCamera, target: Vector3, x: number, y: number, distance: number) {
+    const current = camera.position.distanceTo(target);
+    const extent = Math.tan(camera.getEffectiveFOV() * Math.PI / 360);
+    const lateral = new Vector3(x * camera.aspect * extent, y * extent, 0)
+        .applyQuaternion(camera.quaternion).multiplyScalar(current - distance);
+    const next = target.clone().add(lateral);
+    return {
+        position: camera.position.clone().sub(target).setLength(distance).add(next),
+        target: next,
+    };
+}
+
 /**
  * Fit the actual positioned scan vertices to a symmetric perspective frustum.
  * For a point in camera axes, |x - cx| <= kx * (distance - z) bounds cx

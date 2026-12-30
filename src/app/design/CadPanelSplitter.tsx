@@ -33,7 +33,7 @@ export default function CadPanelSplitter({ docked }: { docked: boolean }) {
     const root = docked ? panel?.closest<HTMLElement>('.cad-professional') : panel;
     if (!root || width === null) return;
     root.style.setProperty('--cad-inspector-width', 'min(' + (width + (docked ? 14 : 0)) + 'px, max(250px, 36vw))');
-    return () => root.style.removeProperty('--cad-inspector-width');
+    return () => { root.style.removeProperty('--cad-inspector-width'); };
   }, [width, docked]);
   function commit(value: number | null) {
     setWidth(value);

@@ -21,3 +21,6 @@ Temaya bağlı katman, odak, basılı komut ve iç gölge. Uygulamada 1366×768 
 
 ### 3 · Boyutlandırılabilir CAD araç paneli
 Dışa sürüklenen panelde ve sabit durumdayken klavye, fare, cihazda genişlik, varsayılana dönüş. verify-cad-panel ve sahne testi geçti. 601.stl üzerinde Shift+Sağ, ayırma, sürükleyerek genişletme, katlama, yeniden sabitleme ve genişlik sıfırlama denendi.
+
+### 4 · İmleç odaklı kamera ve yüzey pivotu
+CAD yakınlaştırması işaretçi ışınında, dönüş başlangıcı görünür kesit/yüzeyde. SCAN için çift tıkla pivot, odaklı tekerlek ve yumuşak geçişler. 36/36 CAD etkileşimi, CAD izdüşümü ve 144 SCAN denetimi geçti. SCAN 905782/905782. CAD ilk koşuda geçti. Eşzamanlı tip denetimi sırasında tekrar ekran alımı zaman aşımına uğradı. Hareket kapalıyken sönümleme ve panelin effect dönüş tipi düzeltildi. Aynı 695206 yüzlü taramada tekrar yakınlaştırma ve sağ sürükleme geçti.

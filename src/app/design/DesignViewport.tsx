@@ -11,7 +11,7 @@ import {cadSectionContours,type CadSectionInspection} from '@/lib/cad-section-en
 import type {CadSectionInspectionReceipt} from '@/lib/cad-section-evidence';
 import { useCadWorkspace } from '@/lib/cad-workspace-preferences';
 import { experienceDuration } from '@/lib/experience-preferences';
-import { createCameraMotion, sampleCameraMotion } from '@/lib/cad-camera-motion';
+import { createCameraMotion, sampleCameraMotion, zoomAtSurface, orbitAnchorOffset } from '@/lib/cad-camera-motion';
 import {normalizeCadInspection, cadSectionPlane, createCadNormalLines, cadCameraQuarterTurn, cadInspectionGeometryFingerprint, type CadInspectionSettings} from '@/lib/cad-inspection';
 import { playExperienceCue } from '@/lib/experience-audio';
 import * as THREE from "three";
@@ -279,7 +279,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             controlsRef.current.rotateSpeed = p.rotateSpeed;
             controlsRef.current.zoomSpeed = p.zoomSpeed;
             controlsRef.current.panSpeed = p.panSpeed;
-            controlsRef.current.enableDamping = p.damping;
+            controlsRef.current.enableDamping = p.damping && experienceDuration('camera') > 0;
         }
         if (sceneRef.current)
             sceneRef.current.background = new THREE.Color(p.background === 'theme' ? readThemeColor('--dy-bg', '#081019') : { studio: '#56616f', graphite: '#202226', slate: '#253346', paper: '#e8e9e6' }[p.background]);
@@ -312,6 +312,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
     const hostRef = useRef<HTMLDivElement | null>(null);
     const sceneRef = useRef<THREE.Scene | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+    const orbitAnchorRef = useRef<THREE.Vector3 | null>(null);
     const cameraMotionRef = useRef<ReturnType<typeof createCameraMotion> | null>(null);
     const controlsRef = useRef<OrbitControls | null>(null);
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -904,7 +905,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const orientation = mountViewportAxes(hostElement, 56);
         const controls = new OrbitControls(camera, renderer.domElement);
         controlsRef.current = controls;
-        controls.enableDamping = true;
+        controls.enableDamping = experienceDuration('camera') > 0;
         controls.dampingFactor = 0.075;
         controls.screenSpacePanning = true;
         controls.enableRotate = true;
@@ -1286,7 +1287,30 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             y: number;
             pointer: number;
         } | null = null;
+        const previousRotation = new THREE.Quaternion();
+        let zoomMotion: ReturnType<typeof createCameraMotion> | null = null;
+        function hitForCamera(x: number, y: number) {
+            camera.updateMatrixWorld();
+            updateRay(x,y);
+            const visible = [sourceMeshRef.current, designMeshRef.current, ...Object.values(referenceMeshesRef.current)].filter(visibleCadTarget) as THREE.Object3D[];
+            return raycaster.intersectObjects(visible, false).find(hit =>
+                viewModeRef.current !== 'section' || clippingPlaneRef.current.distanceToPoint(hit.point) >= 0)?.point;
+        }
+        function keepAnchor() {
+            const anchor = orbitAnchorRef.current;
+            if (!anchor || cameraMotionRef.current || previousRotation.angleTo(camera.quaternion) < 1e-7) return;
+            const delta = orbitAnchorOffset(controls.target, anchor, previousRotation, camera.quaternion);
+            camera.position.add(delta);
+            controls.target.add(delta);
+            previousRotation.copy(camera.quaternion);
+        }
         function handlePointerDown(event: PointerEvent) {
+            orbitAnchorRef.current = null;
+            if (event.pointerType !== 'touch' && !event.ctrlKey && !event.shiftKey && !event.metaKey &&
+                (event.button === 2 || (event.button === 0 && toolRef.current === 'orbit'))) {
+                orbitAnchorRef.current = hitForCamera(event.clientX, event.clientY) ?? null;
+                previousRotation.copy(camera.quaternion);
+            }
             if (event.button === 2)
                 contextStart = { x: event.clientX, y: event.clientY, pointer: event.pointerId };
             if (event.button !== 0)
@@ -1445,19 +1469,25 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             const isSculpt = sculptTools.has(activeTool);
             if (event.deltaY === 0)
                 return;
-            if (isSculpt && (event.ctrlKey || event.metaKey)) {
+            if (activeTool === 'orbit' || (isSculpt && (event.ctrlKey || event.metaKey))) {
                 event.preventDefault();
-                const direction = event.deltaY < 0 ? -1 : 1;
-                const target = controls.target.clone();
-                const offset = camera.position.clone().sub(target);
-                const currentDistance = Math.max(offset.length(), 0.01);
-                const factor = direction < 0 ? 0.88 : 1.14;
-                const nextDistance = THREE.MathUtils.clamp(currentDistance * factor, 2, 600);
-                offset.setLength(nextDistance);
-                camera.position.copy(target.add(offset));
-                camera.updateProjectionMatrix();
-                controls.update();
-                onStatus?.(`Hızlı zoom · ${direction < 0 ? "yakınlaştır" : "uzaklaştır"}`);
+                event.stopImmediatePropagation();
+                if (!controls.enabled) return;
+                orbitAnchorRef.current = null;
+                // A homothety about any point on the ray keeps that whole ray fixed.
+                // No traversal of a million-face mesh is necessary for each trackpad tick.
+                camera.updateMatrixWorld();
+                updateRay(event.clientX,event.clientY);
+                const hit = raycaster.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(
+                        camera.getWorldDirection(new THREE.Vector3()), controls.target), new THREE.Vector3()) ?? controls.target;
+                const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? renderer.domElement.clientHeight : 1;
+                const base = zoomMotion && cameraMotionRef.current === zoomMotion ? zoomMotion.toRadius : undefined;
+                const next = zoomAtSurface(camera.position,controls.target,hit,event.deltaY*unit*controls.zoomSpeed,base);
+                const duration = experienceDuration('camera') ? 105 : 0;
+                zoomMotion = createCameraMotion(camera.position, controls.target, next.position,next.target,duration,performance.now());
+                cameraMotionRef.current = zoomMotion;
+                if (isSculpt) onStatus?.(`Hızlı zoom · ${event.deltaY < 0 ? "yakınlaştır" : "uzaklaştır"}`);
+                redrawRef.current = true;
                 return;
             }
             if (!isSculpt)
@@ -1505,6 +1535,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
                 updateBrushCursor(lastHoverClientX, lastHoverClientY);
         }
         function handleWindowBlur() {
+            orbitAnchorRef.current = null;
             if (peekAllRef.current) redrawRef.current = true;
             peekAllRef.current=false;modifierInvert = false;
             if (activeStrokePointerId !== null)
@@ -1520,7 +1551,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         renderer.domElement.addEventListener("pointercancel", handlePointerCancel);
         renderer.domElement.addEventListener("lostpointercapture", handleLostPointerCapture);
         renderer.domElement.addEventListener("pointerleave", handlePointerLeave);
-        renderer.domElement.addEventListener("wheel", handleWheel, { passive: false });
+        renderer.domElement.addEventListener("wheel", handleWheel, { passive: false, capture: true });
         renderer.domElement.addEventListener("contextmenu", handleContextMenu);
         window.addEventListener("keydown", handleModifierKeyDown);
         window.addEventListener("keyup", handleModifierKeyUp);
@@ -1536,6 +1567,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         // an unlit scan, typing and passive focus changes need no GPU work.
         const events = ['pointerdown','pointerup','pointercancel','wheel'] as const;
         for (const name of events) renderer.domElement.addEventListener(name, invalidate, true);
+        controls.addEventListener('change', keepAnchor);
         controls.addEventListener('change', invalidate);
         function animate() {
             if (document.hidden) {
@@ -1599,6 +1631,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             window.removeEventListener("dentaya-customization-change", handleThemeChange);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
             for (const name of events) renderer.domElement.removeEventListener(name, invalidate, true);
+            controls.removeEventListener('change', keepAnchor);
             controls.removeEventListener('change', invalidate);
                         cancelAnimationFrame(frame);
             cameraMotionRef.current = null;
@@ -1614,7 +1647,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
             renderer.domElement.removeEventListener("pointercancel", handlePointerCancel);
             renderer.domElement.removeEventListener("lostpointercapture", handleLostPointerCapture);
             renderer.domElement.removeEventListener("pointerleave", handlePointerLeave);
-            renderer.domElement.removeEventListener("wheel", handleWheel);
+            renderer.domElement.removeEventListener("wheel", handleWheel, true);
             renderer.domElement.removeEventListener("contextmenu", handleContextMenu);
             window.removeEventListener("keydown", handleModifierKeyDown);
             window.removeEventListener("keyup", handleModifierKeyUp);
@@ -2467,6 +2500,7 @@ const DesignViewport = forwardRef<DesignViewportHandle, Props>(function DesignVi
         const camera = cameraRef.current, controls = controlsRef.current;
         if (!camera || !controls)
             return;
+        orbitAnchorRef.current = null;
         const duration = animated ? experienceDuration('camera') : 0;
         const damping = controls.enableDamping;
         controls.enableDamping = false;

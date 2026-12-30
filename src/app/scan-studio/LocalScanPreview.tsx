@@ -8,7 +8,9 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { PLYLoader } from "three/examples/jsm/loaders/PLYLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mountViewportAxes } from "@/lib/viewport-axes";
-import { frameScanCamera } from "@/lib/scan-camera";
+import { frameScanCamera, scanWheelScale, scanZoomAt } from "@/lib/scan-camera";
+import { createCameraMotion, sampleCameraMotion } from "@/lib/cad-camera-motion";
+import { experienceDuration } from "@/lib/experience-preferences";
 import { prepareScanSurface, scanPreviewDirection } from "@/lib/cad-scan-surface";
 import { analyzeMeshGeometry, type MeshIntakeStatus, type MeshTopologyMode } from "@/lib/mesh-quality";
 
@@ -43,7 +45,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
     const { locale } = useTranslation();
     const { webglFailed, parseFailed } = scanStudioText(locale);
     const hostRef = useRef<HTMLDivElement>(null);
-    const fitRef = useRef<((view: ScanDirection) => void) | null>(null);
+    const fitRef = useRef<((view: ScanDirection, animate?: boolean) => void) | null>(null);
     const viewRef = useRef<ScanDirection>('iso');
     const renderRef = useRef<(() => void) | null>(null);
     const materialRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -62,7 +64,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
         const axes = mountViewportAxes(host);
         camera.up.set(0, 0, 1);
         const controls = new OrbitControls(camera, renderer.domElement);
-        // A fixed view must settle immediately, even with a million-face scan.
+        // Animate changes of view separately so dragging always has immediate control.
         controls.enableDamping = false;
         controls.screenSpacePanning = true;
         scene.add(new THREE.HemisphereLight(0xffffff, 0x9f96a5, 2.1));
@@ -77,8 +79,54 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
         let renderFrame = 0;
         let active = true;
         let manualView = false;
-        const onInput = () => { manualView = true; };
+        let motion: { path: ReturnType<typeof createCameraMotion>; zoom: boolean } | null = null;
+        let surface: THREE.Mesh | null = null;
+        const onInput = () => { manualView = true; motion = null; };
         controls.addEventListener("start", onInput);
+
+        function move(position: THREE.Vector3, target: THREE.Vector3, duration: number, zoom = false) {
+            motion = duration ? { path: createCameraMotion(camera.position, controls.target, position, target, duration, performance.now()), zoom } : null;
+            if (!motion) {
+                camera.position.copy(position);
+                controls.target.copy(target);
+                controls.update();
+            }
+            requestRender();
+        }
+        function pointer(event: MouseEvent) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            if (!rect.width || !rect.height) return null;
+            return new THREE.Vector2(2 * (event.clientX - rect.left) / rect.width - 1,
+                1 - 2 * (event.clientY - rect.top) / rect.height);
+        }
+        function wheel(event: WheelEvent) {
+            if (!surface) return;
+            // Intercept only wheel input. OrbitControls retains pinch, drag and pan.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const point = pointer(event);
+            const scale = scanWheelScale(event, renderer.domElement.clientHeight);
+            if (!point || scale === 1) return;
+            manualView = true;
+            const radius = motion?.zoom ? motion.path.toRadius : controls.getDistance();
+            const distance = THREE.MathUtils.clamp(radius * scale, controls.minDistance, controls.maxDistance);
+            const next = scanZoomAt(camera, controls.target, point.x, point.y, distance);
+            move(next.position, next.target, Math.min(120, experienceDuration("camera")), true);
+        }
+        function focusSurface(event: MouseEvent) {
+            if (!surface || event.button !== 0) return;
+            const point = pointer(event);
+            if (!point) return;
+            const ray = new THREE.Raycaster();
+            ray.setFromCamera(point, camera);
+            const hit = ray.intersectObject(surface, false)[0];
+            if (!hit) return;
+            onInput();
+            const position = camera.position.clone().sub(controls.target).add(hit.point);
+            move(position, hit.point, experienceDuration("camera"));
+        }
+        renderer.domElement.addEventListener("wheel", wheel, { capture: true, passive: false });
+        renderer.domElement.addEventListener("dblclick", focusSurface);
 
         function resize() {
             const width = host!.clientWidth || 1;
@@ -132,13 +180,19 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
                 materialRef.current = material;
                 const mesh = new THREE.Mesh(geometry, material);
                 scene.add(mesh);
+                surface = mesh;
                 const preview = scanPreviewDirection(geometry);
-                fitRef.current = view => {
+                fitRef.current = (view, animate = false) => {
                     manualView = false;
                     const direction = view === "iso" && preview ? preview : new THREE.Vector3(...scanDirections[view]);
-                    frameScanCamera(camera, controls.target, direction, [mesh]);
-                    controls.update();
-                    requestRender();
+                    const pose = camera.clone(), target = new THREE.Vector3();
+                    if (!frameScanCamera(pose, target, direction, [mesh])) return;
+                    controls.minDistance = Math.max(.01, pose.near * 4);
+                    controls.maxDistance = pose.far * .45;
+                    camera.near = pose.near;
+                    camera.far = pose.far;
+                    camera.updateProjectionMatrix();
+                    move(pose.position, target, animate ? experienceDuration("camera") : 0);
                 };
                 fitRef.current(viewRef.current);
             } catch {
@@ -146,9 +200,16 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
             }
         }
         void load();
-        function render() {
+        function render(time: number) {
             renderFrame = 0;
             if (!active || document.hidden) return;
+            if (motion) {
+                const sample = sampleCameraMotion(motion.path, time);
+                camera.position.copy(sample.position);
+                controls.target.copy(sample.target);
+                if (sample.done) motion = null;
+                else requestRender();
+            }
             controls.update();
             renderer.render(scene, camera);
             axes.update(camera);
@@ -172,6 +233,8 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
             document.removeEventListener("visibilitychange", visibility);
             cancelAnimationFrame(renderFrame);
             observer.disconnect();
+            renderer.domElement.removeEventListener("wheel", wheel, true);
+            renderer.domElement.removeEventListener("dblclick", focusSurface);
             controls.removeEventListener("change", requestRender);
             controls.removeEventListener("start", onInput);
             controls.dispose();
@@ -188,7 +251,7 @@ export default function LocalScanPreview({ file, onStats, frame, wireframe }: {
     }, [file, onStats, parseFailed, webglFailed]);
     useEffect(() => {
         viewRef.current = frame.view;
-        fitRef.current?.(frame.view);
+        fitRef.current?.(frame.view, true);
     }, [frame]);
     useEffect(() => {
         wireframeRef.current = wireframe;
