@@ -10,7 +10,7 @@ function createWindowLayouts({directory, screen}) {
         const parsed = JSON.parse(fs.readFileSync(filename,'utf8'));
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) saved = parsed;
     } catch {}
-    const slots = new Set(['workspace','cad']);
+    const slots = new Set(['workspace','cad','scan']);
     let sequence = 0;
 
     function get(slot, fallback, minimum) {
@@ -19,7 +19,7 @@ function createWindowLayouts({directory, screen}) {
         if (!value || ![value.x,value.y,value.width,value.height].every(Number.isSafeInteger)) {
             const area = screen?.getPrimaryDisplay().workArea;
             const bounds = area ? {width:Math.min(fallback.width,area.width),height:Math.min(fallback.height,area.height)} : fallback;
-            return {bounds,maximized:slot==='cad'};
+            return {bounds,maximized:slot==='cad'||slot==='scan'};
         }
         const area = screen.getDisplayMatching(value).workArea;
         const width = Math.min(area.width,Math.max(minimum.width,value.width));

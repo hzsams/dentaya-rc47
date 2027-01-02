@@ -28,6 +28,20 @@
   background-color: #365776;
 }
 .professional-chrome .desktop-module-navigation a.workspace-module-link[aria-current] svg { color: #afe1ff; }
+.desktop-module-navigation .workspace-scan-group { flex: none; }
+.desktop-module-navigation button.workspace-scan-folder {
+  display: flex; align-items: center; width: 100%; gap: 10px; padding: 5px 13px;
+  min-height: 30px; font: inherit; font-size: calc(12.5px * var(--dy-custom-text-scale, 1));
+  color: var(--studio-text); background: transparent; border: 0; border-radius: 0;
+  box-shadow: none; cursor: pointer; text-align: start;
+}
+.desktop-module-navigation button.workspace-scan-folder:hover { background: var(--studio-panel); }
+.workspace-scan-folder svg { flex: none; }
+.workspace-scan-folder svg:first-child { color: #94daca; }
+.workspace-scan-folder svg:last-child { margin-inline-start: auto; }
+.workspace-scan-folder[aria-expanded=true] svg:last-child { transform: rotate(90deg); }
+.desktop-module-navigation #workspace-scan-links { margin-inline-start: 20px; border-inline-start: 1px solid var(--rail-edge); }
+.desktop-module-navigation #workspace-scan-links a.workspace-module-link { padding-inline-start: 11px; gap: 8px; }
 .professional-chrome .workspace-rail-separator { margin: 5px 12px; }
 .professional-chrome .desktop-statusbar {
   background: var(--rail-base);

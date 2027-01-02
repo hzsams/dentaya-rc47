@@ -59,6 +59,14 @@ const labRoutes = routes({ type: 'laboratory', role: 'technician' });
 assert.ok(labRoutes.includes('/design') && labRoutes.includes('/cad-library'));
 assert.ok(!labRoutes.includes('/patients') && !labRoutes.includes('/appointments'));
 assert.ok(!routes({ type: 'laboratory', role: 'viewer' }).includes('/design'));
+for (const [workspace, folder] of [[{type:'clinic',role:'owner'}, 'clinic/scans'], [{type:'laboratory',role:'technician'}, 'lab/scans']] as const) {
+  const nodes = workspaceModuleTree(workspace);
+  for (const path of ['/scan-studio','/scans']) {
+    assert.deepEqual(moduleAncestorIds(nodes, path), [folder]);
+    assert.equal(moduleDestinations(nodes).filter(node => node.href === path).length, 1);
+  }
+}
+assert.deepEqual(moduleAncestorIds(workspaceModuleTree({type:'courier',role:'courier'}), '/scan-studio'), []);
 const academicRoutes = routes({ type: 'academic', role: 'viewer' });
 assert.ok(academicRoutes.includes('/academic') && academicRoutes.includes('/training'));
 assert.ok(!academicRoutes.includes('/patients'));

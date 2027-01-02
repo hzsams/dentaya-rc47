@@ -7,10 +7,21 @@ import DentayaIcon from './DentayaIcon';
 import { filterModuleTree, isCurrentModule, moduleAncestorIds, moduleDestinationLabel, moduleFolderIds, type ModuleNode } from '@/lib/module-navigation';
 import { moduleNavigationText } from '@/lib/i18n/module-navigation';
 import { ayaHrefFromPathname } from '@/lib/aya-module-navigation';
+import { isWindowScopedSession } from '@/lib/supabase';
+
+// In Electron, let the authorized window-open handler launch SCAN without
+// routing the hub through the editor and reloading the user's current screen.
+// Browser navigation and per-window session storage keep their own document.
+export function useScanWindowTarget() {
+  const [native, setNative] = useState(false);
+  useEffect(() => { setNative(Boolean(window.dentayaDesktop?.bindWorkspace) && !isWindowScopedSession()); }, []);
+  return (href: string) => native && href === '/scan-studio' ? '_blank' : undefined;
+}
 
 export default function ModuleNavigation({ pathname, nodes }: { pathname: string; nodes: ModuleNode[] }) {
   const { t: uiText, locale } = useTranslation();
   const copy = moduleNavigationText(locale);
+  const windowTarget = useScanWindowTarget();
   const tree = useRef<HTMLElement>(null);
   const id = useId();
   const [expanded, setExpanded] = useState(() => new Set(moduleAncestorIds(nodes, pathname)));
@@ -60,7 +71,7 @@ export default function ModuleNavigation({ pathname, nodes }: { pathname: string
   }
   function render(nodes: ModuleNode[], parent?: string) {
     return nodes.map(node => {
-      if (node.kind === 'module') return <UiNode as="li" key={node.href}><Link className="desktop-module-leaf" data-module-control="" data-parent-folder={parent} href={node.href === '/ai' ? ayaHrefFromPathname(pathname.split('?')[0]) : node.href} aria-current={isCurrentModule(pathname, node.href) ? 'page' : undefined} translateChildren={false}><DentayaIcon name={node.icon} size={17}/><UiNode as="span" translateChildren={false}>{label(node)}</UiNode></Link></UiNode>;
+      if (node.kind === 'module') return <UiNode as="li" key={node.href}><Link target={windowTarget(node.href)} className="desktop-module-leaf" data-module-control="" data-parent-folder={parent} href={node.href === '/ai' ? ayaHrefFromPathname(pathname.split('?')[0]) : node.href} aria-current={isCurrentModule(pathname, node.href) ? 'page' : undefined} translateChildren={false}><DentayaIcon name={node.icon} size={17}/><UiNode as="span" translateChildren={false}>{label(node)}</UiNode></Link></UiNode>;
       const open = openFolders.has(node.id), childrenId = `${id}-${node.id.replaceAll('/', '-')}`;
       return <UiNode as="li" key={node.id} className={node.label === 'system' ? 'module-system-tools' : undefined}>
         <UiNode as="button" type="button" className="desktop-module-folder" data-module-control="" data-folder-id={node.id} data-parent-folder={parent} aria-expanded={open} aria-controls={childrenId} onClick={() => toggle(node.id)} translateChildren={false}>

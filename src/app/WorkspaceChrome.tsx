@@ -5,7 +5,8 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type Keyboard
 import Link from "@/lib/i18n/UiLink";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BrandLogo } from "./BrandLogo";
-import ModuleNavigation from "./ModuleNavigation";
+import ModuleNavigation, { useScanWindowTarget } from "./ModuleNavigation";
+import { moduleNavigationText } from '@/lib/i18n/module-navigation';
 import DentayaIcon from "./DentayaIcon";
 import LanguageSettings, { LanguageSelect } from "./LanguageSettings";
 import ExperienceSettings from "./ExperienceSettings";
@@ -55,7 +56,7 @@ export default function WorkspaceChrome({ children }: {
     const isDesktop = !isStandaloneWorkspacePage(pathname);
     const moduleKey = pathname.split('/')[1];
     const menuNodes = useMemo(() => workspaceModuleTree(workspace), [workspace]);
-    const railItems = useMemo(() => menuNodes.filter((node): node is ModuleDestination => node.kind === 'module'), [menuNodes]);
+    const railItems = useMemo(() => menuNodes.filter(node => node.kind === 'module' || node.label === 'scans'), [menuNodes]);
     const [preferences, setPreferences] = useState(defaults);
     const [tab, setTab] = useState("appearance");
     const [message, setMessage] = useState("");
@@ -229,29 +230,62 @@ export default function WorkspaceChrome({ children }: {
   </>;
 }
 
-function WorkspaceRail({ items, pathname, compact }: { items: ModuleDestination[]; pathname: string; compact: boolean }) {
+function WorkspaceRail({ items, pathname, compact }: { items: ModuleNode[]; pathname: string; compact: boolean }) {
     const { t, locale } = useTranslation();
     const path = useWorkspaceLocation(pathname);
+    const windowTarget = useScanWindowTarget();
+    const [scansClosed, setScansClosed] = useState(false);
+    useEffect(() => {
+        if (isCurrentModule(path, '/scans')) setScansClosed(false);
+    }, [path]);
     function navigate(event:ReactKeyboardEvent<HTMLElement>) {
         if(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const links=Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]'));
+        const links=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href],button')).filter(el=>el.getClientRects().length);
+        const target=event.target as HTMLElement;
+        const folder=event.currentTarget.querySelector<HTMLButtonElement>('.workspace-scan-folder');
+        if (folder && event.key==='ArrowLeft' && target.closest('.workspace-scan-group')) {
+            event.preventDefault();
+            if (target===folder) setScansClosed(true);
+            else folder.focus();
+            return;
+        }
+        if (folder && target===folder && event.key==='ArrowRight' && scansClosed) {
+            event.preventDefault();
+            setScansClosed(false);
+            return;
+        }
         const index=links.findIndex(link=>link===event.target);
         if(index<0) return;
-        const next=event.key==='ArrowUp'?index-1:event.key==='ArrowDown'?index+1:
+        const next=event.key==='ArrowUp'?index-1:event.key==='ArrowDown'||(target===folder && event.key==='ArrowRight')?index+1:
             event.key==='Home'?0:event.key==='End'?links.length-1:null;
         if(next===null) return;
         event.preventDefault();
         links[Math.max(0,Math.min(links.length-1,next))]?.focus();
     }
+    function railLink(item: ModuleDestination) {
+        const label = moduleDestinationLabel(item, locale, t);
+        return <Link key={item.href} target={windowTarget(item.href)} href={item.href === '/ai' ? ayaHrefFromPathname(pathname) : item.href} aria-current={isCurrentModule(path, item.href) ? 'page' : undefined} className="workspace-module-link" title={label} aria-label={compact ? label : undefined} translateChildren={false}>
+            <DentayaIcon name={item.href === '/scans' ? 'history' : item.icon} size={16}/><UiNode as="span">{label}</UiNode>
+        </Link>;
+    }
     return <UiNode as="nav" onKeyDown={navigate} aria-label={workspaceText(locale).navigation} className="workspace-module-links" id="workspace-module-links" translateChildren={false}>
         {items.map((item, index) => {
-            const label = moduleDestinationLabel(item, locale, t);
+            if (item.kind === 'folder') {
+                const children = moduleDestinations(item.children).map(railLink);
+                if (compact) return <Fragment key={item.id}>{children}</Fragment>;
+                return <UiNode as="div" key={item.id} className="workspace-scan-group">
+                    <UiNode as="button" type="button" className="workspace-scan-folder" aria-expanded={!scansClosed} aria-controls="workspace-scan-links" onClick={() => setScansClosed(closed => !closed)}>
+                        <svg width="16" height="16" viewBox="0 0 24 22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d={scansClosed ? 'M3 5h7l2 3h9v12H3V5Z' : 'M3 7V4h7l2 3h9v3M2 10h21l-3 10H5L2 10Z'}/></svg>
+                        <UiNode as="span">{moduleNavigationText(locale).folders[item.label]}</UiNode>
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 2 4 4-4 4"/></svg>
+                    </UiNode>
+                    <UiNode as="div" id="workspace-scan-links" hidden={scansClosed}>{children}</UiNode>
+                </UiNode>;
+            }
             const sectionStart = index > 0 && (index === 1 || item.href === '/messages' || item.href === '/settings');
             return <Fragment key={item.href}>
                 {sectionStart && <UiNode as="hr" className="workspace-rail-separator" aria-hidden="true"/>}
-                <Link href={item.href === '/ai' ? ayaHrefFromPathname(pathname) : item.href} aria-current={isCurrentModule(path, item.href) ? 'page' : undefined} className="workspace-module-link" title={label} aria-label={compact ? label : undefined} translateChildren={false}>
-                    <DentayaIcon name={item.icon} size={16}/><UiNode as="span">{label}</UiNode>
-                </Link>
+                {railLink(item)}
             </Fragment>;
         })}
     </UiNode>;

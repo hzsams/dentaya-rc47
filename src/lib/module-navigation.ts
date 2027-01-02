@@ -73,18 +73,21 @@ export function workspaceModuleTree(workspace: WorkspaceAuthority | null): Modul
     return filterAllowed([home, ...views, named('/messages', 'Gönderi notları', 'Shipment notes', 'message'), existing('/notifications'),
       named('/ai', 'AYA Logistics', 'AYA Logistics', 'ai'), settings], workspace);
   }
-  const area: Record<Exclude<WorkspaceAuthority['type'], 'courier'>, ModuleDestination[]> = {
+  const scans = folder(workspace.type === 'clinic' ? 'clinic/scans' : 'lab/scans', 'scans', [
+    existing('/scan-studio'), existing('/scans'),
+  ]);
+  const area: Record<Exclude<WorkspaceAuthority['type'], 'courier'>, ModuleNode[]> = {
     clinic: [
       named('/workspace', 'Klinik İş Yöneticisi', 'Clinic Work Manager', 'case'),
-      existing('/patients'), existing('/appointments'), existing('/cases'), existing('/scans'),
-      existing('/scan-studio'), named('/twin', 'Dijital model', 'Digital model', 'scan'),
+      existing('/patients'), existing('/appointments'), existing('/cases'), scans,
+      named('/twin', 'Dijital model', 'Digital model', 'scan'),
       named('/labs', 'Laboratuvar ağı', 'Laboratory network', 'lab'),
       existing('/operations'), existing('/finance'), named('/logistics', 'Gönderi takibi', 'Shipment tracking', 'logistics'),
     ],
     laboratory: [
       named('/lab', 'İş Yöneticisi', 'Work Manager', 'case'),
       existing('/cases'), named('/design', 'DentAYA CAD', 'DentAYA CAD', 'design', 'design marjin STL'),
-      existing('/scan-studio'), existing('/scans'), existing('/cad-library'), named('/labs', 'Laboratuvar ağı', 'Laboratory network', 'lab'),
+      scans, existing('/cad-library'), named('/labs', 'Laboratuvar ağı', 'Laboratory network', 'lab'),
       named('/operations', 'Üretim takibi', 'Production tracking', 'shield'),
       existing('/finance'), named('/logistics', 'Gönderi takibi', 'Shipment tracking', 'logistics'),
     ],
@@ -92,7 +95,7 @@ export function workspaceModuleTree(workspace: WorkspaceAuthority | null): Modul
   };
   return filterAllowed([
     home,
-    ...area[workspace.type].filter(node => node.href !== home.href),
+    ...area[workspace.type].filter(node => node.kind === 'folder' || node.href !== home.href),
     ...communication, named('/community', 'Forum', 'Forum', 'team'), named('/ai', 'AYA AI', 'AYA AI', 'ai'),
     existing('/team'), existing('/ops-health'), settings, managerTools,
   ], workspace);

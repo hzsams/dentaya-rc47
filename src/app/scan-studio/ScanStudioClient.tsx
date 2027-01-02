@@ -13,6 +13,7 @@ import { useRouter, useSearchParams, } from "next/navigation";
 import { dentayaError } from "@/lib/dentaya-errors";
 import { supabase } from "@/lib/supabase";
 import { getActiveMembership } from "@/lib/workspace-membership";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { canAccessWorkspaceRoute, canSaveWorkspaceScan } from "../../../electron/workspace-policy.cjs";
 import { useDentayaThemeRuntime } from "@/app/dentaya-theme";
 import ConnectionStatus from "@/app/ConnectionStatus";
@@ -102,12 +103,27 @@ export default function ScanStudioClient() {
     const selectedCase = useMemo(() => cases.find((item) => item.id === caseId) ?? null, [cases, caseId]);
     const lastScope = useRef(intakeScope);
     const caseMatches = !caseId || selectedCase?.patient_id === patientId;
+    const defaultPurpose = isLab ? "master_model" : "intraoral";
+    const pendingRecordData = Object.values(drafts).some(Boolean) ||
+        Boolean(notes.trim() || shade.trim() || completeness.trim());
+    const dirty = saving || pendingRecordData || Boolean(scannerBrand.trim() || scannerModel.trim()) ||
+        captureMethod !== "import" || (!loading && purpose !== defaultPurpose);
+    const savedDestination = useRef<string | null>(null);
+    useUnsavedChanges(dirty, locale);
+    // Navigate only after React has removed the native window's unload guard.
+    useEffect(() => {
+        if (dirty || !savedDestination.current) return;
+        const destination = savedDestination.current;
+        savedDestination.current = null;
+        router.push(destination);
+    }, [dirty, router]);
 
     // Neither a previous patient's files nor their metadata may be reused by
     // a new case, even if the user re-confirms the units. Invalidate before paint.
     useLayoutEffect(() => {
         if (lastScope.current === intakeScope) return;
         lastScope.current = intakeScope;
+        savedDestination.current = null;
         scanRequests.current = {};
         setCommittedScans({});
         setSavedStages({});
@@ -122,8 +138,7 @@ export default function ScanStudioClient() {
 
     function changeSubject(nextPatient: string, nextCase: string) {
         if (saving || saveLock.current || (nextPatient === patientId && nextCase === caseId)) return;
-        const pending = Object.values(drafts).some(Boolean) || notes.trim() || shade.trim() || completeness.trim();
-        if (pending && !window.confirm(uiText("Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?"))) return;
+        if (pendingRecordData && !window.confirm(uiText("Hasta veya vaka değiştiğinde kaydedilmemiş taramalar ve notlar bu ekrandan kaldırılacak. Devam edilsin mi?"))) return;
         setPatientId(nextPatient);
         setCaseId(nextCase);
     }
@@ -542,12 +557,17 @@ export default function ScanStudioClient() {
                 setFrame({view: "iso"});
                 return;
             }
-            if (canDesign) {
-                router.push(captureUrl(caseId,completed));
-            }
-            else {
-                router.push(`/scans?patient=${patientId}`);
-            }
+            savedDestination.current = canDesign
+                ? captureUrl(caseId, completed)
+                : `/scans?patient=${patientId}`;
+            setDrafts({});
+            setNotes("");
+            setShade("");
+            setCompleteness("");
+            setScannerBrand("");
+            setScannerModel("");
+            setCaptureMethod("import");
+            setPurpose(defaultPurpose);
         } catch (error) {
             setMessage(dentayaError(error, "Tarama kaydı oluşturulamadı."));
         } finally {

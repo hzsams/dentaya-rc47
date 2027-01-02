@@ -4,11 +4,14 @@ const { app, BrowserWindow, Menu, shell, dialog, ipcMain, safeStorage, screen, n
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
+const { showStartup } = require('./startup.cjs');
 const { createDesktopServer } = require("./desktop-server.cjs");
 const { readDesktopAccountConnection } = require("./account-connection.cjs");
 const { createAccountTransport } = require("./account-transport.cjs");
 const { createWindowLayouts } = require('./window-layout.cjs');
 const { isCadDesignUrl } = require('./cad-route.cjs');
+const { isScanStudioUrl } = require('./scan-route.cjs');
+const scanDiscard = require('./scan-discard.json');
 const { canAccessWorkspaceRoute, canProposeWorkspaceAction, routeRoot } = require('./workspace-policy.cjs');
 const { createWorkspaceAuthority } = require('./workspace-authority.cjs');
 const { AYA_MODULE_ACTION_IDS } = require('./aya/module-actions.cjs');
@@ -30,17 +33,22 @@ const desktopAccountConnection = app.isPackaged
 app.commandLine.appendSwitch("disable-http-cache");
 
 let mainWindow = null;
-let cadWindow = null;
+const studios = {
+  cad: {route: '/design', title: 'DentAYA CAD', window: null},
+  scan: {route: '/scan-studio', title: 'DentAYA SCAN', window: null},
+};
 let desktopServer = null;
 let desktopServerLog = null;
 let hubReady = false;
+let finishStartup = () => {};
 let lastHubUrl = `${BASE_URL}/workspace-entry`;
 let hubNavigationRevision = 0;
-let handleBoundCadRoute = null;
+let handleBoundStudioRoute = null;
 const layouts = createWindowLayouts({directory:desktopUserData,screen});
 const workspaceMinimum = {width:1024,height:680};
-const cadMinimum = {width:1050,height:680};
+const studioMinimum = {width:1050,height:680};
 const loginRoutes = new Set(['/login','/register','/auth','/workspace-entry','/invite']);
+const isolatedRoutes = new Set(['/login','/register','/auth','/demo','/local-aya']);
 function compactWindowSize(display, route) {
   const dimensions = route === '/login' ? {width:866,height:660} : {width:550,height:650};
   return {width:Math.min(dimensions.width,display?.workArea.width ?? dimensions.width),height:Math.min(dimensions.height,display?.workArea.height ?? dimensions.height)};
@@ -74,13 +82,18 @@ function normalizeUrl(url) {
 }
 
 function isSameOrigin(url) {
-  try { return new URL(url, BASE_URL).origin === new URL(BASE_URL).origin; }
+  try {
+    const target = new URL(url);
+    const base = new URL(BASE_URL);
+    return target.origin === base.origin && target.protocol === base.protocol && !target.username && !target.password;
+  }
   catch { return false; }
 }
 
 function openSafeExternal(url) {
   try {
     const target = new URL(url);
+    if (target.username || target.password) return;
     if (target.protocol === "https:" || target.protocol === "http:") {
       void shell.openExternal(target.toString());
     }
@@ -194,85 +207,130 @@ SERVER EXIT code=${code} signal=${signal}
   }
 }
 
-async function openCad(url, source, stillRequested = () => true) {
+function studioFor(target) {
+  if (isCadDesignUrl(target)) return 'cad';
+  return isScanStudioUrl(target) ? 'scan' : null;
+}
+
+function ownsWindow(win) {
+  return Boolean(win && !win.isDestroyed() &&
+    (win === mainWindow || win === studios.cad.window || win === studios.scan.window));
+}
+
+function configureNavigation(win) {
+  const source = win.webContents;
+  source.setWindowOpenHandler(({url}) => {
+    if (isSameOrigin(url)) {
+      if (studioFor(url)) void openStudio(url, source);
+      else openHub(url);
+    } else {
+      openSafeExternal(url);
+    }
+    return {action: 'deny'};
+  });
+  source.on('will-navigate', (event, fallbackUrl) => {
+    const url = event.url ?? fallbackUrl;
+    if (isSameOrigin(url)) return;
+    event.preventDefault();
+    openSafeExternal(url);
+  });
+  source.on('will-redirect', (event, fallbackUrl) => {
+    if (!isSameOrigin(event.url ?? fallbackUrl)) event.preventDefault();
+  });
+
+  // In Electron the renderer can veto close and ordinary loadURL navigations.
+  // Overriding that veto is permitted only after an explicit discard choice.
+  source.on('will-prevent-unload', event => {
+    if (!ownsWindow(win) || !isSameOrigin(source.getURL()) || !isScanStudioUrl(source.getURL())) return;
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning', title: 'DentAYA SCAN',
+      message: scanDiscard[desktopLocale] || scanDiscard.en,
+      buttons: desktopLocale === 'tr' ? ['Taramaya dön', 'Değişiklikleri sil']
+        : desktopLocale === 'en' ? ['Keep editing', 'Discard changes'] : [menuText('İptal'), menuText('Sil')],
+      defaultId: 0, cancelId: 0, noLink: true,
+    });
+    if (choice === 1) event.preventDefault();
+  });
+}
+
+async function openStudio(url, source, stillRequested = () => true) {
   const target = normalizeUrl(url);
-  if (!source || source.isDestroyed() || !isSameOrigin(target) || !isCadDesignUrl(target)) return false;
+  const kind = studioFor(target);
+  if (!kind || !source || source.isDestroyed() || !isSameOrigin(target)) return false;
+  const studio = studios[kind];
   const sourceUrl = source.getURL();
   const sourceWindow = BrowserWindow.fromWebContents(source);
-  if (!sourceWindow || ![mainWindow, cadWindow].includes(sourceWindow) || !isSameOrigin(sourceUrl)) return false;
+  if (!ownsWindow(sourceWindow) || !isSameOrigin(sourceUrl)) return false;
+  if (isolatedRoutes.has(routeRoot(new URL(sourceUrl).pathname))) return false;
   const scope = await workspaceAuthority.verify(source.id);
-  if (source.isDestroyed() || source.getURL() !== sourceUrl || !stillRequested() || !canAccessWorkspaceRoute(scope, '/design')) return false;
+  if (source.isDestroyed() || source.getURL() !== sourceUrl || !stillRequested() || !canAccessWorkspaceRoute(scope, studio.route)) return false;
   if (workspaceAuthority.isWindowScoped(source.id)) {
     if (source.getURL() !== target) void source.loadURL(target).catch(() => {});
     return 'current-window';
   }
 
-  if (cadWindow && !cadWindow.isDestroyed()) {
-    // Electron's normal navigation honors the live CAD document's beforeunload guard.
-    if (cadWindow.webContents.getURL() !== target) void cadWindow.loadURL(target).catch(() => {});
-    if (!cadWindow.isFullScreen()) cadWindow.setFullScreen(true);
-    focusWindow(cadWindow);
+  const existing = studio.window;
+  if (existing && !existing.isDestroyed()) {
+    // A plain SCAN launcher resumes the current patient. A different target
+    // goes through beforeunload, never a renderer-side state replacement.
+    const resume = kind === 'scan' && !new URL(target).search;
+    if (!resume && existing.webContents.getURL() !== target) void existing.loadURL(target).catch(() => {});
+    if (!existing.isFullScreen()) existing.setFullScreen(true);
+    focusWindow(existing);
     return 'dedicated-window';
   }
 
-  const placement = layouts.get('cad',{width:1720,height:1000},cadMinimum);
+  const placement = layouts.get(kind,{width:1720,height:1000},studioMinimum);
   const win = new BrowserWindow({
     icon: path.join(__dirname, "dentaya.ico"),
     ...placement.bounds,
-    minWidth: cadMinimum.width,
-    minHeight: cadMinimum.height,
+    minWidth: studioMinimum.width,
+    minHeight: studioMinimum.height,
     show: false,
-    title: "DentAYA CAD",
+    title: studio.title,
     backgroundColor: "#080b0f",
     autoHideMenuBar: true,
     fullscreen: true,
     webPreferences: browserPreferences(),
   });
-  cadWindow = win;
+  studio.window = win;
 
   syncWindowLogo(win);
+  configureNavigation(win);
   win.once("ready-to-show", () => {
-    if (win.isDestroyed() || cadWindow !== win) return;
+    if (win.isDestroyed() || studio.window !== win) return;
     if (!win.isFullScreen()) win.setFullScreen(true);
     focusWindow(win);
   });
 
-  win.webContents.setWindowOpenHandler(({ url: nextUrl }) => {
-    if (isSameOrigin(nextUrl) && isCadDesignUrl(nextUrl)) {
-      void openCad(nextUrl, win.webContents);
-      return { action: "deny" };
-    }
-
-    if (isSameOrigin(nextUrl)) {
+  let transfer = null;
+  let navigationRevision = 0;
+  async function leaveStudio(nextUrl) {
+    const revision = ++navigationRevision;
+    if (win.isDestroyed() || studio.window !== win || !isSameOrigin(nextUrl)) return;
+    const nextKind = studioFor(nextUrl);
+    if (nextKind === kind) return;
+    // Only committed top-level navigations transfer the window. In particular,
+    // preserve the full CAD case/capture URL after a laboratory scan is saved.
+    if (nextKind) {
+      const stillRequested = () => revision === navigationRevision && !win.isDestroyed() && win.webContents.getURL() === nextUrl;
+      const disposition = await openStudio(nextUrl, win.webContents, stillRequested);
+      if (!stillRequested() || disposition !== 'dedicated-window') return;
+      transfer = studios[nextKind].window;
+    } else {
       openHub(nextUrl);
-      return { action: "deny" };
     }
-
-    openSafeExternal(nextUrl);
-    return { action: "deny" };
-  });
-
-  win.webContents.on("will-navigate", (event, nextUrl) => {
-    if (isSameOrigin(nextUrl)) return;
-    event.preventDefault();
-    openSafeExternal(nextUrl);
-  });
-
-  function returnFromCad(nextUrl) {
-    if (win.isDestroyed() || cadWindow !== win || !isSameOrigin(nextUrl) || isCadDesignUrl(nextUrl)) return;
-    // Only a committed renderer navigation can transfer the CAD window back to the hub.
-    openHub(nextUrl);
     win.close();
   }
-  win.webContents.on("did-navigate", (_event, nextUrl) => returnFromCad(nextUrl));
+  win.webContents.on("did-navigate", (_event, nextUrl) => void leaveStudio(nextUrl));
   win.webContents.on("did-navigate-in-page", (_event, nextUrl, isMainFrame) => {
-    if (isMainFrame) returnFromCad(nextUrl);
+    if (isMainFrame) void leaveStudio(nextUrl);
   });
 
-  win.on("close", () => layouts.remember('cad',win));
+  win.on("close", () => layouts.remember(kind,win));
   win.on("closed", () => {
-    if (cadWindow === win) cadWindow = null;
-    focusWindow(mainWindow);
+    if (studio.window === win) studio.window = null;
+    if (!transfer || transfer.isDestroyed()) focusWindow(mainWindow);
   });
   void win.loadURL(target).catch(error => {
     if (error.code !== 'ERR_ABORTED' && !win.isDestroyed()) win.close();
@@ -284,12 +342,12 @@ async function handleHubNavigation(url, source, onCurrentWindow) {
   const target = normalizeUrl(url);
   if (!isSameOrigin(target)) return;
   const revision = ++hubNavigationRevision;
-  if (!isCadDesignUrl(target)) {
-    lastHubUrl = target;
+  if (!studioFor(target)) {
+    if (routeRoot(new URL(target).pathname) !== '/scan-studio') lastHubUrl = target;
     return;
   }
   const stillRequested = () => revision === hubNavigationRevision && !source.isDestroyed() && source.getURL() === target;
-  const disposition = await openCad(target, source, stillRequested);
+  const disposition = await openStudio(target, source, stillRequested);
   if (!stillRequested()) return;
   if (disposition === 'current-window') onCurrentWindow();
   if (disposition === 'dedicated-window') await source.loadURL(lastHubUrl).catch(() => {});
@@ -297,7 +355,7 @@ async function handleHubNavigation(url, source, onCurrentWindow) {
 
 function openHub(url = `${BASE_URL}/workspace-entry`) {
   const target = normalizeUrl(url);
-  if (!isSameOrigin(target) || isCadDesignUrl(target)) return;
+  if (!isSameOrigin(target) || isCadDesignUrl(target) || routeRoot(new URL(target).pathname) === '/scan-studio') return;
   lastHubUrl = target;
   if (!mainWindow || mainWindow.isDestroyed()) {
     createHub(target);
@@ -329,22 +387,22 @@ function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
   lastHubUrl = target;
 
   syncWindowLogo(mainWindow);
-  mainWindow.once("ready-to-show", () => {
-    focusWindow(mainWindow);
-  });
-
   const win = mainWindow;
+  win.once("ready-to-show", () => {
+    focusWindow(win);
+    finishStartup();
+  });
   const source = win.webContents;
-  let fullscreenBeforeCad = null;
-  function enterCad() {
-    if (win.isDestroyed() || fullscreenBeforeCad !== null) return;
-    fullscreenBeforeCad = win.isFullScreen();
-    if (!fullscreenBeforeCad) win.setFullScreen(true);
+  let fullscreenBeforeStudio = null;
+  function enterStudio() {
+    if (win.isDestroyed() || fullscreenBeforeStudio !== null) return;
+    fullscreenBeforeStudio = win.isFullScreen();
+    if (!fullscreenBeforeStudio) win.setFullScreen(true);
   }
-  function leaveCad() {
-    if (fullscreenBeforeCad === null) return;
-    const previous = fullscreenBeforeCad;
-    fullscreenBeforeCad = null;
+  function leaveStudio() {
+    if (fullscreenBeforeStudio === null) return;
+    const previous = fullscreenBeforeStudio;
+    fullscreenBeforeStudio = null;
     if (win.isFullScreen() !== previous) win.setFullScreen(previous);
   }
   function updateWindowMode(url) {
@@ -369,37 +427,17 @@ function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
       if (placement.maximized) win.maximize();
     }
   }
-  source.setWindowOpenHandler(({ url: nextUrl }) => {
-    if (isSameOrigin(nextUrl) && isCadDesignUrl(nextUrl)) {
-      void openCad(nextUrl, source);
-      return { action: "deny" };
-    }
-
-    if (isSameOrigin(nextUrl)) {
-      openHub(nextUrl);
-      return { action: "deny" };
-    }
-
-    openSafeExternal(nextUrl);
-    return { action: "deny" };
-  });
-
-  source.on("will-navigate", (event, nextUrl) => {
-    if (!isSameOrigin(nextUrl)) {
-      event.preventDefault();
-      openSafeExternal(nextUrl);
-    }
-  });
+  configureNavigation(win);
 
   function onNavigation(nextUrl) {
     if (!isSameOrigin(nextUrl)) return;
-    if (!isCadDesignUrl(nextUrl)) leaveCad();
+    if (!studioFor(nextUrl)) leaveStudio();
     updateWindowMode(nextUrl);
-    void handleHubNavigation(nextUrl, source, enterCad);
+    void handleHubNavigation(nextUrl, source, enterStudio);
   }
-  handleBoundCadRoute = contents => {
+  handleBoundStudioRoute = contents => {
     // A refreshed document can restore its session after the first navigation event.
-    if (contents === source && !source.isDestroyed() && isCadDesignUrl(source.getURL())) onNavigation(source.getURL());
+    if (contents === source && !source.isDestroyed() && studioFor(source.getURL())) onNavigation(source.getURL());
   };
   source.on("did-navigate-in-page", (_event, nextUrl, isMainFrame) => {
     if (isMainFrame) onNavigation(nextUrl);
@@ -408,11 +446,17 @@ function createHub(initialUrl = `${BASE_URL}/workspace-entry`) {
 
   win.on("close", () => { if (!compactRoute) layouts.remember('workspace',win); });
   mainWindow.on("closed", () => {
+    finishStartup();
     mainWindow = null;
-    handleBoundCadRoute = null;
-    if (cadWindow && !cadWindow.isDestroyed()) cadWindow.close();
+    handleBoundStudioRoute = null;
+    for (const {window} of Object.values(studios)) if (window && !window.isDestroyed()) window.close();
   });
-  void win.loadURL(lastHubUrl).catch(() => {});
+  void win.loadURL(lastHubUrl).catch(error => {
+    if (win.isDestroyed() || error.code === 'ERR_ABORTED') return;
+    finishStartup();
+    dialog.showErrorBox(menuText("DentAYA Başlatma Hatası"), error.code || 'DESKTOP_SERVER_UNAVAILABLE');
+    win.close();
+  });
 }
 
 function stopServer() {
@@ -432,10 +476,12 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     try {
       try{const saved=JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),'interface-language.json'),'utf8'));await activateDesktopLanguage(saved.locale,false);}catch{}
+      finishStartup = showStartup({BrowserWindow, screen, locale: desktopLocale, label: menuText("Yükleniyor…")});
       await startPackagedServer();
       hubReady = true;
       createHub();
     } catch (err) {
+      finishStartup();
       dialog.showErrorBox(
         menuText("DentAYA Başlatma Hatası"),
         menuText(err instanceof Error ? err.message : String(err))
@@ -450,9 +496,12 @@ if (!gotLock) {
     else focusWindow(mainWindow);
   });
 
-  app.on("before-quit", stopServer);
+  // A studio can cancel beforeunload during quit. Keep services alive until it accepts.
+  app.on("before-quit", () => finishStartup());
+  app.on("will-quit", stopServer);
 
   app.on("window-all-closed", () => {
+    if (!hubReady) return; // An optional splash renderer may have failed before the server was ready.
     if (process.platform !== "darwin") {
       stopServer();
       app.quit();
@@ -463,17 +512,17 @@ if (!gotLock) {
 // Only our top-level, same-origin windows can request the narrowly scoped operation.
 ipcMain.handle("dentaya:desktop-icon", (event, logo) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (!win || ![mainWindow,cadWindow].includes(win) || event.senderFrame !== event.sender.mainFrame || !isSameOrigin(event.senderFrame.url)) return {ok:false,message:"İşlem bu pencereden yapılamıyor."};
+  if (!ownsWindow(win) || event.senderFrame !== event.sender.mainFrame || !isSameOrigin(event.senderFrame.url)) return {ok:false,message:"İşlem bu pencereden yapılamıyor."};
   return updateDesktopIcon({app,shell,logo});
 });
 
 let ayaConfigBusy=false;
-ipcMain.handle("dentaya:aya-connection",async(event,input)=>{const win=BrowserWindow.fromWebContents(event.sender);if(!win||![mainWindow,cadWindow].includes(win)||event.senderFrame!==event.sender.mainFrame||!isSameOrigin(event.senderFrame.url))return {ok:false,message:"İşlem bu pencereden yapılamıyor."};if(!app.isPackaged)return {ok:false,message:"Bu ayar kurulu masaüstü sürümünde kullanılabilir."};if(ayaConfigBusy)return {ok:false,message:"Bağlantı kontrolü sürüyor."};ayaConfigBusy=true;try{const result=await saveAyaConnection({directory:app.getPath("userData"),safeStorage,key:input?.key,model:input?.model});if(result.ok)setTimeout(()=>{app.relaunch();app.quit();},700);return result;}finally{ayaConfigBusy=false;}});
+ipcMain.handle("dentaya:aya-connection",async(event,input)=>{const win=BrowserWindow.fromWebContents(event.sender);if(!ownsWindow(win)||event.senderFrame!==event.sender.mainFrame||!isSameOrigin(event.senderFrame.url))return {ok:false,message:"İşlem bu pencereden yapılamıyor."};if(!app.isPackaged)return {ok:false,message:"Bu ayar kurulu masaüstü sürümünde kullanılabilir."};if(ayaConfigBusy)return {ok:false,message:"Bağlantı kontrolü sürüyor."};ayaConfigBusy=true;try{const result=await saveAyaConnection({directory:app.getPath("userData"),safeStorage,key:input?.key,model:input?.model});if(result.ok)setTimeout(()=>{app.relaunch();app.quit();},700);return result;}finally{ayaConfigBusy=false;}});
 
 const managedAya=require('./aya/managed-runtime.cjs').createManagedAya({directory:app.getPath('userData')});
 const localAya = require('./aya-local.cjs').createLocalAya({managed:managedAya});
-app.on('before-quit',()=>managedAya.dispose());
-function trustedAyaSender(event){const win=BrowserWindow.fromWebContents(event.sender);return win&&[mainWindow,cadWindow].includes(win)&&event.senderFrame===event.sender.mainFrame&&isSameOrigin(event.senderFrame.url);}
+app.on('will-quit',()=>managedAya.dispose());
+function trustedAyaSender(event){const win=BrowserWindow.fromWebContents(event.sender);return ownsWindow(win)&&event.senderFrame===event.sender.mainFrame&&isSameOrigin(event.senderFrame.url);}
 const requestAccount = createAccountTransport(desktopAccountConnection, {fetchImpl: (url, init) => net.fetch(url, init)});
 ipcMain.handle('dentaya:account-request', (event, input) => trustedAyaSender(event)
   ? requestAccount(input)
@@ -489,9 +538,9 @@ const workspaceAuthority = createWorkspaceAuthority({
 });
 ipcMain.handle('dentaya:workspace-bind', async (event, input) => {
  if (!trustedAyaSender(event) ||
-  (input !== null && ['/login','/register','/auth','/demo','/local-aya'].includes(routeRoot(new URL(event.senderFrame.url).pathname)))) return {ok:false};
+  (input !== null && isolatedRoutes.has(routeRoot(new URL(event.senderFrame.url).pathname)))) return {ok:false};
  const result = await workspaceAuthority.bind(event.sender.id, input);
- if (input && result.ok && !event.sender.isDestroyed() && trustedAyaSender(event)) handleBoundCadRoute?.(event.sender);
+ if (input && result.ok && !event.sender.isDestroyed() && trustedAyaSender(event)) handleBoundStudioRoute?.(event.sender);
  return result;
 });
 

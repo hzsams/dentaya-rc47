@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),{EventEmitter}=require('node:events'),{createRequire}=require('node:module');
 const filename=path.resolve(__dirname,'../electron/main.cjs'),realRequire=createRequire(filename),temporary=fs.mkdtempSync(path.join(os.tmpdir(),'dentaya-language-ipc-'));
-const handlers=new Map(),windows=[],cancelled=[],starts=[],gets=[];
+const handlers=new Map(),splashWindows=[],windows=[],cancelled=[],starts=[],gets=[];
 const workArea={x:0,y:0,width:1920,height:1080};
 let menu,busy=false,getHook,chatCalls=0,focusedId,authorityHook;
 class Window extends EventEmitter{
@@ -20,13 +20,16 @@ class Window extends EventEmitter{
   this.webContents.setWindowOpenHandler=fn=>{this.open=fn;};
   this.webContents.send=()=>{};
   this.webContents.loadURL=url=>this.loadURL(url);
-  windows.push(this);
+  if(options.frame===false){this.webContents.id=9000;splashWindows.push(this);}
+  else windows.push(this);
   app.emit('web-contents-created',null,this.webContents);
  }
  navigate(url,inPage=false){
   this.webContents.mainFrame.url=url;
   this.webContents.emit(inPage?'did-navigate-in-page':'did-navigate',{},url,true);
  }
+ async loadFile(file,options){this.file=file;this.query=options.query;}
+ destroy(){this.close();}
  async loadURL(url){
   if(this.blockClose)throw Object.assign(Error('Blocked by beforeunload'),{code:'ERR_ABORTED'});
   this.navigate(url);
@@ -197,6 +200,23 @@ async function verifyCadWindow(owned) {
 async function run(){
  vm.runInNewContext(fs.readFileSync(filename,'utf8'),{require:requireMock,__dirname:path.dirname(filename),process,console,URL,setTimeout,clearTimeout},{filename});await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(switchReads,['user-data-dir']);assert.equal(app.getPath('userData'),path.join(temporary,'DentAYA-Desktop'),'No command-line override retains the application profile directory');
+ assert.equal(splashWindows.length,1);
+ const [splash]=splashWindows;
+ assert.equal(splash.file,path.join(path.dirname(filename),'startup','index.html'));
+ const markup=fs.readFileSync(splash.file,'utf8');
+ assert.ok(markup.includes("default-src 'none'"));
+ for(const [,asset] of markup.matchAll(/(?:src|href)="([^"]+)"/g)){
+  assert.match(asset,/^[a-z0-9.-]+$/);
+  assert.ok(fs.statSync(path.join(path.dirname(splash.file),asset)).size>0,asset);
+ }
+ assert.equal(splash.query.version,require('../package.json').version);
+ assert.equal(splash.options.webPreferences.preload,undefined);
+ assert.equal(splash.options.webPreferences.sandbox,true);
+ assert.equal(splash.open({url:'https://example.invalid'}).action,'deny');
+ assert.equal(splash.isDestroyed(),false);
+ windows[0].emit('ready-to-show');
+ assert.equal(splash.isDestroyed(),true,'Hub readiness dismisses the splash even if splash painting is late');
+ splash.emit('ready-to-show');
  assert.equal(windows.length,1);const owned=windows[0],foreign=new Window();foreign.loadURL('http://localhost:3010/workspace');
  for(const channel of ['get','start','status','cancel','activate','import'])for(const ev of [event(foreign),event(owned,{url:owned.webContents.getURL()})])assert.equal((await handlers.get('dentaya:language-'+channel)(ev,{locale:'en',model:'qwen3:4b'})).error,'UNTRUSTED_WINDOW');
 

@@ -1,7 +1,7 @@
 {
   "release": "1.0.0-rc.66",
   "status": "development-rc66",
-  "date": "2026-12-31",
+  "date": "2027-01-02",
   "baseRelease": "1.0.0-rc.65",
   "baseCommit": "12b4f36f90c195e54424da493b06f1395b22400a",
   "branch": "codex/rc66-desktop",
@@ -826,8 +826,8 @@
     },
     {
       "path": "RC66_PROGRESS.md",
-      "size": 14765,
-      "sha256": "ab76c65a8167971cbcf385db4c9be3d449185dfab45a58fc7c970757a7045fe1"
+      "size": 17662,
+      "sha256": "fe851bf4334a1f8bb330a2d0b051fc1d301f66ae3dca4fd3fdfd34130b285bbc"
     },
     {
       "path": "RC6_CHANGELOG.md",
@@ -2246,8 +2246,8 @@
     },
     {
       "path": "electron/main.cjs",
-      "size": 26100,
-      "sha256": "b512b15e017829c51fa952f97dcc87ab5c7fc5f96cac513ec01f600b835fa44b"
+      "size": 28995,
+      "sha256": "4a8bdfc183c582e3370e0911f830dc9ebbbab65c18fe41354199f20b55e2238d"
     },
     {
       "path": "electron/preload.cjs",
@@ -2255,9 +2255,59 @@
       "sha256": "47ab23553bda39e0e4083525ba95970fc0a8cb82e87d1c4ff0b07e53921fa182"
     },
     {
+      "path": "electron/scan-discard.json",
+      "size": 3629,
+      "sha256": "c5c5539ae8f15d7e05f5d429638dc4dcddc9adb120a857bd4bac3dd34e33fc11"
+    },
+    {
+      "path": "electron/scan-route.cjs",
+      "size": 672,
+      "sha256": "28a788fe811dd23a453db9da386863408d8361e2acb6e5d5569f2cfeb6386372"
+    },
+    {
+      "path": "electron/startup.cjs",
+      "size": 1568,
+      "sha256": "2c437ee57bbf62e448916e31b6a03a375afe4cefb5fcbc98f78d779aef5271c1"
+    },
+    {
+      "path": "electron/startup/ATTRIBUTION.txt",
+      "size": 655,
+      "sha256": "de88f3e092a03498f705c428c07d18ad8792e6fd9fe3a396d10b0b7f7173d445"
+    },
+    {
+      "path": "electron/startup/brand.svg",
+      "size": 4183,
+      "sha256": "e45043daaadebf1cacb825f4ab2f7b43a7b8bff629f0498df53c0c8fd19c4bf5"
+    },
+    {
+      "path": "electron/startup/enamel.png",
+      "size": 829052,
+      "sha256": "c4000f7d469dac5245e740b7b13925af066e8632fa33f25d67c5034bea675fdc"
+    },
+    {
+      "path": "electron/startup/index.html",
+      "size": 1883,
+      "sha256": "ac2384e262deb3852d254a20b6752a42ba5f8365368badede02584dc74f8773a"
+    },
+    {
+      "path": "electron/startup/startup.css",
+      "size": 3083,
+      "sha256": "f500ccee8cd6d19ca01506840cb0c75e10ce39c859db47411ee2b1f4dcf5e615"
+    },
+    {
+      "path": "electron/startup/startup.js",
+      "size": 305,
+      "sha256": "07408d93c91d1ddd7370b9110bdca50aa799f7e92c9896454273d83b06a4683a"
+    },
+    {
+      "path": "electron/startup/topology.png",
+      "size": 823572,
+      "sha256": "2301f3d0a7fa738a95a556ded1f1f2eb60c46faa9cf08fba2a23f7e233ae97e5"
+    },
+    {
       "path": "electron/window-layout.cjs",
-      "size": 2015,
-      "sha256": "3fbeb6dc96eaa60eb86d583c50584ee0f92d0bb372bf95c6a48ec7fc91c196de"
+      "size": 2037,
+      "sha256": "cb6c73453eecad42ca4ce794ab3cc0d16e3994780bd642b2491f94a733b0da3d"
     },
     {
       "path": "electron/workspace-authority.cjs",
@@ -2301,8 +2351,8 @@
     },
     {
       "path": "package.json",
-      "size": 12692,
-      "sha256": "0598ace17206889c5645583431a95b70850734e02dabb5e474579c68da655a8a"
+      "size": 12736,
+      "sha256": "44758798a56895acbeca66df19cc9dd6c87a58a060b9c3539e96cf8b6071ff39"
     },
     {
       "path": "public/brand/DentAYA_Premium_Atelier.svg",
@@ -8641,8 +8691,8 @@
     },
     {
       "path": "scripts/verify-desktop-language.cjs",
-      "size": 15412,
-      "sha256": "c92c215e559c5089918cab9b04c540aaff764d09098527c14090000e854caa50"
+      "size": 16552,
+      "sha256": "c39cddae564b2e39b412b56bded7e6680995f352640b6131f011370d0b376bac"
     },
     {
       "path": "scripts/verify-desktop-server.cjs",
@@ -8651,8 +8701,8 @@
     },
     {
       "path": "scripts/verify-desktop-shell-browser.mjs",
-      "size": 54813,
-      "sha256": "49b95a4b1b4dd6f3fec0036b4673ba3661e711a852b71a276ff9e22dfd872fa2"
+      "size": 55615,
+      "sha256": "bf1942574739468635ebecea8f84295f0dca6752ce03446138be43081aaa39d7"
     },
     {
       "path": "scripts/verify-desktop-surfaces.mjs",
@@ -8786,8 +8836,8 @@
     },
     {
       "path": "scripts/verify-professional-shell.ts",
-      "size": 7637,
-      "sha256": "ccff9ed03071b8c6b31665ba19d6f95560328c2f35a58f9911e5c050a78dadb1"
+      "size": 8155,
+      "sha256": "edfa363c7d0a9b37b37118d002518601433f587af4c93b33281c7333d4efea8f"
     },
     {
       "path": "scripts/verify-rc26.ts",
@@ -8828,6 +8878,11 @@
       "path": "scripts/verify-rc66-scan-browser.mjs",
       "size": 14527,
       "sha256": "72b721260a31a0d70a403517bbb45041c510ff384938798d258dd84c1044f057"
+    },
+    {
+      "path": "scripts/verify-rc66-scan-window.cjs",
+      "size": 11816,
+      "sha256": "b9a58033d9b1c3f97cc7750fea7fb8a17df354c0f865a3090af2e7e0d48ec98e"
     },
     {
       "path": "scripts/verify-rc66-transfer.ts",
@@ -9086,8 +9141,8 @@
     },
     {
       "path": "src/app/ModuleNavigation.tsx",
-      "size": 6144,
-      "sha256": "43d3423bd2d2ca1ced3d38dfb7182a104cfd1057b2cab3da1b2589f761993078"
+      "size": 6800,
+      "sha256": "8f42e47b613ce26735d62284d2fda6e12dcaf38ba13468233f5e1843cfe43d9c"
     },
     {
       "path": "src/app/ModuleQuickLink.tsx",
@@ -9131,8 +9186,8 @@
     },
     {
       "path": "src/app/WorkspaceChrome.tsx",
-      "size": 20452,
-      "sha256": "1261e7eed4b3cabaf4978998a0ab64879a25091bc8efb8ff27cd69e69ca938be"
+      "size": 22787,
+      "sha256": "2ecd8001e4066760ff041c42f3ef68df49757787c95356d86d833fa82e8bf444"
     },
     {
       "path": "src/app/WorkspaceLauncher.tsx",
@@ -9856,8 +9911,8 @@
     },
     {
       "path": "src/app/scan-studio/ScanStudioClient.tsx",
-      "size": 41151,
-      "sha256": "1eaa780c7423fdaf5efda7a57911b9e2d0ddd5954818257e221b6c807fd7be5d"
+      "size": 42153,
+      "sha256": "e69fb7268e724998ddf9f37887d853e832defa3f6e3d02450e84d3be8f78ae76"
     },
     {
       "path": "src/app/scan-studio/page.tsx",
@@ -9996,8 +10051,8 @@
     },
     {
       "path": "src/app/workstation.css",
-      "size": 5201,
-      "sha256": "eb68ec206b64a76d1ddd08724cabe965481b70bca5f81c25fd7cbbef17137428"
+      "size": 6241,
+      "sha256": "0139d40361871ca3f632cdec5da2d13c5c01fdccd10bd6f1c4a46cc4c51db39a"
     },
     {
       "path": "src/lib/appointment-planner.ts",
@@ -11026,8 +11081,8 @@
     },
     {
       "path": "src/lib/module-navigation.ts",
-      "size": 9323,
-      "sha256": "54c095846a6ef1fd2876ab94d2cea0adf25dd00603fe08de1e7af511cfbbef53"
+      "size": 9414,
+      "sha256": "2e2f91bd480496700aa2e0e9ae4d5bc759f05b03e9302a98ad696463bfa844bf"
     },
     {
       "path": "src/lib/notification-preferences.ts",

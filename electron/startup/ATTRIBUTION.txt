@@ -1,0 +1,13 @@
+The two stills enamel.png and topology.png are original renders for the
+DentAYA startup window. Both use the same pose of the FDI 36 reference
+(public/tooth-anatomy/36.bin, FJ1254). The porcelain view uses subdivision
+and studio lighting. The second view shows the reference triangulation.
+They contain no patient data.
+
+BodyParts3D, © The Database Center for Life Science, CC BY 4.0
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+https://creativecommons.org/licenses/by/4.0/
+BodyParts3D 4.0, 99% reduction archive, converted by OMFAtlas
+https://github.com/choxos/OMFAtlas
+
+brand.svg is the bundled DentAYA mark from public/dentaya-logo.svg.
