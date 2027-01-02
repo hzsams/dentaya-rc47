@@ -36,13 +36,8 @@ main {
   content: ''; position: absolute; inset: -1.8vw 0;
   background: radial-gradient(ellipse at center, #7bfff7aa, transparent 68%); mix-blend-mode: screen;
 }
-header { position: absolute; left: 5.25%; top: 36%; width: 39.5%; }
+header { position: absolute; left: 5.25%; top: 26vw; transform: translateY(-50%); width: 39.5%; }
 header img { display: block; width: 100%; }
-.products {
-  display: flex; align-items: center; justify-content: space-between;
-  margin: 1.4vw 1vw 0; color: #a7dedb; font-size: 1.36vw; font-weight: 500; letter-spacing: .42em;
-}
-.products i { width: 5.4vw; height: 1px; background: #72c5c680; }
 footer {
   display: flex; justify-content: space-between; align-items: baseline; position: absolute;
   inset: auto 5.75% 6.7%; font-size: 1.6vw; color: #c6dbe4; letter-spacing: .02em;

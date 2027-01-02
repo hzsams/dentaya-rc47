@@ -87,3 +87,8 @@ Derlenmiş aday, 31 Aralık UTC 04:43–04:56. `scripts/verify-desktop-surfaces.
 - Açılış Türkçe ve İngilizce çalıştı. Yalıtılmış açılış sayfasında hareketi azaltma ve 480 × 264 yerleşim denetlendi. Önizleme videosu 9,2 saniyelik tam döngüdür. Uygulamada minimum bekleme süresi yoktur.
 - Chromium testleri `verify-scan-studio-browser.mjs`, `verify-rc66-scan-browser.mjs` ve `verify-desktop-shell-browser.mjs` geçti. 905.782 üçgenli `608.stl`, bağımsız çene taslakları, mm onayı, geçersiz dosya, tek açık kayıt, 1366 × 768 ile 3840 × 2160 arası beş boyut ve %125 ölçek denetlendi. AYA köprüsü simülasyonunda 10 kontrol geçti. Masaüstü menü testinde 23 yerleşim örneği ve sıfır sayfa hatası kaydedildi. Masaüstü test betiğindeki eski RC65 rapor etiketi korunuyor.
 - Pencere ve erişim testleri `node scripts/verify-rc66-scan-window.cjs` ve `node scripts/verify-desktop-language.cjs` ile tekrar çalıştırılabilir. 46 dil için kapatma sorusu ve açılış metni denetlendi. Windows paketleme testleri 55/55 geçti. Bu ek çalışmada Windows kurulumu, gerçek hesap, canlı klinik, cihaz ve gerçek model çıkarımı sınanmadı. Üretim veritabanına bağlanılmadı.
+
+### 12h · Açılış ekranının sadeleştirilmesi · 2 Ocak 2027 UTC
+
+- Açılışta logo altındaki SCAN, CAD ve AYA yazıları ile ara çizgiler kaldırıldı. Logo diş modelinin merkezine hizalandı. Stüdyo ve menü davranışı değiştirilmedi.
+- Linux Electron 44.4.5 ile Türkçe ve İngilizce açılışta ek metin bulunmadığı, görsellerin yüklenmesi, hareket ve hızlı kapatma kontrol edildi. `node scripts/verify-desktop-language.cjs` geçti. Windows kurulum paketi bu değişiklik için yeniden üretilmedi.

@@ -826,8 +826,8 @@
     },
     {
       "path": "RC66_PROGRESS.md",
-      "size": 17662,
-      "sha256": "fe851bf4334a1f8bb330a2d0b051fc1d301f66ae3dca4fd3fdfd34130b285bbc"
+      "size": 18192,
+      "sha256": "a976742893f5e89f464586a6721114ad6a58a0d51b4cc30679f1a6e4e3fe0a8e"
     },
     {
       "path": "RC6_CHANGELOG.md",
@@ -2286,13 +2286,13 @@
     },
     {
       "path": "electron/startup/index.html",
-      "size": 1883,
-      "sha256": "ac2384e262deb3852d254a20b6752a42ba5f8365368badede02584dc74f8773a"
+      "size": 1801,
+      "sha256": "81005529606a774376119df9e961a5d0689db231bac443d112819642de486bc0"
     },
     {
       "path": "electron/startup/startup.css",
-      "size": 3083,
-      "sha256": "f500ccee8cd6d19ca01506840cb0c75e10ce39c859db47411ee2b1f4dcf5e615"
+      "size": 2864,
+      "sha256": "d4345ac47056e474498fec60675c0d5cece24662d1d2fb45c82f13888c4ae6a9"
     },
     {
       "path": "electron/startup/startup.js",
